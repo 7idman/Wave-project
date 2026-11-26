@@ -1,96 +1,308 @@
+import { useState } from "react";
 import type { Activity, AppSettings, LoginEvent, SiteUpdate } from "../types/platform";
-import { AppIcon, Toggle } from "../components/PlatformPrimitives";
 import { EmptyState, PanelLoading } from "../components/PlatformFeedback";
-import { ActivityGlyph, ProductIcon } from "../components/ProductIcons";
+import { Toggle } from "../components/PlatformPrimitives";
+import { ActivityGlyph } from "../components/ProductIcons";
+import { ObservatoryIcons } from "../components/ObservatoryIcons";
 
-type NotificationsPageProps={
-  settings:AppSettings;
-  isAdmin:boolean;
-  balancePushSubscribed:boolean;
-  balancePushBusy:boolean;
-  pushSubscribed:boolean;
-  pushBusy:boolean;
-  loading:boolean;
-  siteUpdates:SiteUpdate[];
-  loginHistory:LoginEvent[];
-  activities:Activity[];
-  onToggleLoginNotifications:()=>void;
-  onTradeAlerts:()=>void;
-  onManagePriceAlerts:()=>void;
-  onToggleBalancePush:()=>void;
-  onToggleAdminPush:()=>void;
-  onSignOutDevice:(session:LoginEvent)=>void;
-  onRevokeDeviceTrust:(session:LoginEvent)=>void;
-  onLogout:()=>void;
+type NotificationsPageProps = {
+  settings: AppSettings;
+  isAdmin: boolean;
+  balancePushSubscribed: boolean;
+  balancePushBusy: boolean;
+  pushSubscribed: boolean;
+  pushBusy: boolean;
+  loading: boolean;
+  siteUpdates: SiteUpdate[];
+  loginHistory: LoginEvent[];
+  activities: Activity[];
+  onToggleLoginNotifications: () => void;
+  onTradeAlerts: () => void;
+  onManagePriceAlerts: () => void;
+  onToggleBalancePush: () => void;
+  onToggleAdminPush: () => void;
+  onSignOutDevice: (session: LoginEvent) => void;
+  onRevokeDeviceTrust: (session: LoginEvent) => void;
+  onLogout: () => void;
 };
 
 export function NotificationsPage({
-  settings,isAdmin,balancePushSubscribed,balancePushBusy,pushSubscribed,pushBusy,loading:notificationLoading,
-  siteUpdates,loginHistory,activities,onToggleLoginNotifications,onTradeAlerts,onManagePriceAlerts,
-  onToggleBalancePush,onToggleAdminPush,onSignOutDevice,onRevokeDeviceTrust,onLogout,
-}:NotificationsPageProps){
-  return <div className="product-notifications-page" style={{maxWidth:600}}>
-    <div className="gcard" style={{marginBottom:14}}>
-      <div className="panel-eyebrow" style={{marginBottom:4}}><AppIcon name="notifications" size={15}/>Notification Preferences</div>
-      <div style={{fontSize:12,color:"var(--text3)",marginBottom:16}}>Control what alerts you receive</div>
+  settings,
+  isAdmin,
+  balancePushSubscribed,
+  balancePushBusy,
+  pushSubscribed,
+  pushBusy,
+  loading: notificationLoading,
+  siteUpdates,
+  loginHistory,
+  activities,
+  onToggleLoginNotifications,
+  onTradeAlerts,
+  onManagePriceAlerts,
+  onToggleBalancePush,
+  onToggleAdminPush,
+  onSignOutDevice,
+  onRevokeDeviceTrust,
+  onLogout,
+}: NotificationsPageProps) {
+  const [tradeAlertsOn, setTradeAlertsOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("wave_trade_alerts") !== "false";
+    } catch {
+      return true;
+    }
+  });
 
-      <div className="setting-row">
-        <div><div className="setting-label">Login Notifications</div><div className="setting-desc">Email alert whenever a new sign-in is detected</div></div>
-        <Toggle on={settings.notifications} onToggle={onToggleLoginNotifications}/>
-      </div>
-      <div className="setting-row">
-        <div><div className="setting-label">Trade Alerts</div><div className="setting-desc">Notify when a buy/sell order is completed</div></div>
-        <Toggle on={true} onToggle={onTradeAlerts}/>
-      </div>
-      <div className="setting-row">
-        <div><div className="setting-label">Price Alerts</div><div className="setting-desc">Get notified when a coin or stock hits your target price</div></div>
-        <button className="btn btn-ghost btn-sm" onClick={onManagePriceAlerts}>Manage</button>
-      </div>
-      <div className="setting-row" style={{borderBottom:isAdmin?undefined:"none"}}>
-        <div><div className="setting-label">Live Balance Updates</div><div className="setting-desc">See your balance update on this device the moment a deposit is confirmed, even if you're already on the page</div></div>
-        <Toggle label="Toggle live balance updates" on={balancePushSubscribed} onToggle={()=>{if(!balancePushBusy)onToggleBalancePush();}}/>
-      </div>
-      {isAdmin&&<div className="setting-row" style={{borderBottom:"none"}}>
-        <div><div className="setting-label">Admin Device Alerts</div><div className="setting-desc">Push notification on this device for new pending requests</div></div>
-        <Toggle label="Toggle admin device alerts" on={pushSubscribed} onToggle={()=>{if(!pushBusy)onToggleAdminPush();}}/>
-      </div>}
-    </div>
+  const handleToggleTradeAlerts = () => {
+    setTradeAlertsOn((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("wave_trade_alerts", String(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+    onTradeAlerts();
+  };
 
-    <div className="gcard" style={{marginBottom:14}}>
-      <div className="panel-eyebrow" style={{marginBottom:16}}><ProductIcon name="sparkle" size={15}/>Site Updates</div>
-      {notificationLoading?<PanelLoading rows={3} label="Loading site updates"/>:siteUpdates.length===0?<EmptyState title="No platform updates" description="Product news and announcements will appear here."/>:siteUpdates.map((update,index)=><div key={update.id} className="setting-row" style={{alignItems:"flex-start",borderBottom:index<siteUpdates.length-1?"1px solid var(--border)":"none",display:"block",paddingTop:12,paddingBottom:12}}>
-        <div style={{fontSize:13,fontWeight:700,color:"var(--text)",marginBottom:2}}>{update.title}</div>
-        <div style={{fontSize:12,color:"var(--text2)",lineHeight:1.5,marginBottom:4}}>{update.body}</div>
-        <div style={{fontSize:11,color:"var(--text3)"}}>{new Date(update.created_at).toLocaleString()}</div>
-      </div>)}
-    </div>
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <div className="grid-2-col">
+        {/* Alert Channels */}
+        <div className="plate">
+          <div className="plate-header">
+            <h2 className="plate-title">Alert Channels</h2>
+            <ObservatoryIcons.Bell size={16} aria-hidden="true" />
+          </div>
 
-    <div className="gcard" style={{marginBottom:14}}>
-      <div className="panel-eyebrow" style={{marginBottom:16}}><ProductIcon name="activity" size={15}/>Login Activity</div>
-      {notificationLoading?<PanelLoading rows={3} label="Loading login activity"/>:loginHistory.length===0?<EmptyState title="No login history" description="Sign-ins across your devices will appear here."/>:loginHistory.map((session,index)=><div key={session.id} className="setting-row" style={{borderBottom:index<loginHistory.length-1?"1px solid var(--border)":"none",paddingTop:12,paddingBottom:12}}>
-        <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <div style={{width:34,height:34,borderRadius:"50%",background:"rgba(99,102,241,.12)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0}}>{/\bmobile\b/i.test(session.device)?"📱":"💻"}</div>
-          <div>
-            <div style={{fontSize:13,fontWeight:600,color:"var(--text)"}}>{session.device}{session.current&&<span className="badge badge-green" style={{marginLeft:8,fontSize:9}}>This device</span>}{session.trusted&&<span className="badge badge-blue" style={{marginLeft:8,fontSize:9}}>Trusted</span>}</div>
-            <div style={{fontSize:11,color:"var(--text3)"}}>Signed in {new Date(session.login_at).toLocaleString()}</div>
-            <div style={{display:"flex",gap:8,marginTop:8}}>
-              <button className="btn btn-danger btn-sm" onClick={()=>onSignOutDevice(session)}>{session.current?"Sign out":"Sign out device"}</button>
-              {session.trusted&&!session.current&&<button className="btn btn-ghost btn-sm" onClick={()=>onRevokeDeviceTrust(session)}>Revoke trust</button>}
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>Security & Sign-In Alerts</div>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  Email notice on unrecognized sessions and IP shifts
+                </div>
+              </div>
+              <Toggle
+                on={settings.notifications}
+                onToggle={onToggleLoginNotifications}
+                label="Security and sign-in alerts"
+              />
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>Order & Execution Receipts</div>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  Confirmations when spot, auto-invest, or transfer fills clear
+                </div>
+              </div>
+              <Toggle
+                on={tradeAlertsOn}
+                onToggle={handleToggleTradeAlerts}
+                label="Order and execution alerts"
+              />
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>Balance & Custody Push</div>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  Browser push notices for deposits and withdrawals
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={balancePushBusy}
+                onClick={onToggleBalancePush}
+              >
+                {balancePushBusy ? "Updating…" : balancePushSubscribed ? "Enabled" : "Enable"}
+              </button>
+            </div>
+
+            {isAdmin && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>Admin Queue Push</div>
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    Real-time alert when member verification or funding awaits review
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={pushBusy}
+                  onClick={onToggleAdminPush}
+                >
+                  {pushBusy ? "Updating…" : pushSubscribed ? "Subscribed" : "Subscribe"}
+                </button>
+              </div>
+            )}
+
+            <div style={{ paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={onManagePriceAlerts}>
+                <ObservatoryIcons.SlidersHorizontal size={14} aria-hidden="true" />
+                <span>Manage Target Price Alerts</span>
+              </button>
             </div>
           </div>
         </div>
-        <div style={{fontSize:11,color:"var(--text3)",fontWeight:600,textAlign:"right"}}>{session.logout_at?`Signed out ${new Date(session.logout_at).toLocaleString()}`:<span style={{color:"var(--green)"}}>● Active</span>}</div>
-      </div>)}
-    </div>
 
-    <div className="gcard">
-      <div className="panel-eyebrow" style={{marginBottom:16}}><ProductIcon name="activity" size={15}/>Recent Activity</div>
-      {activities.slice(0,5).map((activity,index)=><div key={index} className="setting-row" style={{borderBottom:index<4?"1px solid var(--border)":"none",paddingTop:12,paddingBottom:12}}>
-        <div style={{display:"flex",alignItems:"center",gap:10}}><ActivityGlyph type={activity.type}/><div><div style={{fontSize:13,fontWeight:600,color:"var(--text)"}}>{activity.type==="investment"?`${activity.label} activated`:`${activity.type.charAt(0).toUpperCase()+activity.type.slice(1)} ${activity.label}`}</div><div style={{fontSize:11,color:"var(--text3)"}}>{new Date(activity.created_at).toLocaleString()}</div></div></div>
-        <div style={{fontSize:13,fontWeight:700,color:activity.type==="buy"||activity.type==="withdraw"?"var(--red)":"var(--green)"}}>{activity.type==="buy"||activity.type==="withdraw"||activity.type==="investment"?"-":"+"}${Number(activity.amount||0).toLocaleString()}</div>
-      </div>)}
-    </div>
+        {/* Platform Bulletins */}
+        <div className="plate">
+          <div className="plate-header">
+            <h2 className="plate-title">Platform Advisories</h2>
+            <span className="plate-tag">{siteUpdates.length} Posted</span>
+          </div>
+          {notificationLoading ? (
+            <PanelLoading rows={3} label="Loading platform updates" />
+          ) : siteUpdates.length === 0 ? (
+            <EmptyState
+              compact
+              title="No active advisories"
+              description="System release notes and maintenance bulletins appear here."
+            />
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {siteUpdates.map((u) => (
+                <div key={u.id} style={{ paddingBottom: 10, borderBottom: "1px solid var(--border)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <strong style={{ fontSize: 14 }}>{u.title}</strong>
+                    <span className="muted mono" style={{ fontSize: 11 }}>
+                      {new Date(u.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+                    {u.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
-    <div style={{marginTop:14}}><button className="btn btn-danger" style={{width:"100%",justifyContent:"center"}} onClick={onLogout}><ProductIcon name="logout" size={16}/>Sign Out</button></div>
-  </div>;
+      {/* Recent Account Activity — Fixed missing empty state */}
+      <div className="plate">
+        <div className="plate-header">
+          <h2 className="plate-title">Recent Account Events</h2>
+          <span className="plate-tag">{activities.length} Events</span>
+        </div>
+        {notificationLoading ? (
+          <PanelLoading rows={3} label="Loading recent account activity" />
+        ) : activities.length === 0 ? (
+          <EmptyState
+            compact
+            title="No logged events yet"
+            description="Your orders, deposits, profile edits, and alert triggers will appear in chronological order."
+          />
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {activities.map((a) => (
+              <div
+                key={a.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  padding: "10px 0",
+                  borderBottom: "1px solid var(--border)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <ActivityGlyph type={a.type} />
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>{a.label}</div>
+                    <div className="muted mono" style={{ fontSize: 11 }}>
+                      {new Date(a.created_at).toLocaleString()}
+                    </div>
+                  </div>
+                </div>
+                {a.amount ? (
+                  <span className="mono" style={{ fontWeight: 600 }}>
+                    ${Number(a.amount).toLocaleString()}
+                  </span>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Active Sessions */}
+      <div className="plate" style={{ padding: 0, overflow: "hidden" }}>
+        <div className="plate-header" style={{ padding: "16px 20px", margin: 0 }}>
+          <h2 className="plate-title">Active Devices &amp; Sessions</h2>
+          <button type="button" className="btn btn-danger-ghost btn-sm" onClick={onLogout}>
+            Sign Out This Device
+          </button>
+        </div>
+        {loginHistory.length === 0 ? (
+          <div style={{ padding: 20 }}>
+            <EmptyState compact title="No active sessions found" description="Sign in again to register this device." />
+          </div>
+        ) : (
+          <div className="table-wrapper" style={{ border: 0 }}>
+            <table className="wave-table wave-table-responsive">
+              <caption>Authenticated device sessions</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Device</th>
+                  <th scope="col">Signed In</th>
+                  <th scope="col">Trust</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loginHistory.map((s) => (
+                  <tr key={s.id}>
+                    <th scope="row" data-label="Device">
+                      <span style={{ fontWeight: 600 }}>{s.device}</span>{" "}
+                      {s.current && <span className="status-pill status-pill-ok">Current</span>}
+                    </th>
+                    <td data-label="Signed In" className="mono" style={{ fontSize: 12 }}>
+                      {new Date(s.login_at).toLocaleString()}
+                    </td>
+                    <td data-label="Trust">
+                      {s.trusted ? (
+                        <span className="status-pill status-pill-ok">Trusted</span>
+                      ) : (
+                        <span className="status-pill">Standard</span>
+                      )}
+                    </td>
+                    <td data-label="Actions">
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {s.trusted && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => onRevokeDeviceTrust(s)}
+                          >
+                            Revoke Trust
+                          </button>
+                        )}
+                        {!s.current && (
+                          <button
+                            type="button"
+                            className="btn btn-danger-ghost btn-sm"
+                            onClick={() => onSignOutDevice(s)}
+                          >
+                            End Session
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }

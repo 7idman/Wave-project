@@ -1,50 +1,190 @@
 import { EmptyState, PanelLoading } from "../components/PlatformFeedback";
+import { ObservatoryIcons } from "../components/ObservatoryIcons";
 
-export type ReferralData={
-  code:string|null;
-  totalEarned:number;
-  referrerBonus:number;
-  refereeBonus:number;
-  depositThreshold:number;
-  referrals:{id:number;refereeName:string;status:string;thresholdAmount:number;completedAt:string|null;createdAt:string}[];
+export type ReferralData = {
+  code: string | null;
+  refereeBonus: number;
+  referrerBonus: number;
+  depositThreshold: number;
+  totalEarned: number;
+  referrals: { id: number; name: string; status: string; created_at: string }[];
 };
 
-type ReferralsPageProps={
-  data:ReferralData|null;
-  loading:boolean;
-  mobile:boolean;
-  notify:(message:string)=>void;
+type ReferralsPageProps = {
+  data: ReferralData | null;
+  loading: boolean;
+  mobile: boolean;
+  notify: (message: string) => void;
 };
 
-export function ReferralsPage({data:referralData,loading:referralLoading,mobile:mob,notify}:ReferralsPageProps){
-  return <div className="product-referrals-page" style={{display:"grid",gridTemplateColumns:mob?"1fr":"1.1fr .9fr",gap:18}}>
-    <div className="gcard" style={{padding:30,background:"linear-gradient(135deg,#1a1035,#2a1245)"}}>
-      <div style={{fontSize:11,color:"#d8b4fe",fontWeight:800,letterSpacing:1,textTransform:"uppercase",marginBottom:10}}>Refer a friend</div>
-      <div style={{fontFamily:"'Plus Jakarta Sans',sans-serif",fontSize:26,fontWeight:900,lineHeight:1.2,color:"#fff"}}>Give ${referralData?.refereeBonus??5}, get ${referralData?.referrerBonus??10}.</div>
-      <p style={{color:"#e9d5ff",fontSize:13,lineHeight:1.6,marginTop:10}}>Share your code below. When a friend signs up and deposits at least ${referralData?.depositThreshold??100}, you both get a cash bonus — usable for trading right away.</p>
-      {referralLoading?<PanelLoading rows={1} label="Loading referral code" className="referral-code-loading"/>:referralData?.code?<>
-        <div style={{display:"flex",gap:8,marginTop:20}}>
-          <div style={{flex:1,background:"rgba(255,255,255,.1)",borderRadius:10,padding:"12px 16px",fontFamily:"monospace",fontSize:18,fontWeight:800,color:"#fff",letterSpacing:2,textAlign:"center"}}>{referralData.code}</div>
-          <button className="btn btn-primary" onClick={()=>{navigator.clipboard?.writeText(referralData.code!);notify("Code copied");}}>Copy</button>
+export function ReferralsPage({
+  data: referralData,
+  loading: referralLoading,
+  notify,
+}: ReferralsPageProps) {
+  return (
+    <div className="grid-2-col">
+      <div
+        className="plate"
+        style={{
+          background: "var(--ledger-bg)",
+          color: "var(--ledger-ink)",
+          borderColor: "var(--brass-rule)",
+          display: "flex",
+          flexDirection: "column",
+          gap: 16,
+        }}
+      >
+        <div className="plate-index-stamp">
+          <span>REFERRAL LEDGER</span>
+          <span>PROGRAM ACTIVE</span>
         </div>
-        <button className="btn" style={{width:"100%",marginTop:10,background:"rgba(255,255,255,.1)",color:"#fff"}} onClick={()=>{navigator.clipboard?.writeText(`${window.location.origin}?ref=${referralData.code}`);notify("Referral link copied");}}>Copy shareable link</button>
-        <div style={{marginTop:20,paddingTop:16,borderTop:"1px solid rgba(255,255,255,.12)",display:"flex",justifyContent:"space-between"}}>
-          <div><div style={{fontSize:11,color:"#e9d5ff"}}>Friends referred</div><div style={{fontSize:20,fontWeight:800,color:"#fff"}}>{referralData.referrals.length}</div></div>
-          <div style={{textAlign:"right"}}><div style={{fontSize:11,color:"#e9d5ff"}}>Total earned</div><div style={{fontSize:20,fontWeight:800,color:"#fff"}}>${referralData.totalEarned.toLocaleString()}</div></div>
-        </div>
-      </>:<div style={{color:"#e9d5ff",fontSize:13,marginTop:20}}>Couldn't load your referral code — try reopening this page.</div>}
-    </div>
 
-    <div className="gcard" style={{padding:0,overflow:"hidden"}}>
-      <div style={{padding:mob?"14px 16px 12px":"22px 24px 16px",borderBottom:"1px solid var(--border)"}}><div className="stitle" style={{marginBottom:0}}>Your Referrals</div></div>
-      {referralLoading?<PanelLoading rows={3} label="Loading referrals"/>
-        :!referralData?.referrals.length?<EmptyState title="No referrals yet" description="Share your code to start earning rewards together."/>
-        :<div style={{padding:mob?"8px 16px 16px":"8px 24px 20px"}}>
-          {referralData.referrals.map(referral=><div key={referral.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid var(--border)"}}>
-            <div><div style={{fontSize:13,fontWeight:700,color:"var(--text)"}}>{referral.refereeName}</div><div style={{fontSize:11,color:"var(--text3)"}}>Joined {new Date(referral.createdAt).toLocaleDateString()}</div></div>
-            {referral.status==="completed"?<span className="badge badge-green">Earned ${referralData.referrerBonus}</span>:<span className="badge badge-blue">Needs ${referral.thresholdAmount} deposit</span>}
-          </div>)}
-        </div>}
+        <h2
+          style={{
+            fontFamily: "var(--font-display)",
+            fontSize: "clamp(1.5rem, 1.2rem + 1vw, 2.05rem)",
+            fontWeight: 600,
+            lineHeight: 1.15,
+            color: "var(--ledger-ink)",
+          }}
+        >
+          Give ${referralData?.refereeBonus ?? 5}, earn ${referralData?.referrerBonus ?? 10}.
+        </h2>
+
+        <p style={{ color: "var(--ledger-muted)", fontSize: 14, lineHeight: 1.55 }}>
+          Share your invitation code below. When a referred member registers and settles at least $
+          {referralData?.depositThreshold ?? 100} in deposits, both accounts receive a cash credit immediately.
+        </p>
+
+        {referralLoading ? (
+          <PanelLoading rows={2} label="Loading referral code" />
+        ) : referralData?.code ? (
+          <>
+            <div style={{ display: "flex", gap: 8, alignItems: "stretch" }}>
+              <div
+                className="mono"
+                style={{
+                  flex: 1,
+                  padding: "12px 16px",
+                  border: "1px solid var(--brass-rule)",
+                  background: "rgba(244, 240, 232, 0.08)",
+                  color: "var(--ledger-ink)",
+                  fontSize: 18,
+                  fontWeight: 700,
+                  letterSpacing: 3,
+                  textAlign: "center",
+                }}
+              >
+                {referralData.code}
+              </div>
+              <button
+                type="button"
+                className="btn"
+                style={{ background: "var(--brass-rule)", color: "#0D161A", borderColor: "var(--brass-rule)" }}
+                onClick={() => {
+                  navigator.clipboard?.writeText(referralData.code!);
+                  notify("Referral code copied");
+                }}
+              >
+                <ObservatoryIcons.Copy size={14} aria-hidden="true" />
+                <span>Copy</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-full"
+              style={{ color: "var(--ledger-ink)", borderColor: "var(--ledger-rule)" }}
+              onClick={() => {
+                navigator.clipboard?.writeText(`${window.location.origin}/signup?ref=${referralData.code}`);
+                notify("Shareable invitation link copied");
+              }}
+            >
+              <ObservatoryIcons.ExternalLink size={14} aria-hidden="true" />
+              <span>Copy Invitation Link</span>
+            </button>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                paddingTop: 16,
+                borderTop: "1px solid var(--ledger-rule)",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 12, color: "var(--ledger-muted)" }}>Members Referred</div>
+                <div className="mono" style={{ fontSize: 22, fontWeight: 700 }}>
+                  {referralData.referrals.length}
+                </div>
+              </div>
+              <div style={{ textAlign: "end" }}>
+                <div style={{ fontSize: 12, color: "var(--ledger-muted)" }}>Total Credited</div>
+                <div className="mono" style={{ fontSize: 22, fontWeight: 700, color: "var(--brass-rule)" }}>
+                  ${Number(referralData.totalEarned || 0).toLocaleString()}
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <p style={{ color: "var(--ledger-muted)", fontSize: 13 }}>
+            Unable to load your referral code — try refreshing your session.
+          </p>
+        )}
+      </div>
+
+      {/* Invited Ledger */}
+      <div className="plate" style={{ padding: 0, overflow: "hidden" }}>
+        <div className="plate-header" style={{ padding: "16px 20px", margin: 0 }}>
+          <h2 className="plate-title">Invitation Status</h2>
+          <span className="plate-tag">{referralData?.referrals.length ?? 0} Invited</span>
+        </div>
+
+        {!referralData || referralData.referrals.length === 0 ? (
+          <div style={{ padding: 20 }}>
+            <EmptyState
+              compact
+              title="No referred members yet"
+              description="Share your referral code or invitation link with a colleague or friend to earn dual credits."
+            />
+          </div>
+        ) : (
+          <div className="table-wrapper" style={{ border: 0 }}>
+            <table className="wave-table wave-table-responsive">
+              <caption>Referred members ledger</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Member</th>
+                  <th scope="col">Joined</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {referralData.referrals.map((r) => (
+                  <tr key={r.id}>
+                    <th scope="row" data-label="Member" style={{ fontWeight: 600 }}>
+                      {r.name}
+                    </th>
+                    <td data-label="Joined" className="muted mono" style={{ fontSize: 12 }}>
+                      {new Date(r.created_at).toLocaleDateString()}
+                    </td>
+                    <td data-label="Status">
+                      <span
+                        className={`status-pill ${
+                          r.status === "rewarded" || r.status === "completed" ? "status-pill-ok" : "status-pill-warn"
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
-  </div>;
+  );
 }

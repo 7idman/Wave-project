@@ -1,0 +1,6 @@
+# Session tooling cache & local artifacts
+.impeccable/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

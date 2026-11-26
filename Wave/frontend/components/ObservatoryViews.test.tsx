@@ -1,0 +1,270 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+vi.hoisted(() => {
+  if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("reduce"),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+  }
+  if (typeof window !== "undefined" && typeof window.ResizeObserver !== "function") {
+    window.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  }
+});
+import { LandingPage } from "./LandingPage";
+import { AuthViews } from "./AuthViews";
+import { LegalDocumentView } from "./LegalDocumentView";
+import { DashboardPage } from "../pages/DashboardPage";
+import { PortfolioPage } from "../pages/PortfolioPage";
+import { NotificationsPage } from "../pages/NotificationsPage";
+
+afterEach(cleanup);
+
+const mockPrices = {
+  BTC: { price: 94280, change24h: 3.4, assetType: "crypto" },
+  ETH: { price: 3410, change24h: 2.1, assetType: "crypto" },
+  NVDA: { price: 138.4, change24h: 1.8, assetType: "stock" },
+  AAPL: { price: 226.5, change24h: -0.4, assetType: "stock" },
+};
+
+describe("Wave Observatory Redesigned Views", () => {
+  it("renders landing hero, calculator conversion, corrected copy, and verbatim stats", () => {
+    const onNavigateAuth = vi.fn();
+    render(
+      <LandingPage
+        prices={mockPrices}
+        priceDir={{ BTC: true, ETH: true, NVDA: true, AAPL: false }}
+        currencyCode="USD"
+        currencyRates={{ USD: 1, EUR: 0.92, GBP: 0.79, NGN: 1580, BTC: 0.0000148 }}
+        currencySymbols={{ USD: "$", EUR: "€", GBP: "£", NGN: "₦", BTC: "₿" }}
+        formatCurrency={(v) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+        language="English"
+        theme="Light"
+        onChangeCurrency={vi.fn()}
+        onChangeLanguage={vi.fn()}
+        onCycleTheme={vi.fn()}
+        onNavigateAuth={onNavigateAuth}
+      />
+    );
+
+    expect(screen.getByRole("heading", { level: 1, name: /Invest along every market tide/i })).toBeTruthy();
+    expect(screen.getByText(/Live market prices/i)).toBeTruthy();
+    expect(screen.queryByText(/Live market prize/i)).toBeNull();
+    expect(screen.getByText("$2.4B+")).toBeTruthy();
+    expect(screen.getByText("99.99%")).toBeTruthy();
+    expect(screen.getByText("150+")).toBeTruthy();
+    expect(screen.getByText("4.9/5")).toBeTruthy();
+    expect(screen.getByText("Avery M.")).toBeTruthy();
+    expect(screen.getByText("Jordan L.")).toBeTruthy();
+    expect(screen.getByText("Samira K.")).toBeTruthy();
+    expect(document.querySelector(".wave-logo-mark")).toBeTruthy();
+    expect(document.querySelector(".wave-tilt-3d")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Preview Order/i }));
+    expect(onNavigateAuth).toHaveBeenCalledWith("signup", {
+      symbol: "BTC",
+      amountUsd: "1000.00",
+      mode: "crypto",
+    });
+  });
+
+  it("renders accessible native Terms checkbox on signup and clean Sign In view", () => {
+    render(
+      <AuthViews
+        routeView="signup"
+        onChangeRoute={vi.fn()}
+        theme="Light"
+        onCycleTheme={vi.fn()}
+        email=""
+        setEmail={vi.fn()}
+        pw=""
+        setPw={vi.fn()}
+        loginErr=""
+        setLoginErr={vi.fn()}
+        authNotice=""
+        loading={false}
+        loginTurnstileRequired={false}
+        setLoginTurnstileToken={vi.fn()}
+        loginTurnstileKey={0}
+        showResendVerification={false}
+        resendBusy={false}
+        onResendVerificationEmail={vi.fn()}
+        onSubmitLogin={vi.fn()}
+        onOAuthClick={vi.fn()}
+        pending2FAToken={null}
+        pendingRiskOtpToken={null}
+        pendingMfaToken={null}
+        pendingMfaFactors={[]}
+        pendingMfaPhoneRecommended={false}
+        twoFACode=""
+        setTwoFACode={vi.fn()}
+        mfaEmailCode=""
+        setMfaEmailCode={vi.fn()}
+        mfaResendBusy={false}
+        onResendMfaCode={vi.fn()}
+        onSubmitTwoFA={vi.fn()}
+        onSubmitMfa={vi.fn()}
+        onCancelChallenge={vi.fn()}
+        showForgotPw={false}
+        setShowForgotPw={vi.fn()}
+        forgotPwEmail=""
+        setForgotPwEmail={vi.fn()}
+        forgotPwSent={false}
+        forgotPwBusy={false}
+        onSubmitForgotPw={vi.fn()}
+        resetPwToken=""
+        resetPwNew=""
+        setResetPwNew={vi.fn()}
+        resetPwConfirm=""
+        setResetPwConfirm={vi.fn()}
+        resetPwBusy={false}
+        resetPwErr=""
+        resetPwDone={false}
+        onSubmitResetPw={vi.fn()}
+        onClearResetPw={vi.fn()}
+        phoneCountries={[{ code: "US", name: "United States", dial: "+1" }]}
+        regFirstName=""
+        setRegFirstName={vi.fn()}
+        regLastName=""
+        setRegLastName={vi.fn()}
+        regEmail=""
+        setRegEmail={vi.fn()}
+        regPw="Abcdefg1"
+        setRegPw={vi.fn()}
+        regPw2="Abcdefg1"
+        setRegPw2={vi.fn()}
+        regDob=""
+        setRegDob={vi.fn()}
+        regCountry=""
+        setRegCountry={vi.fn()}
+        regPhoneCountry="US"
+        setRegPhoneCountry={vi.fn()}
+        regPhone=""
+        setRegPhone={vi.fn()}
+        regPhoneCode=""
+        setRegPhoneCode={vi.fn()}
+        regPhoneChannel="sms"
+        setRegPhoneChannel={vi.fn()}
+        regPhoneToken=""
+        regVerifiedPhone=""
+        phoneVerifyBusy={false}
+        onSendSignupPhoneCode={vi.fn()}
+        onVerifySignupPhoneCode={vi.fn()}
+        regAgree={false}
+        setRegAgree={vi.fn()}
+        regReferralCode=""
+        setRegReferralCode={vi.fn()}
+        setRegTurnstileToken={vi.fn()}
+        regTurnstileKey={0}
+        onSubmitRegister={vi.fn()}
+      />
+    );
+
+    const checkbox = screen.getByRole("checkbox") as HTMLInputElement;
+    expect(checkbox.id).toBe("reg-agree");
+    expect(screen.queryByText(/comrade/i)).toBeNull();
+  });
+
+  it("renders truthful legal export controls and mobile allocation panel", () => {
+    render(<LegalDocumentView kind="privacy" onBack={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Print \/ Save PDF/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Download Text/i })).toBeTruthy();
+
+    render(
+      <PortfolioPage
+        portfolio={{
+          cashBalance: 1200,
+          totalPortfolioValue: 3000,
+          totalValue: 4200,
+          holdings: [{ symbol: "BTC", amount: 0.03, price: 94280, change24h: 3.4, value: 2828.4 }],
+        }}
+        mobile={true}
+        tablet={false}
+        compactStats={false}
+        currency={(v) => `$${v.toFixed(2)}`}
+        compactCurrency={(v) => `$${v.toFixed(0)}`}
+        onOpenCoin={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/Allocation Mix/i)).toBeTruthy();
+  });
+
+  it("renders empty-state in Dashboard holdings and persisted trade-alerts switch in Notifications", () => {
+    render(
+      <DashboardPage
+        mobile={false}
+        theme="Light"
+        accountLoading={false}
+        portfolio={{ cashBalance: 0, totalPortfolioValue: 0, totalValue: 0, holdings: [] }}
+        dayPnl={0}
+        dayPnlPercent={0}
+        compactStats={false}
+        currency={(v) => `$${v.toFixed(2)}`}
+        compactCurrency={(v) => `$${v.toFixed(0)}`}
+        selectedCoin="BTC"
+        selectedPrice={94280}
+        prices={mockPrices}
+        priceDirection={{ BTC: true }}
+        chartRange="1D"
+        charts={{ BTC: [{ t: 1, v: 94000 }, { t: 2, v: 94280 }] }}
+        selectedChart={[{ t: 1, v: 94000 }, { t: 2, v: 94280 }]}
+        watchlist={["BTC"]}
+        showWatchlist={false}
+        notificationLoading={false}
+        activities={[]}
+        siteUpdates={[]}
+        onDeposit={vi.fn()}
+        onTrade={vi.fn()}
+        onNavigate={vi.fn()}
+        onSelectCoin={vi.fn()}
+        onRangeChange={vi.fn()}
+        setShowWatchlist={vi.fn()}
+        onToggleWatch={vi.fn()}
+        onOpenCoin={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/Your holdings ledger is clear/i)).toBeTruthy();
+
+    render(
+      <NotificationsPage
+        settings={{ notifications: true, currency: "USD", theme: "Light", language: "English" }}
+        isAdmin={false}
+        balancePushSubscribed={false}
+        balancePushBusy={false}
+        pushSubscribed={false}
+        pushBusy={false}
+        loading={false}
+        siteUpdates={[]}
+        loginHistory={[]}
+        activities={[]}
+        onToggleLoginNotifications={vi.fn()}
+        onTradeAlerts={vi.fn()}
+        onManagePriceAlerts={vi.fn()}
+        onToggleBalancePush={vi.fn()}
+        onToggleAdminPush={vi.fn()}
+        onSignOutDevice={vi.fn()}
+        onRevokeDeviceTrust={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const tradeSwitch = screen.getByRole("switch", { name: /Order and execution alerts/i });
+    const initial = tradeSwitch.getAttribute("aria-checked");
+    fireEvent.click(tradeSwitch);
+    expect(tradeSwitch.getAttribute("aria-checked")).not.toBe(initial);
+  });
+});

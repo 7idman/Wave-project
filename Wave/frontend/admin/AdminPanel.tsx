@@ -295,7 +295,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
 
       {tab==="violations"&&<div className="gcard admin-table-wrap"><table className="admin-table"><tbody>{violations.map(v=><tr key={v.id}><td>{v.name}<div className="admin-note">{v.email}</div></td><td>{v.reason}</td><td>{v.severity}</td><td><span className={`admin-status ${v.account_status}`}>{v.account_status}</span></td><td>{can("ban_users")&&(v.account_status==="banned"?<button className="btn btn-action btn-sm" onClick={()=>restore(v.id)}>Restore</button>:<button className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",v.id,`ban ${v.name}`)}>Ban</button>)}</td></tr>)}</tbody></table></div>}
 
-      {tab==="updates"&&<div className="admin-grid"><div className="gcard admin-card-list">{updates.map(u=><div className="admin-banner" key={u.id}><b>{u.title}</b><div className="admin-note">{u.body}</div><div className="admin-note">{new Date(u.created_at).toLocaleString()}</div></div>)}</div><div className="gcard"><div className="stitle">Send platform update</div><input className="inp" placeholder="Improved bug fixes" value={announceTitle} onChange={e=>setAnnounceTitle(e.target.value)} style={{marginBottom:10}}/><textarea className="inp" placeholder="Write the announcement..." value={announceBody} onChange={e=>setAnnounceBody(e.target.value)} style={{minHeight:130,resize:"vertical",marginBottom:12}}/><button className="btn btn-primary" style={{width:"100%"}} onClick={sendAnnouncement} disabled={!can("manage_announcements")}>Send update</button></div></div>}
+      {tab==="updates"&&<div className="admin-grid"><div className="gcard admin-card-list">{updates.map(u=><div className="admin-banner" key={u.id}><b>{u.title}</b><div className="admin-note">{u.body}</div><div className="admin-note">{new Date(u.created_at).toLocaleString()}</div></div>)}</div><div className="gcard"><div className="stitle">Send platform update</div><input className="inp" placeholder="e.g. Faster ACH settlement & Q4 market precision" value={announceTitle} onChange={e=>setAnnounceTitle(e.target.value)} style={{marginBottom:10}}/><textarea className="inp" placeholder="Write the announcement..." value={announceBody} onChange={e=>setAnnounceBody(e.target.value)} style={{minHeight:130,resize:"vertical",marginBottom:12}}/><button className="btn btn-primary" style={{width:"100%"}} onClick={sendAnnouncement} disabled={!can("manage_announcements")}>Send update</button></div></div>}
 
       {tab==="search"&&<div>
         <div className="gcard" style={{marginBottom:16}}>
@@ -394,7 +394,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           <table className="admin-table"><thead><tr><th>Promotion</th><th>Terms</th><th>Window</th><th></th></tr></thead><tbody>
             {promotions.map(p=>{const active=new Date(p.end_at)>new Date()&&new Date(p.start_at)<=new Date();return(
               <tr key={p.id}>
-                <td><b style={{color:"var(--text)"}}>{p.name}</b><div className="admin-note">{active?"🟢 Active":"⚪ Ended"}</div></td>
+                <td><b style={{color:"var(--text)"}}>{p.name}</b><div className="admin-note" style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:7,height:7,borderRadius:"50%",background:active?"var(--signal-teal)":"var(--ink-3)",display:"inline-block"}}/>{active?"Active":"Ended"}</div></td>
                 <td>{(p.bonus_pct*100).toFixed(0)}% bonus<div className="admin-note">{p.min_tier}+ tier · ${p.min_deposit.toLocaleString()} min · {p.lock_days}d lock</div></td>
                 <td className="admin-note">{p.start_at.slice(0,10)} → {p.end_at.slice(0,10)}</td>
                 <td>{active&&<button className="btn btn-danger btn-sm" onClick={()=>endPromotion(p.id)}>End now</button>}</td>
@@ -425,7 +425,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         <div className="gcard admin-table-wrap">
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
             <div className="stitle" style={{marginBottom:0}}>Security Events</div>
-            <select className="sel" value={securityTypeFilter} onChange={e=>{setSecurityTypeFilter(e.target.value);refreshSecurityEvents(e.target.value);}} style={{width:220}}>
+            <select className="sel" aria-label="Filter security event type" value={securityTypeFilter} onChange={e=>{setSecurityTypeFilter(e.target.value);refreshSecurityEvents(e.target.value);}} style={{minInlineSize:160,maxInlineSize:"100%"}}>
               <option value="">All types</option>
               {["LOGIN_SUCCESS","LOGIN_FAILED","LOGIN_BLOCKED","TURNSTILE_FAILED","SIGNUP_SUCCESS","SIGNUP_BLOCKED","NEW_DEVICE_LOGIN","RISK_ASSESSED","WITHDRAWAL_COMPLETED","WITHDRAWAL_BLOCKED","PASSWORD_CHANGED","TWOFA_DISABLED","PHONE_VERIFIED","DEVICE_TRUST_REVOKED"].map(t=><option key={t} value={t}>{t}</option>)}
             </select>
@@ -482,8 +482,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             </button>
           </div>
           {stockRefresh&&stockRefresh.total>0&&(
-            <div style={{height:6,borderRadius:99,background:"var(--surface2)",overflow:"hidden",marginTop:14}}>
-              <div style={{height:"100%",width:`${Math.min(100,Math.round((stockRefresh.processed/stockRefresh.total)*100))}%`,background:"var(--indigo)",transition:"width .25s ease"}}/>
+            <div className="admin-progress-track" style={{marginTop:14}}>
+              <div className="admin-progress-fill" style={{width:`${Math.min(100,Math.round((stockRefresh.processed/stockRefresh.total)*100))}%`}}/>
             </div>
           )}
         </div>

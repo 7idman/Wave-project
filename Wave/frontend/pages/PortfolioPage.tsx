@@ -1,74 +1,242 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { Portfolio } from "../types";
 import { COINS } from "../data/market";
+import { StockLogo } from "../components/StockLogo";
 import { CoinIcon } from "../components/PlatformPrimitives";
+import { EmptyState } from "../components/PlatformFeedback";
+import { ObservatoryIcons } from "../components/ObservatoryIcons";
+import { Tilt3DSurface } from "../components/Tilt3DSurface";
 
-type PortfolioPageProps={
-  portfolio:Portfolio;
-  mobile:boolean;
-  tablet:boolean;
-  compactStats:boolean;
-  currency:(value:number)=>string;
-  compactCurrency:(value:number)=>string;
-  onOpenCoin:(symbol:string)=>void;
+type PortfolioPageProps = {
+  portfolio: Portfolio;
+  mobile: boolean;
+  tablet: boolean;
+  compactStats: boolean;
+  currency: (value: number) => string;
+  compactCurrency: (value: number) => string;
+  onOpenCoin: (symbol: string) => void;
 };
 
-export function PortfolioPage({portfolio:port,mobile:mob,tablet:tab,compactStats:useCompactStats,currency:cur,compactCurrency:compactCur,onOpenCoin:openCoin}:PortfolioPageProps){
-  const pieData=port.holdings.filter(h=>h.amount>0).map(h=>({name:h.symbol,value:h.value,color:COINS[h.symbol]?.color||"#ccc"}));
+const PALETTE_SWATCHES = [
+  "var(--signal-teal)",
+  "var(--accent-brass)",
+  "var(--signal-vermilion)",
+  "#2F5D8C",
+  "#4D7C5F",
+  "#6B5B95",
+];
 
-  return <div className="page-wrap product-portfolio-page">
-    <div className="stats portfolio-stats" style={{marginBottom:mob?14:24}}>
-      {[
-        {l:"Total Value",v:useCompactStats?compactCur(port.totalValue):cur(port.totalValue),full:cur(port.totalValue),glow:"#6366F1"},
-        {l:"Invested",v:useCompactStats?compactCur(port.totalPortfolioValue):cur(port.totalPortfolioValue),full:cur(port.totalPortfolioValue),glow:"#06B6D4"},
-        {l:"Cash",v:useCompactStats?compactCur(port.cashBalance):cur(port.cashBalance),full:cur(port.cashBalance),glow:"#10B981"},
-        {l:"Assets Held",v:port.holdings.filter(h=>h.amount>0).length,full:undefined,glow:"#8B5CF6"},
-      ].map((stat,index)=><div key={index} className="stat" title={stat.full?`${stat.l}: ${stat.full}`:undefined} aria-label={stat.full?`${stat.l}: ${stat.full}`:undefined}>
-        <div className="stat-glow" style={{background:stat.glow}}/>
-        <div className="stat-label">{stat.l}</div>
-        <div className="stat-value">{stat.v}</div>
-      </div>)}
-    </div>
+export function PortfolioPage({
+  portfolio: port,
+  mobile: mob,
+  compactStats: useCompactStats,
+  currency: cur,
+  compactCurrency: compactCur,
+  onOpenCoin: openCoin,
+}: PortfolioPageProps) {
+  const activeHoldings = port.holdings.filter((h) => h.amount > 0);
+  const pieData = activeHoldings.map((h, i) => ({
+    name: h.symbol,
+    value: h.value,
+    color: COINS[h.symbol]?.color || PALETTE_SWATCHES[i % PALETTE_SWATCHES.length],
+  }));
 
-    <div style={{display:"grid",gridTemplateColumns:tab?"1fr":"1.8fr 1fr",gap:18,marginBottom:22}}>
-      <div>
-        <div className="stitle">All Holdings</div>
-        <div className="hgrid" style={{gridTemplateColumns:"repeat(2,1fr)"}}>
-          {Object.entries(COINS).map(([symbol,meta])=>{
-            const holding=port.holdings.find(item=>item.symbol===symbol);
-            const amount=holding?.amount||0;
-            const value=holding?.value||0;
-            const percentage=port.totalPortfolioValue>0?((value/port.totalPortfolioValue)*100).toFixed(1):"0";
-            return <div key={symbol} className="hi" onClick={()=>openCoin(symbol)}>
-              <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:`linear-gradient(90deg,${meta.color},transparent)`,opacity:amount>0?1:.3,borderRadius:"18px 18px 0 0"}}/>
-              <div className="hitop"><CoinIcon symbol={symbol} size={32}/><div><div className="hsym">{symbol}</div><div className="hnm">{meta.name}</div></div><div style={{marginLeft:"auto",fontSize:11,color:"var(--text3)",fontWeight:600}}>{percentage}%</div></div>
-              <div className="hamt" style={{color:amount>0?"var(--text)":"var(--text3)",fontSize:18}}>{amount||"—"}</div>
-              <div className="husd">${value.toLocaleString("en-US",{minimumFractionDigits:2})}</div>
-              <div className="hbar-bg"><div className="hbar" style={{width:`${percentage}%`,background:`linear-gradient(90deg,${meta.color},${meta.color}66)`}}/></div>
-            </div>;
-          })}
-        </div>
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      {/* Top 4 KPIs */}
+      <div className="kpi-grid-4">
+        {[
+          {
+            label: "Total Balance",
+            val: useCompactStats ? compactCur(port.totalValue) : cur(port.totalValue),
+            full: cur(port.totalValue),
+          },
+          {
+            label: "Invested Assets",
+            val: useCompactStats ? compactCur(port.totalPortfolioValue) : cur(port.totalPortfolioValue),
+            full: cur(port.totalPortfolioValue),
+          },
+          {
+            label: "Settled Cash",
+            val: useCompactStats ? compactCur(port.cashBalance) : cur(port.cashBalance),
+            full: cur(port.cashBalance),
+          },
+          {
+            label: "Positions Held",
+            val: String(activeHoldings.length),
+            full: undefined,
+          },
+        ].map((stat) => (
+          <Tilt3DSurface key={stat.label} className="kpi-plate" intensity={4.5}>
+            <span className="kpi-label">{stat.label}</span>
+            <span className="kpi-value" title={stat.full}>
+              {stat.val}
+            </span>
+          </Tilt3DSurface>
+        ))}
       </div>
 
-      {!mob&&<div>
-        <div className="stitle">Allocation</div>
-        <div className="gcard">
-          <ResponsiveContainer width="100%" height={200}>
-            <PieChart>
-              <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={3} dataKey="value">
-                {pieData.map((entry,index)=><Cell key={index} fill={entry.color}/>)}
-              </Pie>
-              <Tooltip formatter={(value:any)=>`$${Number(value).toLocaleString()}`} contentStyle={{background:"#1C1E2E",border:"1px solid rgba(255,255,255,.08)",borderRadius:10,color:"#F1F2F8"}}/>
-            </PieChart>
-          </ResponsiveContainer>
-          <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:12}}>
-            {pieData.map((entry,index)=><div key={index} style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-              <div style={{display:"flex",alignItems:"center",gap:8}}><CoinIcon symbol={entry.name} size={18}/><span style={{fontSize:12,fontWeight:700,color:"var(--text)"}}>{entry.name}</span></div>
-              <span style={{fontSize:12,color:"var(--text3)",fontWeight:600}}>{port.totalPortfolioValue>0?((entry.value/port.totalPortfolioValue)*100).toFixed(1):0}%</span>
-            </div>)}
+      {/* Allocation & Holdings Breakdown — Pie chart now ALWAYS renders on mobile too */}
+      <div className="grid-main-aside">
+        <div className="plate" style={{ padding: 0, overflow: "hidden" }}>
+          <div className="plate-header" style={{ padding: "16px 20px", margin: 0 }}>
+            <h2 className="plate-title">Open Positions</h2>
+            <span className="plate-tag">{activeHoldings.length} Active</span>
           </div>
+
+          {activeHoldings.length === 0 ? (
+            <div style={{ padding: 20 }}>
+              <EmptyState
+                compact
+                title="No assets in custody yet"
+                description="Your crypto and equity holdings will populate with live allocation percentages once an order settles."
+              />
+            </div>
+          ) : (
+            <div className="table-wrapper" style={{ border: 0 }}>
+              <table className="wave-table wave-table-responsive">
+                <caption>Portfolio positions table</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Asset</th>
+                    <th scope="col">Units</th>
+                    <th scope="col">Spot Rate</th>
+                    <th scope="col">Value</th>
+                    <th scope="col">Share</th>
+                    <th scope="col">24h</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeHoldings.map((h) => {
+                    const share = port.totalPortfolioValue > 0 ? (h.value / port.totalPortfolioValue) * 100 : 0;
+                    const up = h.change24h >= 0;
+                    return (
+                      <tr key={h.symbol} data-clickable="true" onClick={() => openCoin(h.symbol)}>
+                        <th scope="row" data-label="Asset">
+                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                            {COINS[h.symbol] ? (
+                              <CoinIcon symbol={h.symbol} size={30} />
+                            ) : (
+                              <StockLogo symbol={h.symbol} size={30} />
+                            )}
+                            <div>
+                              <div style={{ fontWeight: 600 }}>{h.symbol}</div>
+                              <div className="muted" style={{ fontSize: 11 }}>
+                                {COINS[h.symbol]?.name || h.symbol}
+                              </div>
+                            </div>
+                          </div>
+                        </th>
+                        <td data-label="Units" className="mono">
+                          {h.amount.toFixed(4)}
+                        </td>
+                        <td data-label="Spot Rate" className="mono">
+                          {cur(h.price)}
+                        </td>
+                        <td data-label="Value" className="mono" style={{ fontWeight: 600 }}>
+                          {cur(h.value)}
+                        </td>
+                        <td data-label="Share" className="mono">
+                          {share.toFixed(1)}%
+                        </td>
+                        <td data-label="24h">
+                          <span className={`status-pill ${up ? "status-pill-ok" : "status-pill-err"}`}>
+                            {up ? (
+                              <ObservatoryIcons.TrendingUp size={12} aria-hidden="true" />
+                            ) : (
+                              <ObservatoryIcons.TrendingDown size={12} aria-hidden="true" />
+                            )}
+                            <span className="mono">
+                              {up ? "+" : ""}
+                              {h.change24h.toFixed(2)}%
+                            </span>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      </div>}
+
+        {/* Allocation Donut Plate — visible on desktop & mobile, theme-aware tooltip */}
+        <div className="plate">
+          <div className="plate-header">
+            <h2 className="plate-title">Allocation Mix</h2>
+            <span className="plate-tag">Weight %</span>
+          </div>
+          {pieData.length === 0 ? (
+            <EmptyState compact title="No allocation weights" description="Acquire an asset to inspect portfolio weight distribution." />
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ inlineSize: "100%", blockSize: mob ? 200 : 230 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={52}
+                      outerRadius={84}
+                      paddingAngle={2}
+                      stroke="var(--surface)"
+                      strokeWidth={2}
+                    >
+                      {pieData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--surface-raised)",
+                        border: "1px solid var(--border-strong)",
+                        borderRadius: 4,
+                        color: "var(--ink)",
+                        fontFamily: "var(--font-mono)",
+                        fontSize: 12,
+                      }}
+                      formatter={(val: any) => cur(Number(val || 0))}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {pieData.map((p) => {
+                  const pct = port.totalPortfolioValue > 0 ? (p.value / port.totalPortfolioValue) * 100 : 0;
+                  return (
+                    <div
+                      key={p.name}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        fontSize: 13,
+                        paddingBottom: 6,
+                        borderBottom: "1px solid var(--border)",
+                      }}
+                    >
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+                        <span
+                          aria-hidden="true"
+                          style={{ width: 10, height: 10, background: p.color, display: "inline-block" }}
+                        />
+                        {p.name}
+                      </span>
+                      <span className="mono">
+                        {cur(p.value)} ({pct.toFixed(1)}%)
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
-  </div>;
+  );
 }

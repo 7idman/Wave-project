@@ -23,7 +23,7 @@ export function StockLogo({symbol,size=40,color="#5b5fe8"}:{symbol:string;size?:
 
   return <span className="stock-logo" style={{width:size,height:size,"--stock-fallback":color} as CSSProperties} aria-hidden="true">
     {!failed&&domain
-      ?<img src={`https://www.google.com/s2/favicons?domain=${domain}&sz=128`} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
+      ?<img src={`https://www.google.com/s2/favicons?domain=${domain}&sz=128`} width={size} height={size} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
       :<span>{initials}</span>}
   </span>;
 }

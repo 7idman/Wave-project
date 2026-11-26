@@ -1,13 +1,18 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import "./styles/platform.css";
-import "./styles/authenticated.css";
+import "./styles/fonts.css";
+import "./styles/tokens.css";
+import "./styles/observatory.css";
+import { LandingPage } from "./components/LandingPage";
+import { AuthViews } from "./components/AuthViews";
+import { LegalDocumentView } from "./components/LegalDocumentView";
+import { ObservatoryIcons } from "./components/ObservatoryIcons";
 import { api } from "./api/client";
 import type { User, Price, Portfolio, Tx, Strategy, CopierPortfolio, ManagedPortfolio, TierInfo, BalancePoint, WalletAnalytics } from "./types";
 import type { AppSettings, SiteUpdate, LoginEvent, Activity, ChartPt } from "./types/platform";
 import { LANG, LANGUAGE_OPTIONS } from "./data/languages";
-import { COINS, RANGE_POINTS, RANGE_VOL, FB_PRICES, LANDING_CHARTS, LANDING_META, COIN_STATS, COIN_DETAILS } from "./data/market";
-import type { Range, LandingRange } from "./data/market";
+import { COINS, RANGE_POINTS, RANGE_VOL, FB_PRICES, COIN_STATS, COIN_DETAILS } from "./data/market";
+import type { Range } from "./data/market";
 import { generateChart as genChart } from "./utils/charts";
 import { useWindowWidth as useWW } from "./hooks/useWindowWidth";
 import { CoinIcon, WaveLogo, AppIcon, CT, Toggle, Modal } from "./components/PlatformPrimitives";
@@ -34,15 +39,11 @@ const STOCK_TICKER_SYMBOLS:TickerSymbol[]=["AAPL","MSFT","GOOGL","AMZN","TSLA","
 // 'pending' rather than defaulting to the green "success" style that a
 // catch-all else would otherwise give them.
 function txStatusBadge(status:string){
-  if(status==="completed")return{cls:"badge-green",icon:"✓"};
-  if(status==="failed"||status==="rejected")return{cls:"badge-red",icon:"✕"};
-  return{cls:"badge-gray",icon:"⏳"}; // pending | processing | awaiting_review
+  if(status==="completed")return{cls:"badge-green",icon:"Completed"};
+  if(status==="failed"||status==="rejected")return{cls:"badge-red",icon:"Failed"};
+  return{cls:"badge-gray",icon:"Pending"}; // pending | processing | awaiting_review
 }
 
-const fontLink = document.createElement("link");
-fontLink.rel = "stylesheet";
-fontLink.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800;900&display=swap";
-document.head.appendChild(fontLink);
 const PHONE_COUNTRIES=[
   {code:"US",name:"United States",dial:"+1"},{code:"CA",name:"Canada",dial:"+1"},{code:"GB",name:"United Kingdom",dial:"+44"},
   {code:"NG",name:"Nigeria",dial:"+234"},{code:"GH",name:"Ghana",dial:"+233"},{code:"KE",name:"Kenya",dial:"+254"},
@@ -98,7 +99,12 @@ export default function App(){
       const nm=u.name||"User";
       const initials=nm.trim().split(/\s+/).map((w:string)=>w[0]||"").join("").slice(0,2).toUpperCase()||"U";
       setAccountLoading(true);
-      setUser({id:u.id,name:nm,email:u.email,initials,phone:u.phone||undefined,avatarUrl:u.avatarUrl||undefined,role:u.role,permissions:u.permissions,totpEnabled:u.totpEnabled});
+      setUser({id:u.id,name:nm,email:u.email,initials,phone:u.phone||undefined,avatarUrl:u.avatarUrl||undefined,role:u.role,permissions:u.permissions,totpEnabled:u.totpEnabled,phoneVerified:u.phoneVerified,kycIdStatus:u.kycIdStatus,kycAddrStatus:u.kycAddrStatus});
+      setKycStatus({
+        phone:u.phoneVerified||u.phone?"verified":"pending",
+        id:u.kycIdStatus==="approved"||u.kycIdStatus==="verified"?"verified":u.kycIdStatus||"pending",
+        address:u.kycAddrStatus==="approved"||u.kycAddrStatus==="verified"?"verified":u.kycAddrStatus||"pending",
+      });
       // right default currency one time only, and never again once the user (or this logic)
       // has set a currency, so it can never silently overwrite a manual choice.
       if(u.country&&!localStorage.getItem("wave_currency_auto")){
@@ -120,8 +126,62 @@ export default function App(){
   const[autoAmount,setAutoAmount]=useState("250");
   const[autoFrequency,setAutoFrequency]=useState("Monthly");
   const[authTab,setAuthTab]   =useState<"login"|"register">("login");
-  const[landingRange,setLandingRange]=useState<LandingRange>("1M");
-  const[landingHover,setLandingHover]=useState<number|null>(null);
+  const[unauthRoute,setUnauthRoute]=useState<"landing"|"signin"|"signup"|"terms"|"privacy">(()=>{
+    const path=(window.location.pathname||"/").toLowerCase();
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("resetToken")||params.get("error")) return "signin";
+    if(path.startsWith("/signin")||path.startsWith("/login")) return "signin";
+    if(path.startsWith("/signup")||path.startsWith("/register")||params.get("ref")) return "signup";
+    if(path.startsWith("/terms")) return "terms";
+    if(path.startsWith("/privacy")) return "privacy";
+    return "landing";
+  });
+  const[prefillOrder,setPrefillOrder]=useState<{symbol?:string;amountUsd?:string;mode?:"crypto"|"stocks"}|null>(null);
+  const navigateUnauth=(next:"landing"|"signin"|"signup"|"terms"|"privacy",prefill?:{symbol?:string;amountUsd?:string;mode?:"crypto"|"stocks"})=>{
+    if(prefill) setPrefillOrder(prefill);
+    if(next==="signin") setAuthTab("login");
+    if(next==="signup") setAuthTab("register");
+    setUnauthRoute(next);
+    const targetPath=next==="landing"?"/":`/${next}`;
+    if(window.location.pathname!==targetPath) window.history.pushState(null,"",targetPath);
+    window.scrollTo({top:0});
+  };
+  useEffect(()=>{
+    if(user && prefillOrder?.symbol){
+      if(prefillOrder.mode==="stocks"){
+        setSelStock(prefillOrder.symbol);
+        if(prefillOrder.amountUsd) setStockAmt(prefillOrder.amountUsd);
+        setPage("stocks");
+      }else{
+        setTcoin(prefillOrder.symbol);
+        if(prefillOrder.amountUsd) setTamt(prefillOrder.amountUsd);
+        setTtype("buy");
+        setPage("trade");
+      }
+      setPrefillOrder(null);
+    }
+  },[user,prefillOrder]);
+  useEffect(()=>{
+    const onPop=()=>{
+      const p=(window.location.pathname||"/").toLowerCase();
+      if(p.startsWith("/signin")||p.startsWith("/login")){setAuthTab("login");setUnauthRoute("signin");}
+      else if(p.startsWith("/signup")||p.startsWith("/register")){setAuthTab("register");setUnauthRoute("signup");}
+      else if(p.startsWith("/terms")) setUnauthRoute("terms");
+      else if(p.startsWith("/privacy")) setUnauthRoute("privacy");
+      else setUnauthRoute("landing");
+    };
+    window.addEventListener("popstate",onPop);
+    return()=>window.removeEventListener("popstate",onPop);
+  },[]);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    const access=params.get("access"),refresh=params.get("refresh");
+    if(window.location.pathname.startsWith("/auth/callback")&&access&&refresh){
+      api.setTokens(access,refresh);
+      window.history.replaceState(null,"","/");
+      window.location.reload();
+    }
+  },[]);
   // Registration form fields
   const[regFirstName,setRegFirstName]=useState("");
   const[regLastName,setRegLastName]=useState("");
@@ -298,8 +358,15 @@ export default function App(){
     query.addEventListener?.("change",sync);
     return()=>query.removeEventListener?.("change",sync);
   },[]);
-  // Persist preferences whenever they change
+  // Persist preferences & synchronize root theme / RTL attributes whenever they change
   useEffect(()=>{try{localStorage.setItem("wave_prefs",JSON.stringify(appSettings));}catch{}},[appSettings]);
+  useEffect(()=>{
+    const root=document.documentElement;
+    root.dataset.theme=appSettings.theme.toLowerCase();
+    root.dir=appSettings.language==="Arabic"?"rtl":"ltr";
+    const langMap:Record<string,string>={English:"en",French:"fr",Spanish:"es",German:"de",Portuguese:"pt",Italian:"it",Dutch:"nl",Russian:"ru",Ukrainian:"uk",Turkish:"tr",Arabic:"ar",Swahili:"sw",Yoruba:"yo",Hausa:"ha",Igbo:"ig",Hindi:"hi",Bengali:"bn",Japanese:"ja",Korean:"ko",Chinese:"zh"};
+    root.lang=langMap[appSettings.language]||"en";
+  },[appSettings.theme,appSettings.language]);
   useEffect(()=>{try{localStorage.setItem("wave_watchlist",JSON.stringify(watchlist));}catch{}},[watchlist]);
 
   // Modal state
@@ -446,13 +513,14 @@ export default function App(){
         Object.entries(p).forEach(([sym,v]:any)=>{
           mapped[sym]={price:v.price||0,change24h:v.change24h||0,assetType:v.assetType||"crypto"};
         });
+        const nextPrices={...FB_PRICES,...mapped};
         const directions:Record<string,boolean>={};
-        Object.entries(mapped).forEach(([sym,next])=>{
+        Object.entries(nextPrices).forEach(([sym,next])=>{
           directions[sym]=(next.price??0)>=(priceSnapshot.current[sym]?.price??next.price??0);
         });
-        priceSnapshot.current=mapped;
+        priceSnapshot.current=nextPrices;
         setPriceDir(directions);
-        setPrices(mapped);
+        setPrices(nextPrices);
       }catch(e:any){console.warn("prices:",e.message);}
       finally{marketPricesRequestRef.current=null;}
     })();
@@ -637,7 +705,12 @@ export default function App(){
       const nm=u.name||email.split("@")[0]||"User";
       const initials=nm.trim().split(/\s+/).map((w:string)=>w[0]||"").join("").slice(0,2).toUpperCase()||"U";
       setAccountLoading(true);
-      setUser({id:u.id,name:nm,email:u.email,initials,phone:u.phone||undefined,avatarUrl:u.avatarUrl||undefined,role:u.role,permissions:u.permissions,totpEnabled:u.totpEnabled});
+      setUser({id:u.id,name:nm,email:u.email,initials,phone:u.phone||undefined,avatarUrl:u.avatarUrl||undefined,role:u.role,permissions:u.permissions,totpEnabled:u.totpEnabled,phoneVerified:u.phoneVerified,kycIdStatus:u.kycIdStatus,kycAddrStatus:u.kycAddrStatus});
+      setKycStatus({
+        phone:u.phoneVerified||u.phone?"verified":"pending",
+        id:u.kycIdStatus==="approved"||u.kycIdStatus==="verified"?"verified":u.kycIdStatus||"pending",
+        address:u.kycAddrStatus==="approved"||u.kycAddrStatus==="verified"?"verified":u.kycAddrStatus||"pending",
+      });
       if(u.country&&!localStorage.getItem("wave_currency_auto")){
         setAppSettings(p=>({...p,currency:currencyForCountry(u.country)}));
         localStorage.setItem("wave_currency_auto","1");
@@ -885,14 +958,14 @@ export default function App(){
       await api.post(`/auth/sessions/${session.id}/logout`,{});
       setLoginHistory(items=>items.filter(item=>item.id!==session.id));
       toast2(`${session.device} signed out`);
-    }catch(e:any){toast2(e.message||"Unable to sign out this device","âš ",false);}
+    }catch(e:any){toast2(e.message||"Unable to sign out this device","!",false);}
   };
   const revokeDeviceTrust=async(session:LoginEvent)=>{
     try{
       await api.delete(`/auth/trusted-devices/${session.id}`,{});
       setLoginHistory(items=>items.map(item=>item.id===session.id?{...item,trusted:false}:item));
       toast2("Device trust revoked");
-    }catch(e:any){toast2(e.message||"Unable to revoke trust","âš ",false);}
+    }catch(e:any){toast2(e.message||"Unable to revoke trust","!",false);}
   };
 
   const checkPushStatus=async()=>{
@@ -1309,7 +1382,7 @@ export default function App(){
     XOM:"Exxon Mobil Corp.", CVX:"Chevron Corp.", BA:"Boeing Co.", CAT:"Caterpillar Inc.", GE:"General Electric",
     T:"AT&T Inc.", VZ:"Verizon Communications",
   };
-  const STOCK_BADGE_PALETTE=["#6366F1","#10B981","#F59E0B","#EF4444","#8B5CF6","#06B6D4","#EC4899","#84CC16","#F97316","#3B82F6"];
+  const STOCK_BADGE_PALETTE=["#0F766E","#C88A2E","#B93829","#1E3A5F","#3F6251","#6C584C","#2D5A7B","#7A4E2D"];
   const stockColor=(sym:string)=>STOCK_BADGE_PALETTE[[...sym].reduce((a,c)=>a+c.charCodeAt(0),0)%STOCK_BADGE_PALETTE.length];
   const CURRENCY_RATES:Record<string,number>={USD:1,EUR:0.92,GBP:0.79,NGN:1580,BTC:0.0000148};
   const cur=(usd:number)=>{
@@ -1356,12 +1429,6 @@ export default function App(){
   const tsub=tamt&&tci?(parseFloat(tamt)*tci.price).toFixed(2):"0.00";
   const tfee=tamt&&tci?(parseFloat(tamt)*tci.price*.001).toFixed(2):"0.00";
   const ttot=(parseFloat(tsub)+parseFloat(tfee)).toFixed(2);
-  // Guarded landing-page chart series: if LANDING_CHARTS[landingRange] is ever empty,
-  // fall back to a safe default instead of indexing [-1] and crashing the logged-out
-  // landing page with "Cannot read properties of undefined (reading 'value')".
-  const landingSeries=LANDING_CHARTS[landingRange]||[];
-  const landingIndex=landingHover??landingSeries.length-1;
-  const landingValue=landingSeries[landingIndex]?.value??0;
   const NAV=[
     {id:"dashboard",icon:"dashboard" as const,label:"Dashboard",short:"Home"},
     {id:"trade",icon:"trade" as const,label:"Trade",short:"Trade"},
@@ -1449,332 +1516,130 @@ export default function App(){
       </div>
     </div>
   );
+  const cycleTheme = () => {
+    const order: ("Light" | "Dark" | "System")[] = ["Light", "Dark", "System"];
+    const next = order[(order.indexOf(appSettings.theme as any) + 1) % order.length];
+    setAppSettings((p) => ({ ...p, theme: next }));
+    toast2(`Theme switched to ${next}`);
+  };
+
   if(!user) return(
-    <div className="app landing landing-light">
-      <div className="landing-orb one"/><div className="landing-orb two"/>
-      <nav className="landing-nav">
-        <div className="landing-brand"><WaveLogo size={28}/>Wave</div>
-        <div className="landing-navlinks"><a href="#platform">Platform</a><a href="#how-it-works">How it works</a><a href="#security">Security</a><a href="#faq">FAQ</a></div>
-        <button className="btn btn-ghost landing-signin" onClick={()=>{setAuthTab("login");document.getElementById("access")?.scrollIntoView({behavior:"smooth",block:"center"});}}>Sign in</button>
-      </nav>
-      <main className="landing-main">
-        <div className="landing-live-strip" aria-label="Live cryptocurrency prices from CoinGecko">
-          <div className="landing-live-label"><i/>Live market prize</div>
-          <div className="landing-live-track">
-            {Object.keys(COINS).map(symbol=>{
-              const quote=prices[symbol]||FB_PRICES[symbol];
-              const up=(quote?.change24h||0)>=0;
-              return <div className={`landing-live-quote ${priceDir[symbol]?"up":"down"}`} key={symbol}><CoinIcon symbol={symbol} size={18}/><b>{symbol}</b><span>${(quote?.price||0).toLocaleString(undefined,{maximumFractionDigits:quote?.price&&quote.price<10?4:2})}</span><em className={up?"positive":"negative"}>{up?"+":""}{(quote?.change24h||0).toFixed(2)}%</em></div>;
-            })}
-          </div>
+    <>
+      {unauthRoute==="landing"?(
+        <LandingPage
+          prices={prices}
+          priceDir={priceDir}
+          currencyCode={appSettings.currency}
+          currencyRates={CURRENCY_RATES}
+          currencySymbols={CURRENCY_SYMBOLS}
+          formatCurrency={cur}
+          language={appSettings.language}
+          theme={appSettings.theme as "Light"|"Dark"|"System"}
+          onChangeCurrency={(c)=>{setAppSettings(p=>({...p,currency:c}));localStorage.setItem("wave_currency_auto","1");}}
+          onChangeLanguage={(l)=>setAppSettings(p=>({...p,language:l}))}
+          onCycleTheme={cycleTheme}
+          onNavigateAuth={(route,prefill)=>navigateUnauth(route,prefill)}
+        />
+      ):(
+        <AuthViews
+          routeView={unauthRoute}
+          onChangeRoute={(next)=>navigateUnauth(next)}
+          theme={appSettings.theme as "Light"|"Dark"|"System"}
+          onCycleTheme={cycleTheme}
+          prefillOrder={prefillOrder}
+          email={email}
+          setEmail={setEmail}
+          pw={pw}
+          setPw={setPw}
+          loginErr={loginErr}
+          setLoginErr={setLoginErr}
+          authNotice={authNotice}
+          loading={loading}
+          loginTurnstileRequired={loginTurnstileRequired}
+          setLoginTurnstileToken={setLoginTurnstileToken}
+          loginTurnstileKey={loginTurnstileKey}
+          showResendVerification={showResendVerification}
+          resendBusy={resendBusy}
+          onResendVerificationEmail={resendVerificationEmail}
+          onSubmitLogin={doEmail}
+          onOAuthClick={oauthNotReady}
+          pending2FAToken={pending2FAToken}
+          pendingRiskOtpToken={pendingRiskOtpToken}
+          pendingMfaToken={pendingMfaToken}
+          pendingMfaFactors={pendingMfaFactors}
+          pendingMfaPhoneRecommended={pendingMfaPhoneRecommended}
+          twoFACode={twoFACode}
+          setTwoFACode={setTwoFACode}
+          mfaEmailCode={mfaEmailCode}
+          setMfaEmailCode={setMfaEmailCode}
+          mfaResendBusy={mfaResendBusy}
+          onResendMfaCode={doResendMfaCode}
+          onSubmitTwoFA={doTwoFAVerify}
+          onSubmitMfa={doMfaVerify}
+          onCancelChallenge={()=>{setPending2FAToken(null);setPendingRiskOtpToken(null);setPendingMfaToken(null);setPendingMfaFactors([]);setPendingMfaPhoneRecommended(false);setTwoFACode("");setMfaEmailCode("");setLoginErr("");}}
+          showForgotPw={showForgotPw}
+          setShowForgotPw={setShowForgotPw}
+          forgotPwEmail={forgotPwEmail}
+          setForgotPwEmail={setForgotPwEmail}
+          forgotPwSent={forgotPwSent}
+          forgotPwBusy={forgotPwBusy}
+          onSubmitForgotPw={doForgotPassword}
+          resetPwToken={resetPwToken}
+          resetPwNew={resetPwNew}
+          setResetPwNew={setResetPwNew}
+          resetPwConfirm={resetPwConfirm}
+          setResetPwConfirm={setResetPwConfirm}
+          resetPwBusy={resetPwBusy}
+          resetPwErr={resetPwErr}
+          resetPwDone={resetPwDone}
+          onSubmitResetPw={doResetPassword}
+          onClearResetPw={()=>{setResetPwToken("");setResetPwNew("");setResetPwConfirm("");setResetPwErr("");setResetPwDone(false);}}
+          phoneCountries={PHONE_COUNTRIES}
+          regFirstName={regFirstName}
+          setRegFirstName={setRegFirstName}
+          regLastName={regLastName}
+          setRegLastName={setRegLastName}
+          regEmail={regEmail}
+          setRegEmail={setRegEmail}
+          regPw={regPw}
+          setRegPw={setRegPw}
+          regPw2={regPw2}
+          setRegPw2={setRegPw2}
+          regDob={regDob}
+          setRegDob={setRegDob}
+          regCountry={regCountry}
+          setRegCountry={setRegCountry}
+          regPhoneCountry={regPhoneCountry}
+          setRegPhoneCountry={setRegPhoneCountry}
+          regPhone={regPhone}
+          setRegPhone={setRegPhone}
+          regPhoneCode={regPhoneCode}
+          setRegPhoneCode={setRegPhoneCode}
+          regPhoneChannel={regPhoneChannel}
+          setRegPhoneChannel={setRegPhoneChannel}
+          regPhoneToken={regPhoneToken}
+          regVerifiedPhone={regVerifiedPhone}
+          phoneVerifyBusy={phoneVerifyBusy}
+          onSendSignupPhoneCode={sendSignupPhoneCode}
+          onVerifySignupPhoneCode={verifySignupPhoneCode}
+          regAgree={regAgree}
+          setRegAgree={setRegAgree}
+          regReferralCode={regReferralCode}
+          setRegReferralCode={setRegReferralCode}
+          setRegTurnstileToken={setRegTurnstileToken}
+          regTurnstileKey={regTurnstileKey}
+          onSubmitRegister={doRegister}
+        />
+      )}
+      {toast&&(
+        <div role="status" aria-live="polite" className="wave-toast">
+          {toast.ok===false
+            ?<ObservatoryIcons.AlertTriangle size={16} className="negative" aria-hidden="true"/>
+            :<ObservatoryIcons.CheckCircle2 size={16} className="positive" aria-hidden="true"/>}
+          <span>{toast.msg}</span>
         </div>
-        <section className="landing-hero">
-          <div className="landing-hero-copy">
-            <div className="landing-eyebrow"><i/>The modern home for your wealth</div>
-            <h1 className="landing-title">Invest with more <span>clarity.</span></h1>
-            <p className="landing-lede">A composed, intelligent investing experience built to help you move from first deposit to your next financial milestone.</p>
-            <div className="landing-actions"><button className="btn btn-primary" onClick={()=>{setAuthTab("register");document.getElementById("access")?.scrollIntoView({behavior:"smooth",block:"center"});}}>Start investing <span>→</span></button><a className="btn btn-ghost" href="#platform">Explore the platform</a></div>
-            <div className="landing-trust"><span><b>◈</b> Bank-grade security</span><span><b>◎</b> Built for long-term investors</span></div>
-          </div>
-          <div id="access" className="landing-access">
-            <div className="landing-access-inner">
-      <div style={{position:"relative",zIndex:1,width:"100%"}}>
-        <div style={{display:"none"}}>
-        </div>
-        <div className="gcard landing-auth-card">
-          <div className="landing-auth-top"><div><div className="landing-auth-kicker">Secure access</div><div className="landing-auth-heading">{authTab==="login"?"Welcome back.":"Start with clarity."}</div><p className="landing-auth-copy">{authTab==="login"?"Pick up exactly where you left off.":"Create your account and take the first step at your own pace."}</p></div><div className="landing-auth-shield">◈</div></div>
-          {/* Tabs */}
-          <div className="landing-auth-tabs">
-            {(["login","register"] as const).map(t=>(
-              <button key={t} className={`landing-auth-tab ${authTab===t?"active":""}`} onClick={()=>{setAuthTab(t);setLoginErr("");setAuthNotice("");}}>
-                {t==="login"?"Sign In":"Create Account"}
-              </button>
-            ))}
-          </div>
-
-          {loginErr&&<div className="ct-err">⚠ {loginErr}</div>}
-          {authNotice&&<div className="ct-ok">{authNotice}</div>}
-
-          {/* Social login buttons */}
-          <div className="landing-social">
-          <button className="btn btn-ghost" style={{width:"100%"}} onClick={()=>oauthNotReady("Google")}>
-              <svg width="17" height="17" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-              Continue with Google
-            </button>
-            <div className="landing-social-row">
-              <button className="btn btn-ghost" onClick={()=>oauthNotReady("Apple")}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.7 9.05 7.4c1.4.07 2.38.81 3.18.84.96-.19 1.95-.93 3.24-.99 1.38-.07 2.61.49 3.41 1.52-3.41 2.08-2.51 6.53.77 7.8-.54 1.47-1.26 2.84-2.6 3.71zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
-                Apple
-              </button>
-              <button className="btn btn-ghost" onClick={()=>oauthNotReady("Facebook")}>
-                <svg width="17" height="17" viewBox="0 0 24 24"><path fill="#1877F2" d="M24 12.07C24 5.41 18.63 0 12 0S0 5.41 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.95.93-1.95 1.88v2.27h3.32l-.53 3.49h-2.79V24C19.61 23.1 24 18.1 24 12.07z"/></svg>
-                Facebook
-              </button>
-            </div>
-          </div>
-
-          <div className="landing-auth-divider">or use email</div>
-
-          {/* LOGIN FORM */}
-          {authTab==="login"&&(pendingMfaToken?<>
-            <div style={{fontSize:13,color:"var(--text3)",marginBottom:16,lineHeight:1.6}}>
-              {pendingMfaFactors.includes("sms")
-                ?"Almost there — enter the code texted to your phone and the code emailed to you."
-                :"Almost there — enter the code emailed to you."}
-            </div>
-            {pendingMfaPhoneRecommended&&<div style={{fontSize:12,color:"var(--text3)",background:"var(--surface2)",borderRadius:8,padding:"10px 12px",marginBottom:14,lineHeight:1.5}}>Add a verified phone number in Settings for full three-factor protection on future sign-ins.</div>}
-            {pendingMfaFactors.includes("sms")&&<>
-              <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Code from your phone</div>
-              <input className="inp" placeholder="123456" inputMode="numeric" autoComplete="one-time-code" style={{marginBottom:6,letterSpacing:2,textAlign:"center",fontSize:18}} value={twoFACode} onChange={e=>{setTwoFACode(e.target.value);setLoginErr("");}} onKeyDown={e=>e.key==="Enter"&&doMfaVerify()} autoFocus/>
-              <div style={{textAlign:"center",marginBottom:14}}>
-                <button type="button" style={{background:"none",border:"none",padding:0,fontSize:12,color:"var(--text3)",cursor:"pointer",textDecoration:"underline"}} disabled={mfaResendBusy} onClick={()=>doResendMfaCode("sms")}>Resend text</button>
-                <span style={{color:"var(--text3)",margin:"0 8px"}}>·</span>
-                <button type="button" style={{background:"none",border:"none",padding:0,fontSize:12,color:"var(--text3)",cursor:"pointer",textDecoration:"underline"}} disabled={mfaResendBusy} onClick={()=>doResendMfaCode("voice")}>Call me instead</button>
-              </div>
-            </>}
-            <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Code from your email</div>
-            <input className="inp" placeholder="123456" inputMode="numeric" autoComplete="one-time-code" style={{marginBottom:16,letterSpacing:2,textAlign:"center",fontSize:18}} value={mfaEmailCode} onChange={e=>{setMfaEmailCode(e.target.value);setLoginErr("");}} onKeyDown={e=>e.key==="Enter"&&doMfaVerify()} autoFocus={!pendingMfaFactors.includes("sms")}/>
-            <button className="btn btn-primary btn-lg" style={{width:"100%",borderRadius:12,marginBottom:12}} onClick={doMfaVerify} disabled={loading}>{loading?<><span className="btn-spinner"/> Verifying…</>:"Verify & sign in"}</button>
-            <button className="btn btn-ghost" style={{width:"100%"}} onClick={()=>{setPendingMfaToken(null);setPendingMfaFactors([]);setPendingMfaPhoneRecommended(false);setTwoFACode("");setMfaEmailCode("");setLoginErr("");}}>Back to sign in</button>
-          </>:(pending2FAToken||pendingRiskOtpToken)?<>
-            <div style={{fontSize:13,color:"var(--text3)",marginBottom:16,lineHeight:1.6}}>{pending2FAToken?"Enter the 6-digit code from your authenticator app, or one of your backup codes.":"For your security, we texted a code to your verified phone. Enter it below."}</div>
-            <input className="inp" placeholder="123456" inputMode="numeric" autoComplete="one-time-code" style={{marginBottom:16,letterSpacing:2,textAlign:"center",fontSize:18}} value={twoFACode} onChange={e=>{setTwoFACode(e.target.value);setLoginErr("");}} onKeyDown={e=>e.key==="Enter"&&doTwoFAVerify()} autoFocus/>
-            <button className="btn btn-primary btn-lg" style={{width:"100%",borderRadius:12,marginBottom:12}} onClick={doTwoFAVerify} disabled={loading}>{loading?<><span className="btn-spinner"/> Verifying…</>:"Verify"}</button>
-            <button className="btn btn-ghost" style={{width:"100%"}} onClick={()=>{setPending2FAToken(null);setPendingRiskOtpToken(null);setTwoFACode("");setLoginErr("");}}>Back to sign in</button>
-          </>:<>
-            <input className="inp" placeholder="Email address" type="email" autoComplete="email" style={{marginBottom:10}} value={email} onChange={e=>{setEmail(e.target.value);setLoginErr("");}}/>
-            <input className="inp" placeholder="Password" type="password" autoComplete="current-password" style={{marginBottom:8}} value={pw} onChange={e=>{setPw(e.target.value);setLoginErr("");}} onKeyDown={e=>e.key==="Enter"&&doEmail()}/>
-            <div style={{textAlign:"right",marginBottom:16}}><button type="button" style={{background:"none",border:"none",padding:0,fontSize:12,color:"var(--text3)",cursor:"pointer",textDecoration:"underline"}} onClick={()=>{setForgotPwEmail(email);setForgotPwSent(false);setShowForgotPw(true);}}>Forgot password?</button></div>
-            {loginTurnstileRequired&&<Turnstile key={loginTurnstileKey} onVerify={setLoginTurnstileToken} onError={()=>setLoginTurnstileToken("")}/>}
-            <button className="btn btn-primary btn-lg" style={{width:"100%",borderRadius:12,marginBottom:12}} onClick={doEmail} disabled={loading}>{loading?<><span className="btn-spinner"/> Signing in…</>:"Sign In"}</button>
-            {showResendVerification&&<button type="button" className="btn btn-ghost" style={{width:"100%",marginBottom:12}} onClick={resendVerificationEmail} disabled={resendBusy}>{resendBusy?<span className="btn-spinner"/>:null}Resend verification email</button>}
-          </>)}
-
-
-          
-
-          {/* REGISTRATION FORM */}
-          {authTab==="register"&&<>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
-              <div>
-                <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>First Name *</div>
-                <input className="inp" placeholder="John" type="text" autoComplete="given-name" value={regFirstName} onChange={e=>{setRegFirstName(e.target.value);setLoginErr("");}}/>
-              </div>
-              <div>
-                <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Last Name *</div>
-                <input className="inp" placeholder="Doe" type="text" autoComplete="family-name" value={regLastName} onChange={e=>{setRegLastName(e.target.value);setLoginErr("");}}/>
-              </div>
-            </div>
-            <div style={{marginBottom:8}}>
-              <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Email *</div>
-              <input className="inp" placeholder="you@wave.io" type="email" autoComplete="email" value={regEmail} onChange={e=>{setRegEmail(e.target.value);setLoginErr("");}}/>
-            </div>
-            <div style={{marginBottom:8}}>
-              <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Date of Birth * (must be 18+)</div>
-              <input className="inp" type="date" value={regDob} max={new Date(Date.now()-18*365.25*24*3600*1000).toISOString().slice(0,10)} onChange={e=>{setRegDob(e.target.value);setLoginErr("");}}/>
-            </div>
-            <div style={{marginBottom:8}}>
-              <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Country *</div>
-              <select className="inp" style={{cursor:"pointer"}} value={regCountry} onChange={e=>{setRegCountry(e.target.value);setLoginErr("");}}>
-                <option value="">Select country…</option>
-                {[
-                  {f:"🇦🇫",n:"Afghanistan"},{f:"🇦🇱",n:"Albania"},{f:"🇩🇿",n:"Algeria"},{f:"🇦🇩",n:"Andorra"},{f:"🇦🇴",n:"Angola"},
-                  {f:"🇦🇬",n:"Antigua and Barbuda"},{f:"🇦🇷",n:"Argentina"},{f:"🇦🇲",n:"Armenia"},{f:"🇦🇺",n:"Australia"},{f:"🇦🇹",n:"Austria"},
-                  {f:"🇦🇿",n:"Azerbaijan"},{f:"🇧🇸",n:"Bahamas"},{f:"🇧🇭",n:"Bahrain"},{f:"🇧🇩",n:"Bangladesh"},{f:"🇧🇧",n:"Barbados"},
-                  {f:"🇧🇾",n:"Belarus"},{f:"🇧🇪",n:"Belgium"},{f:"🇧🇿",n:"Belize"},{f:"🇧🇯",n:"Benin"},{f:"🇧🇹",n:"Bhutan"},
-                  {f:"🇧🇴",n:"Bolivia"},{f:"🇧🇦",n:"Bosnia and Herzegovina"},{f:"🇧🇼",n:"Botswana"},{f:"🇧🇷",n:"Brazil"},{f:"🇧🇳",n:"Brunei"},
-                  {f:"🇧🇬",n:"Bulgaria"},{f:"🇧🇫",n:"Burkina Faso"},{f:"🇧🇮",n:"Burundi"},{f:"🇨🇻",n:"Cabo Verde"},{f:"🇰🇭",n:"Cambodia"},
-                  {f:"🇨🇲",n:"Cameroon"},{f:"🇨🇦",n:"Canada"},{f:"🇨🇫",n:"Central African Republic"},{f:"🇹🇩",n:"Chad"},{f:"🇨🇱",n:"Chile"},
-                  {f:"🇨🇳",n:"China"},{f:"🇨🇴",n:"Colombia"},{f:"🇰🇲",n:"Comoros"},{f:"🇨🇩",n:"Congo (DRC)"},{f:"🇨🇬",n:"Congo (Republic)"},
-                  {f:"🇨🇷",n:"Costa Rica"},{f:"🇭🇷",n:"Croatia"},{f:"🇨🇺",n:"Cuba"},{f:"🇨🇾",n:"Cyprus"},{f:"🇨🇿",n:"Czech Republic"},
-                  {f:"🇩🇰",n:"Denmark"},{f:"🇩🇯",n:"Djibouti"},{f:"🇩🇲",n:"Dominica"},{f:"🇩🇴",n:"Dominican Republic"},{f:"🇪🇨",n:"Ecuador"},
-                  {f:"🇪🇬",n:"Egypt"},{f:"🇸🇻",n:"El Salvador"},{f:"🇬🇶",n:"Equatorial Guinea"},{f:"🇪🇷",n:"Eritrea"},{f:"🇪🇪",n:"Estonia"},
-                  {f:"🇸🇿",n:"Eswatini"},{f:"🇪🇹",n:"Ethiopia"},{f:"🇫🇯",n:"Fiji"},{f:"🇫🇮",n:"Finland"},{f:"🇫🇷",n:"France"},
-                  {f:"🇬🇦",n:"Gabon"},{f:"🇬🇲",n:"Gambia"},{f:"🇬🇪",n:"Georgia"},{f:"🇩🇪",n:"Germany"},{f:"🇬🇭",n:"Ghana"},
-                  {f:"🇬🇷",n:"Greece"},{f:"🇬🇩",n:"Grenada"},{f:"🇬🇹",n:"Guatemala"},{f:"🇬🇳",n:"Guinea"},{f:"🇬🇼",n:"Guinea-Bissau"},
-                  {f:"🇬🇾",n:"Guyana"},{f:"🇭🇹",n:"Haiti"},{f:"🇭🇳",n:"Honduras"},{f:"🇭🇺",n:"Hungary"},{f:"🇮🇸",n:"Iceland"},
-                  {f:"🇮🇳",n:"India"},{f:"🇮🇩",n:"Indonesia"},{f:"🇮🇷",n:"Iran"},{f:"🇮🇶",n:"Iraq"},{f:"🇮🇪",n:"Ireland"},
-                  {f:"🇮🇱",n:"Israel"},{f:"🇮🇹",n:"Italy"},{f:"🇯🇲",n:"Jamaica"},{f:"🇯🇵",n:"Japan"},{f:"🇯🇴",n:"Jordan"},
-                  {f:"🇰🇿",n:"Kazakhstan"},{f:"🇰🇪",n:"Kenya"},{f:"🇰🇮",n:"Kiribati"},{f:"🇰🇵",n:"Korea (North)"},{f:"🇰🇷",n:"Korea (South)"},
-                  {f:"🇽🇰",n:"Kosovo"},{f:"🇰🇼",n:"Kuwait"},{f:"🇰🇬",n:"Kyrgyzstan"},{f:"🇱🇦",n:"Laos"},{f:"🇱🇻",n:"Latvia"},
-                  {f:"🇱🇧",n:"Lebanon"},{f:"🇱🇸",n:"Lesotho"},{f:"🇱🇷",n:"Liberia"},{f:"🇱🇾",n:"Libya"},{f:"🇱🇮",n:"Liechtenstein"},
-                  {f:"🇱🇹",n:"Lithuania"},{f:"🇱🇺",n:"Luxembourg"},{f:"🇲🇬",n:"Madagascar"},{f:"🇲🇼",n:"Malawi"},{f:"🇲🇾",n:"Malaysia"},
-                  {f:"🇲🇻",n:"Maldives"},{f:"🇲🇱",n:"Mali"},{f:"🇲🇹",n:"Malta"},{f:"🇲🇭",n:"Marshall Islands"},{f:"🇲🇷",n:"Mauritania"},
-                  {f:"🇲🇺",n:"Mauritius"},{f:"🇲🇽",n:"Mexico"},{f:"🇫🇲",n:"Micronesia"},{f:"🇲🇩",n:"Moldova"},{f:"🇲🇨",n:"Monaco"},
-                  {f:"🇲🇳",n:"Mongolia"},{f:"🇲🇪",n:"Montenegro"},{f:"🇲🇦",n:"Morocco"},{f:"🇲🇿",n:"Mozambique"},{f:"🇲🇲",n:"Myanmar"},
-                  {f:"🇳🇦",n:"Namibia"},{f:"🇳🇷",n:"Nauru"},{f:"🇳🇵",n:"Nepal"},{f:"🇳🇱",n:"Netherlands"},{f:"🇳🇿",n:"New Zealand"},
-                  {f:"🇳🇮",n:"Nicaragua"},{f:"🇳🇪",n:"Niger"},{f:"🇳🇬",n:"Nigeria"},{f:"🇲🇰",n:"North Macedonia"},{f:"🇳🇴",n:"Norway"},
-                  {f:"🇴🇲",n:"Oman"},{f:"🇵🇰",n:"Pakistan"},{f:"🇵🇼",n:"Palau"},{f:"🇵🇸",n:"Palestine"},{f:"🇵🇦",n:"Panama"},
-                  {f:"🇵🇬",n:"Papua New Guinea"},{f:"🇵🇾",n:"Paraguay"},{f:"🇵🇪",n:"Peru"},{f:"🇵🇭",n:"Philippines"},{f:"🇵🇱",n:"Poland"},
-                  {f:"🇵🇹",n:"Portugal"},{f:"🇶🇦",n:"Qatar"},{f:"🇷🇴",n:"Romania"},{f:"🇷🇺",n:"Russia"},{f:"🇷🇼",n:"Rwanda"},
-                  {f:"🇰🇳",n:"Saint Kitts and Nevis"},{f:"🇱🇨",n:"Saint Lucia"},{f:"🇻🇨",n:"Saint Vincent"},{f:"🇼🇸",n:"Samoa"},{f:"🇸🇲",n:"San Marino"},
-                  {f:"🇸🇹",n:"Sao Tome and Principe"},{f:"🇸🇦",n:"Saudi Arabia"},{f:"🇸🇳",n:"Senegal"},{f:"🇷🇸",n:"Serbia"},{f:"🇸🇨",n:"Seychelles"},
-                  {f:"🇸🇱",n:"Sierra Leone"},{f:"🇸🇬",n:"Singapore"},{f:"🇸🇰",n:"Slovakia"},{f:"🇸🇮",n:"Slovenia"},{f:"🇸🇧",n:"Solomon Islands"},
-                  {f:"🇸🇴",n:"Somalia"},{f:"🇿🇦",n:"South Africa"},{f:"🇸🇸",n:"South Sudan"},{f:"🇪🇸",n:"Spain"},{f:"🇱🇰",n:"Sri Lanka"},
-                  {f:"🇸🇩",n:"Sudan"},{f:"🇸🇷",n:"Suriname"},{f:"🇸🇪",n:"Sweden"},{f:"🇨🇭",n:"Switzerland"},{f:"🇸🇾",n:"Syria"},
-                  {f:"🇹🇼",n:"Taiwan"},{f:"🇹🇯",n:"Tajikistan"},{f:"🇹🇿",n:"Tanzania"},{f:"🇹🇭",n:"Thailand"},{f:"🇹🇱",n:"Timor-Leste"},
-                  {f:"🇹🇬",n:"Togo"},{f:"🇹🇴",n:"Tonga"},{f:"🇹🇹",n:"Trinidad and Tobago"},{f:"🇹🇳",n:"Tunisia"},{f:"🇹🇷",n:"Turkey"},
-                  {f:"🇹🇲",n:"Turkmenistan"},{f:"🇹🇻",n:"Tuvalu"},{f:"🇺🇬",n:"Uganda"},{f:"🇺🇦",n:"Ukraine"},{f:"🇦🇪",n:"United Arab Emirates"},
-                  {f:"🇬🇧",n:"United Kingdom"},{f:"🇺🇸",n:"United States"},{f:"🇺🇾",n:"Uruguay"},{f:"🇺🇿",n:"Uzbekistan"},{f:"🇻🇺",n:"Vanuatu"},
-                  {f:"🇻🇦",n:"Vatican City"},{f:"🇻🇪",n:"Venezuela"},{f:"🇻🇳",n:"Vietnam"},{f:"🇾🇪",n:"Yemen"},{f:"🇿🇲",n:"Zambia"},{f:"🇿🇼",n:"Zimbabwe"},
-                ].map(c=><option key={c.n} value={c.n}>{c.f} {c.n}</option>)}
-              </select>
-            </div>
-            <div className="signup-phone-card">
-              <div className="signup-phone-head">
-                <div>
-                  <div className="auth-label">Phone Verification *</div>
-                  <div className="auth-help">Choose SMS or voice, then verify the code before creating your account.</div>
-                </div>
-                {regPhoneToken&&<span className="badge badge-green">Verified</span>}
-              </div>
-              <div className="signup-phone-grid">
-                <select className="inp" value={regPhoneCountry} onChange={e=>{setRegPhoneCountry(e.target.value);setRegPhoneToken("");setRegVerifiedPhone("");}}>
-                  {PHONE_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name} {c.dial}</option>)}
-                </select>
-                <input className="inp" placeholder="Phone number" type="tel" autoComplete="tel-national" value={regPhone} onChange={e=>{setRegPhone(e.target.value);setRegPhoneToken("");setRegVerifiedPhone("");setLoginErr("");}}/>
-              </div>
-              <div className="signup-phone-actions">
-                <div className="auth-segment">
-                  {(["sms","voice"] as const).map(channel=>(
-                    <button key={channel} type="button" className={regPhoneChannel===channel?"active":""} onClick={()=>setRegPhoneChannel(channel)}>{channel==="sms"?"SMS":"Voice"}</button>
-                  ))}
-                </div>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={sendSignupPhoneCode} disabled={phoneVerifyBusy}>{phoneVerifyBusy&&!regPhoneCode?<span className="btn-spinner"/>:null}{regPhoneToken?"Send new code":"Send code"}</button>
-              </div>
-              <div className="signup-phone-code">
-                <input className="inp" placeholder="123456" inputMode="numeric" autoComplete="one-time-code" value={regPhoneCode} onChange={e=>{setRegPhoneCode(e.target.value);setLoginErr("");}}/>
-                <button type="button" className="btn btn-primary btn-sm" onClick={verifySignupPhoneCode} disabled={phoneVerifyBusy||!regPhoneCode.trim()}>{phoneVerifyBusy&&regPhoneCode?<span className="btn-spinner"/>:null}Verify</button>
-              </div>
-            </div>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
-              <div>
-                <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Password *</div>
-                <input className="inp" placeholder="Min. 8 characters" type="password" autoComplete="new-password" value={regPw} onChange={e=>{setRegPw(e.target.value);setLoginErr("");}}/>
-              </div>
-              <div>
-                <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Confirm Password *</div>
-                <input className="inp" placeholder="Confirm password" type="password" autoComplete="new-password" value={regPw2} onChange={e=>{setRegPw2(e.target.value);setLoginErr("");}} onKeyDown={e=>e.key==="Enter"&&doRegister()}/>
-              </div>
-            </div>
-            {/* Password strength indicator */}
-            {regPw&&(
-              <div style={{marginBottom:12}}>
-                <div style={{display:"flex",gap:4,marginBottom:4}}>
-                  {[1,2,3,4].map(i=>(
-                    <div key={i} style={{flex:1,height:3,borderRadius:2,background:regPw.length>=(i*2+4)?(i<=1?"var(--red)":i===2?"var(--yellow)":i===3?"#06B6D4":"var(--green)"):"var(--border)"}}/>
-                  ))}
-                </div>
-                <div style={{fontSize:10,color:"var(--text3)"}}>{regPw.length<6?"Too short":regPw.length<8?"Weak":regPw.length<12?"Fair":regPw.length<16?"Good":"Strong Password comrade"}</div>
-              </div>
-            )}
-            {/* Referral code (optional) */}
-            <div style={{marginBottom:16}}>
-              <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Referral Code (optional)</div>
-              <input className="inp" placeholder="e.g. AL5MFTPN" style={{textTransform:"uppercase"}} value={regReferralCode} onChange={e=>setRegReferralCode(e.target.value.toUpperCase())}/>
-            </div>
-            {/* Cloudflare Turnstile — bot/abuse check, verified again server-side */}
-            <Turnstile key={regTurnstileKey} onVerify={setRegTurnstileToken} onError={()=>setRegTurnstileToken("")}/>
-            {/* Terms checkbox */}
-            <label style={{display:"flex",alignItems:"flex-start",gap:10,marginBottom:showTerms?8:16,cursor:"pointer"}}>
-              <div onClick={()=>setRegAgree(!regAgree)} style={{width:18,height:18,borderRadius:5,border:`2px solid ${regAgree?"var(--indigo2)":"var(--border2)"}`,background:regAgree?"var(--indigo)":"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,marginTop:1,transition:"all .15s"}}>
-                {regAgree&&<svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4l3 3 5-6" stroke="white" strokeWidth="1.5" strokeLinecap="round"/></svg>}
-              </div>
-              <span style={{fontSize:12,color:"var(--text3)",lineHeight:1.5}}>
-                I agree to the{" "}
-                <span style={{color:"var(--indigo2)",cursor:"pointer",fontWeight:700,textDecoration:"underline"}}
-                  onClick={e=>{e.stopPropagation();setShowTerms(p=>p==="terms"?"":"terms");}}>
-                  Terms of Service
-                </span>
-                {" "}&amp;{" "}
-                <span style={{color:"var(--indigo2)",cursor:"pointer",fontWeight:700,textDecoration:"underline"}}
-                  onClick={e=>{e.stopPropagation();setShowTerms(p=>p==="privacy"?"":"privacy");}}>
-                  Privacy Policy
-                </span>
-              </span>
-            </label>
-
-            {/* Terms / Privacy panel — opens inline inside the register tab */}
-            {showTerms&&(
-              <div style={{background:"rgba(99,102,241,.06)",border:"1px solid rgba(99,102,241,.2)",borderRadius:14,marginBottom:14,overflow:"hidden"}}>
-                {/* Single combined Terms & Privacy tab */}
-                <div style={{padding:"14px 16px",maxHeight:260,overflowY:"auto",fontSize:12,color:"var(--text2)",lineHeight:1.75}}>
-                  <div style={{fontWeight:800,color:"var(--text)",marginBottom:10,fontSize:13}}>Terms of Service</div>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>1. Who We Are</div>
-                  <p style={{marginBottom:10}}>Wave Invest is a crypto investment platform. By registering you agree to these Terms.</p>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>2. Eligibility</div>
-                  <p style={{marginBottom:10}}>You must be 18 or older. By registering you confirm this and that all information you provide is accurate.</p>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>3. Risk Disclosure</div>
-                  <p style={{marginBottom:10}}>Cryptocurrency is highly volatile. Wave provides no financial advice. Invest only what you can afford to lose.</p>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>4. Fees</div>
-                  <p style={{marginBottom:10}}>0.1% on trades, 0.5% on withdrawals. All fees shown before confirmation.</p>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>5. Prohibited Use</div>
-                  <p style={{marginBottom:14}}>No money laundering, fraud, or market manipulation. Violations result in termination and may be reported.</p>
-                  <div style={{fontWeight:800,color:"var(--text)",marginBottom:10,fontSize:13}}>Privacy Policy</div>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>1. What We Collect</div>
-                  <p style={{marginBottom:10}}>Name, email, date of birth, country, password hash (never plain text), and transaction history.</p>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>2. How We Use It</div>
-                  <p style={{marginBottom:10}}>To operate your account, comply with KYC/AML, process trades, and send security alerts. We never sell your data.</p>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>3. Security</div>
-                  <p style={{marginBottom:10}}>Passwords are bcrypt-hashed. Auth uses short-lived JWTs (15 min) + rotating refresh tokens (7 days). All traffic is HTTPS/TLS 1.3.</p>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>4. Your Rights</div>
-                  <p style={{marginBottom:10}}>Access, correct, or delete your data anytime. Email: privacy@waveinvest.io</p>
-                  <div style={{fontWeight:700,color:"var(--text)",marginBottom:4}}>5. Contact</div>
-                  <p>support@waveinvest.io · privacy@waveinvest.io</p>
-                </div>
-                <div style={{padding:"10px 16px",borderTop:"1px solid rgba(99,102,241,.2)",display:"flex",gap:8}}>
-                  <button onClick={()=>setShowTerms("")} className="btn btn-ghost btn-sm" style={{borderRadius:100}}>Close</button>
-                </div>
-              </div>
-            )}
-            <button className="btn btn-primary btn-lg" style={{width:"100%",borderRadius:12}} onClick={doRegister} disabled={loading}>{loading?<><span className="btn-spinner"/> Creating account…</>:"Create Account"}</button>
-          </>}
-
-          <p className="landing-auth-security"><span>◈</span> Protected with 256-bit SSL encryption</p>
-        </div>
-      </div>
-            </div>
-          </div>
-        </section>
-        <div className="landing-logos"><span>Designed for conviction</span><span>Private by default</span><span>Built for every market</span><span>Always in your control</span></div>
-        <section id="platform" className="landing-section"><div className="landing-section-head"><div className="landing-overline">A calmer way to invest</div><h2 className="landing-h2">Everything you need. Nothing you do not.</h2><p>Wave brings your cash, crypto, and investing decisions into one intentional workspace—so the important information is always close and the noise stays out of the way.</p></div><div className="landing-features">{[['O','One view of your money','See available cash, holdings, performance, and recent activity together. Your full financial picture should not require a maze of tabs.'],['~','Better context before a trade','Review price, amount, fees, and what you receive before confirming. Every action is designed to feel considered, not rushed.'],['*','A rhythm that fits your life','Follow markets in real time, build your own process, and return to a dashboard that makes your next step easy to find.']].map(([icon,title,text])=><article className="landing-feature" key={title}><div className="landing-icon">{icon}</div><h3>{title}</h3><p>{text}</p></article>)}</div></section>
-        <section className="landing-section" style={{paddingTop:18}}><div className="landing-section-head"><div className="landing-overline">Built around good decisions</div><h2 className="landing-h2">More context. Less noise.</h2><p>Investing is personal. Wave gives you a clear place to learn from the past, understand the present, and decide what comes next.</p></div><div className="landing-principles"><article className="landing-principle featured"><h3>Keep the signal close.</h3><p>Your dashboard brings the details that matter into focus: your portfolio value, available balance, market movements, and a clean record of every action you take.</p><div className="landing-checklist"><span><b>01</b>Portfolio at a glance</span><span><b>02</b>Fees shown before you act</span><span><b>03</b>Activity you can follow</span></div></article><article className="landing-principle"><div className="landing-point"><strong>A calmer daily check-in</strong><p>See what changed without being pulled into a constant stream of alerts, opinions, or pressure.</p></div><div className="landing-point"><strong>Clear actions, plain language</strong><p>From deposits to trades, the key details appear before confirmation, so you know what you are choosing.</p></div><div className="landing-point"><strong>Your account, thoughtfully protected</strong><p>Security settings and account activity are easy to find, understand, and manage when you need them.</p></div></article></div></section>
-        <section id="security" className="landing-section" style={{paddingTop:20}}><div className="landing-showcase"><div className="landing-terminal"><div className="terminal-top"><span>Portfolio overview</span><div className="terminal-range" aria-label="Portfolio chart range">{(Object.keys(LANDING_CHARTS) as LandingRange[]).map(range=><button key={range} className={landingRange===range?"active":""} onClick={()=>{setLandingRange(range);setLandingHover(null);}}>{range}</button>)}</div></div><div className="terminal-value">${landingValue.toLocaleString(undefined,{minimumFractionDigits:2})}</div><div className="terminal-gain">{LANDING_META[landingRange]}</div><div className="terminal-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={landingSeries} onMouseMove={(state:any)=>setLandingHover(typeof state?.activeTooltipIndex==="number"?state.activeTooltipIndex:null)} onMouseLeave={()=>setLandingHover(null)} margin={{top:8,right:3,left:3,bottom:0}}><defs><linearGradient id="landing-chart-fill" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#818CF8" stopOpacity=".42"/><stop offset="1" stopColor="#818CF8" stopOpacity="0"/></linearGradient></defs><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{fill:"#777D91",fontSize:10}} dy={9}/><YAxis hide domain={["dataMin - 500","dataMax + 500"]}/><Tooltip cursor={{stroke:"rgba(199,210,254,.4)",strokeWidth:1}} content={({active,payload}:any)=>active&&payload?.[0]?<div className="landing-chart-tip"><b>${Number(payload[0].value).toLocaleString(undefined,{minimumFractionDigits:2})}</b><span>{payload[0].payload.label}</span></div>:null}/><Area type="monotone" dataKey="value" stroke="#A5B4FC" strokeWidth={3} fill="url(#landing-chart-fill)" animationDuration={700} activeDot={{r:5,fill:"#F7F8FC",stroke:"#818CF8",strokeWidth:3}}/></AreaChart></ResponsiveContainer></div></div><div className="landing-sidecard"><div><div className="landing-overline">Protected at every step</div><h2 className="landing-h2" style={{fontSize:"clamp(30px,3vw,43px)"}}>Your wealth deserves a quieter kind of security.</h2><p>Session-level controls, transparent activity, and built-in safeguards work together without getting in your way.</p></div><div className="side-stat">24/7<small>Account activity monitoring</small></div></div></div></section>
-        <section className="landing-section" style={{paddingTop:42}}><div className="landing-stats">{[['$2.4B+','Assets represented'],['99.99%','Platform uptime'],['150+','Markets available'],['4.9/5','Member experience']].map(([value,label])=><div className="landing-stat" key={label}><strong>{value}</strong><span>{label}</span></div>)}</div></section>
-        <section id="how-it-works" className="landing-section"><div className="landing-section-head"><div className="landing-overline">Designed for momentum</div><h2 className="landing-h2">From first step to better habits.</h2><p>Wave removes the friction between intent and action without oversimplifying the decisions that matter.</p></div><div className="landing-steps">{[['01','Create your secure account','Set up in minutes with the details you need to keep your account protected.'],['02','Fund with intention','Add cash, explore the market, and make every next step visible before you take it.'],['03','Build what is next','Invest directly or put your strategy on autopilot while staying in control.']].map(([number,title,text])=><div className="landing-step" key={number}><b>{number}</b><h3>{title}</h3><p>{text}</p></div>)}</div></section>
-        <section className="landing-section" style={{paddingTop:18}}><div className="landing-section-head"><div className="landing-overline">Member stories</div><h2 className="landing-h2">Made for people who value their time.</h2></div><div className="landing-quotes">{[['It feels less like a trading app and more like a considered financial home.','AM','Avery M.','Product leader'],['The clarity is the difference. I always know where I am and what I am choosing next.','JL','Jordan L.','Independent investor'],['Everything is deliberate, from the activity feed to the way the portfolio moves.','SK','Samira K.','Creative director']].map(([quote,initials,name,role])=><figure className="landing-quote" key={name}><p>&ldquo;{quote}&rdquo;</p><figcaption className="landing-person"><span className="landing-avatar">{initials}</span><span><b>{name}</b>{role}</span></figcaption></figure>)}</div></section>
-        <section id="faq" className="landing-section" style={{paddingTop:40}}><div className="landing-section-head"><div className="landing-overline">Questions, answered</div><h2 className="landing-h2">A straightforward experience deserves straightforward answers.</h2></div><div className="landing-faq">{[['How does Wave keep my account secure?','Wave uses encrypted transport, bcrypt password hashing, short-lived access tokens, and device-level session controls.'],['Can I start with any amount?','Yes. Your account starts with a zero balance, so you can add funds and start on your own terms.'],['Will I see fees before I act?','Always. Trade and withdrawal fees are made clear before confirmation, with activity recorded in your account history.']].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
-        <section className="landing-cta"><h2>Let your next move feel inevitable.</h2><p>Join Wave and build a more intentional relationship with your financial future.</p><button className="btn" onClick={()=>{setAuthTab("register");document.getElementById("access")?.scrollIntoView({behavior:"smooth",block:"center"});}}>Create your account <span>-&gt;</span></button></section>
-      </main>
-      <footer className="landing-footer"><div className="landing-brand"><WaveLogo size={22}/>Wave</div><span>Copyright 2026 Wave Invest. Built for what is next.</span><div className="landing-footer-links"><a href="#security">Security</a><a href="#faq">Support</a><a href="#access" onClick={()=>{setAuthTab("register");setShowTerms("terms");}}>Terms</a><a href="#access" onClick={()=>{setAuthTab("register");setShowTerms("privacy");}}>Privacy</a></div></footer>
-      {toast&&<div style={{position:"fixed",bottom:24,right:16,left:16,maxWidth:380,margin:"0 auto",padding:"13px 18px",borderRadius:100,background:toast.ok===false?"rgba(239,68,68,.25)":"rgba(16,185,129,.25)",border:`1px solid ${toast.ok===false?"rgba(239,68,68,.5)":"rgba(16,185,129,.5)"}`,color:"#fff",fontSize:13,fontWeight:700,zIndex:999,display:"flex",alignItems:"center",gap:9,backdropFilter:"blur(15px)",WebkitBackdropFilter:"blur(15px)"}}><span>{toast.icon}</span>{toast.msg}</div>}
-
-      <Modal open={showForgotPw} onClose={()=>setShowForgotPw(false)} title="Reset your password">
-        {forgotPwSent?<div style={{fontSize:13,textAlign:"center",padding:"10px 0"}}>
-          <div style={{fontSize:32,marginBottom:10}}>📩</div>
-          <p style={{color:"var(--text2)",lineHeight:1.6}}>If an account exists for <b>{forgotPwEmail}</b>, a reset link is on its way. Check your inbox — the link expires in 30 minutes.</p>
-          <button className="btn btn-primary btn-lg" style={{width:"100%",marginTop:16}} onClick={()=>setShowForgotPw(false)}>Done</button>
-        </div>:<div style={{fontSize:13}}>
-          <p style={{color:"var(--text3)",marginBottom:14,lineHeight:1.6}}>Enter the email on your account and we'll send you a link to reset your password.</p>
-          <input className="inp" placeholder="Email address" type="email" autoComplete="email" style={{marginBottom:16}} value={forgotPwEmail} onChange={e=>setForgotPwEmail(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doForgotPassword()} autoFocus/>
-          <button className="btn btn-primary btn-lg" style={{width:"100%"}} onClick={doForgotPassword} disabled={forgotPwBusy}>{forgotPwBusy?<><span className="btn-spinner"/> Sending…</>:"Send reset link"}</button>
-        </div>}
-      </Modal>
-
-      <Modal open={!!resetPwToken} onClose={()=>{setResetPwToken("");setResetPwNew("");setResetPwConfirm("");setResetPwErr("");setResetPwDone(false);}} title="Set a new password">
-        {resetPwDone?<div style={{fontSize:13,textAlign:"center",padding:"10px 0"}}>
-          <div style={{fontSize:32,marginBottom:10}}>✅</div>
-          <p style={{color:"var(--text2)",lineHeight:1.6}}>Your password has been reset. You've been signed out everywhere for your security — sign in below with your new password.</p>
-          <button className="btn btn-primary btn-lg" style={{width:"100%",marginTop:16}} onClick={()=>{setResetPwToken("");setResetPwNew("");setResetPwConfirm("");setResetPwDone(false);setAuthTab("login");}}>Sign in</button>
-        </div>:<div style={{fontSize:13}}>
-          <p style={{color:"var(--text3)",marginBottom:14,lineHeight:1.6}}>Choose a new password for your account.</p>
-          {resetPwErr&&<div style={{color:"var(--red)",fontSize:12,marginBottom:12}}>{resetPwErr}</div>}
-          <input className="inp" placeholder="New password" type="password" autoComplete="new-password" style={{marginBottom:10}} value={resetPwNew} onChange={e=>{setResetPwNew(e.target.value);setResetPwErr("");}} autoFocus/>
-          <input className="inp" placeholder="Confirm new password" type="password" autoComplete="new-password" style={{marginBottom:16}} value={resetPwConfirm} onChange={e=>{setResetPwConfirm(e.target.value);setResetPwErr("");}} onKeyDown={e=>e.key==="Enter"&&doResetPassword()}/>
-          <button className="btn btn-primary btn-lg" style={{width:"100%"}} onClick={doResetPassword} disabled={resetPwBusy}>{resetPwBusy?<><span className="btn-spinner"/> Resetting…</>:"Reset password"}</button>
-        </div>}
-      </Modal>
-    </div>
+      )}
+    </>
   );
 
   /* ═══════════ APP ═══════════ */
@@ -1784,13 +1649,13 @@ export default function App(){
       {/* Modals */}
       <Modal open={editOpen} onClose={()=>setEditOpen(false)} title="Edit Profile">
         <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:20}}>
-          <div onClick={()=>avatarInput.current?.click()} style={{width:80,height:80,borderRadius:"50%",border:"3px solid var(--indigo2)",overflow:"hidden",cursor:"pointer",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",background:"linear-gradient(135deg,#6366F1,#8B5CF6)",position:"relative"}}>
+          <div onClick={()=>avatarInput.current?.click()} style={{width:80,height:80,borderRadius:"50%",border:"2px solid var(--brass-rule)",overflow:"hidden",cursor:"pointer",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",background:"var(--ledger-bg)",position:"relative"}}>
             {avatarPreview||user?.avatarUrl
-              ?<img src={avatarPreview||user?.avatarUrl} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
-              :<span style={{fontFamily:"'Plus Jakarta Sans',sans-serif",fontWeight:800,fontSize:24,color:"white"}}>{user?.initials}</span>
+              ?<img src={avatarPreview||user?.avatarUrl} style={{width:"100%",height:"100%",objectFit:"cover"}} alt="Profile avatar"/>
+              :<span className="mono" style={{fontWeight:700,fontSize:22,color:"var(--ledger-ink)"}}>{user?.initials}</span>
             }
-            <div style={{position:"absolute",inset:0,background:"rgba(0,0,0,.4)",display:"flex",alignItems:"center",justifyContent:"center",opacity:0,transition:"opacity .15s"}} onMouseEnter={e=>(e.currentTarget.style.opacity="1")} onMouseLeave={e=>(e.currentTarget.style.opacity="0")}>
-              <span style={{fontSize:22}}>📷</span>
+            <div style={{position:"absolute",inset:0,background:"rgba(10,17,21,.55)",display:"flex",alignItems:"center",justifyContent:"center",opacity:0,transition:"opacity .15s",color:"var(--ledger-ink)"}} onMouseEnter={e=>(e.currentTarget.style.opacity="1")} onMouseLeave={e=>(e.currentTarget.style.opacity="0")}>
+              <ObservatoryIcons.Upload size={18} aria-hidden="true"/>
             </div>
           </div>
           <div>
@@ -1845,9 +1710,11 @@ export default function App(){
 
       <Modal open={addrOpen} onClose={()=>setAddrOpen(false)} title="Upload Address Proof">
         <div style={{fontSize:13,color:"var(--text3)",marginBottom:16}}>Upload a utility bill, bank statement or council tax letter dated within the last 3 months.</div>
-        <div onClick={()=>addrInput.current?.click()} style={{border:"2px dashed var(--border2)",borderRadius:12,padding:"32px 20px",textAlign:"center",cursor:"pointer",marginBottom:20,transition:"border-color .15s"}} onMouseEnter={e=>(e.currentTarget.style.borderColor="var(--indigo2)")} onMouseLeave={e=>(e.currentTarget.style.borderColor="var(--border2)")}>
-          <div style={{fontSize:32,marginBottom:8}}></div>
-          {addrFile?<div style={{color:"var(--green)",fontWeight:600,fontSize:13}}>✓ {addrFile.name}</div>:<div style={{color:"var(--text3)",fontSize:13}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
+        <div onClick={()=>addrInput.current?.click()} style={{border:"2px dashed var(--border-strong)",borderRadius:4,padding:"32px 20px",textAlign:"center",cursor:"pointer",marginBottom:20,transition:"border-color .15s"}}>
+          <div style={{display:"flex",justifyContent:"center",marginBottom:10,color:"var(--accent-brass)"}}>
+            <ObservatoryIcons.FileCheck2 size={28} aria-hidden="true"/>
+          </div>
+          {addrFile?<div style={{color:"var(--signal-teal)",fontWeight:600,fontSize:13,display:"inline-flex",alignItems:"center",gap:6}}><ObservatoryIcons.Check size={14} aria-hidden="true"/> {addrFile.name}</div>:<div style={{color:"var(--ink-3)",fontSize:13}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
         </div>
         <input ref={addrInput} type="file" accept="image/*,.pdf" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(f)setAddrFile(f);}}/>
         <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={doSubmitAddr} disabled={loading}>
@@ -1947,15 +1814,13 @@ export default function App(){
 
       {/* Sidebar */}
       <div ref={sidebarRef} tabIndex={0} role="navigation" aria-label="Sidebar navigation" className={`sidebar product-sidebar ${sbOpen?"open":""} ${sbCollapsed?"collapsed":""}`} onKeyDown={onSidebarKeyDown} onTouchStart={onSidebarTouchStart} onTouchMove={onSidebarTouchMove} onTouchEnd={onSidebarTouchEnd}>
-        <div className="shead" style={{paddingBottom:22}}>
-          <div style={{background:"linear-gradient(135deg,rgba(99,102,241,.25),rgba(139,92,246,.18))",borderRadius:11,padding:"7px 8px",border:"1px solid rgba(99,102,241,.3)",boxShadow:"0 0 16px rgba(99,102,241,.25)",flexShrink:0}}>
-            <WaveLogo size={22}/>
-          </div>
-          <div>
-            <div className="slogo" style={{fontSize:21}}>Wave</div>
+        <div className="shead">
+          <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
+            <WaveLogo size={24}/>
+            <span className="slogo slogo-text">WAVE</span>
           </div>
           <div className="sb-close" onClick={()=>{setSbOpen(false);setSbCollapsed(true);}} onKeyDown={e=>onActivate(e,()=>{setSbOpen(false);setSbCollapsed(true);})} title="Collapse navigation" role="button" tabIndex={0} aria-label="Collapse navigation">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14.5 18-6-6 6-6"/><path d="m20 18-6-6 6-6"/></svg>
+            <ObservatoryIcons.ChevronLeft size={16} aria-hidden="true"/>
           </div>
         </div>
         <div className="ssec">Main</div>
@@ -1982,10 +1847,10 @@ export default function App(){
         </div>
         <div className={`sitem ${page==="notifications"?"active":""}`} onClick={()=>nav("notifications")} onKeyDown={e=>onActivate(e,()=>nav("notifications"))} role="button" tabIndex={0} aria-current={page==="notifications"?"page":undefined} style={{position:"relative"}} aria-label="Notifications" title={sbCollapsed?"Notifications":undefined}>
           <span className="sicon">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <ObservatoryIcons.Bell size={17} aria-hidden="true"/>
           </span>
           <span className="slabel">Notifications</span>
-          {appSettings.notifications&&<span className="sbadge" style={{marginLeft:"auto",width:7,height:7,borderRadius:"50%",background:"var(--green)",flexShrink:0}}/>}
+          {(siteUpdates.length>0||activities.length>0)&&<span className="unread-dot" aria-label="Recent updates available"/>}
         </div>
         <div className="sbot">
           <div className="suser" onClick={()=>nav("settings")} onKeyDown={e=>onActivate(e,()=>nav("settings"))} role="button" tabIndex={0} aria-label="Open profile settings">
@@ -2019,15 +1884,14 @@ export default function App(){
           </div>
         </div>
 
-        {/* Mobile: greeting on dashboard, spacing only on other pages */}
+        {/* Mobile: clean title row without eyebrow kickers */}
         {mob&&(
           page==="dashboard"?(
-            <div className="product-mobile-greeting">
-              <div className="mobile-greeting-kicker">Market overview</div>
-              <div className="mobile-greeting-title">
-                Welcome back, <span>{user.name.split(" ")[0]}</span> <span className="greeting-sparkle"><ProductIcon name="sparkle" size={19}/></span>
+            <div className="product-mobile-greeting" style={{marginBottom:12}}>
+              <div className="app-topbar-title">
+                Welcome back, <span>{user.name.split(" ")[0]}</span>
               </div>
-              <div className="mobile-greeting-date">
+              <div className="muted mono" style={{fontSize:12}}>
                 {new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})}
               </div>
             </div>
@@ -2041,44 +1905,42 @@ export default function App(){
           )
         )}
 
-        
         {/* Desktop topbar */}
-<div className="topbar product-topbar">
-  <div className="product-topbar-intro">
-    {sbCollapsed&&<button type="button" className="sb-open" onClick={()=>setSbCollapsed(false)} title="Expand navigation" aria-label="Expand navigation">
-      <svg width="18" height="14" viewBox="0 0 22 16" fill="none"><rect y="0" width="22" height="2.5" rx="1.25" fill="currentColor"/><rect y="6.75" width="16" height="2.5" rx="1.25" fill="currentColor"/><rect y="13.5" width="22" height="2.5" rx="1.25" fill="currentColor"/></svg>
-    </button>}
-    <div className="product-greeting-block">
-      {page==="dashboard"&&<div className="greeting-kicker"><span/>Market overview</div>}
-      <div className="ttl">
-        {page==="dashboard"
-          ? <>Welcome back, <span>{user.name.split(" ")[0]}</span><i className="greeting-sparkle"><ProductIcon name="sparkle" size={23}/></i></>
-          : page==="coin"
-            ? `${COINS[selCoin]?.name||selCoin} (${selCoin})`
-            : (LANG[appSettings.language]?.[page]||LABELS[page]||pageTitle[page])
-        }
-      </div>
-      <div className="tdate">{new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</div>
-    </div>
-  </div>
-  <div className="product-topbar-actions">
-    <button type="button" className="tchip balance-chip dashboard-total-balance" onClick={goToDeposit} title="Add funds or view your cash balance">
-      <span>Total balance</span><strong>{cur(port.totalValue)}</strong>
-    </button>
-    <ProfileMenu/>
-  </div>
-</div>        {/* ══ DASHBOARD ══ */}
+        <div className="topbar product-topbar">
+          <div className="product-topbar-intro" style={{display:"flex",alignItems:"center",gap:12}}>
+            {sbCollapsed&&<button type="button" className="sb-open" style={{display:"inline-flex"}} onClick={()=>setSbCollapsed(false)} title="Expand navigation" aria-label="Expand navigation">
+              <ObservatoryIcons.Menu size={17} aria-hidden="true"/>
+            </button>}
+            <div className="product-greeting-block">
+              <h1 className="app-topbar-title">
+                {page==="dashboard"
+                  ? <>Welcome back, <span>{user.name.split(" ")[0]}</span></>
+                  : page==="coin"
+                    ? `${COINS[selCoin]?.name||selCoin} (${selCoin})`
+                    : (LANG[appSettings.language]?.[page]||LABELS[page]||pageTitle[page])
+                }
+              </h1>
+              <div className="muted mono" style={{fontSize:12}}>{new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</div>
+            </div>
+          </div>
+          <div className="product-topbar-actions">
+            <button type="button" className="tchip balance-chip dashboard-total-balance" onClick={goToDeposit} title="Add funds or view your cash balance">
+              <span className="muted">Total balance</span><strong>{cur(port.totalValue)}</strong>
+            </button>
+            <ProfileMenu/>
+          </div>
+        </div>        {/* ══ DASHBOARD ══ */}
         {page==="admin"&&<ErrorBoundary boundaryName="admin-panel" userId={user?.id} fallback={
           <div className="gcard" style={{padding:32,textAlign:"center"}}>
-            <div style={{fontSize:32,marginBottom:10}}>⚠️</div>
+            <div style={{marginBottom:10,display:"flex",justifyContent:"center"}}><ObservatoryIcons.AlertTriangle size={28} className="negative" aria-hidden="true"/></div>
             <div style={{fontSize:15,fontWeight:700,marginBottom:6}}>Admin panel hit an error</div>
             <div style={{fontSize:13,color:"var(--text3)",marginBottom:16}}>The rest of the app is unaffected. Try switching pages and back, or reload.</div>
             <button className="btn btn-primary" onClick={()=>setPage("dashboard")}>Back to Dashboard</button>
           </div>
         }><Suspense fallback={<div className="gcard skeleton" style={{minHeight:360}} aria-label="Loading admin center"/>}><AdminPanel currentUser={user} notify={toast2}/></Suspense></ErrorBoundary>}
 
-        <Modal open={showTour} onClose={dismissTour} title="Welcome to Wave 👋">
-          <div style={{fontSize:13,color:"var(--text2)",lineHeight:1.7}}>
+        <Modal open={showTour} onClose={dismissTour} title="Welcome to Wave">
+          <div style={{fontSize:13,color:"var(--ink-2)",lineHeight:1.7}}>
             <p><b>Dashboard</b> — your balances, live markets, and holdings at a glance.</p>
             <p><b>Trade</b> — buy, sell, deposit, or withdraw.</p>
             <p><b>Portfolio</b> — a full breakdown of everything you hold.</p>
@@ -2230,7 +2092,7 @@ export default function App(){
                 {Object.entries(COIN_STATS[tcoin]||{cap:"—",vol:"—",supply:"—"}).map(([k,v])=>(
                   <div key={k} style={{background:"var(--surface)",borderRadius:10,padding:"10px 12px"}}>
                     <div style={{fontSize:10,color:"var(--text3)",fontWeight:600,textTransform:"uppercase",letterSpacing:".5px",marginBottom:4}}>{k==="cap"?"Market Cap":k==="vol"?"24h Volume":"Circulating"}</div>
-                    <div style={{fontSize:14,fontWeight:800,color:"var(--text)",fontFamily:"'Plus Jakarta Sans',sans-serif"}}>{v}</div>
+                    <div className="mono" style={{fontSize:14,fontWeight:700,color:"var(--ink)"}}>{v}</div>
                   </div>
                 ))}
               </div>
@@ -2352,25 +2214,26 @@ export default function App(){
         {/* ══ TRANSACTIONS ══ (deposit / withdraw — split out of Trade per the original request) */}
         {page==="transactions"&&(
           <div className="page-wrap product-page product-transactions-page">
-            <div className="stitle">Your wallets</div>
+            <div className="stitle">Account Ledgers</div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14,marginBottom:22}}>
-              <div className="gcard" style={{borderLeft:"3px solid #6366F1"}}>
-                <div style={{fontSize:11,color:"var(--text3)",fontWeight:700,textTransform:"uppercase"}}>Main wallet</div>
-                <div style={{fontSize:22,fontWeight:900,margin:"8px 0 4px"}}>{cur(port.cashBalance)}</div>
-                <div style={{fontSize:11,color:"var(--text3)"}}>Used for trading, deposits & withdrawals</div>
+              <div className="plate">
+                <div className="plate-index-stamp"><span>MAIN CASH WALLET</span></div>
+                <div className="kpi-value" style={{margin:"10px 0 4px"}}>{cur(port.cashBalance)}</div>
+                <div className="muted" style={{fontSize:12}}>Used for trading, deposits & withdrawals</div>
               </div>
               {myCopiers.map(c=>(
-                <div key={`w-copier-${c.portfolioId}`} className="gcard" style={{borderLeft:"3px solid #10B981"}}>
-                  <div style={{fontSize:11,color:"var(--text3)",fontWeight:700,textTransform:"uppercase"}}>{c.strategyName}</div>
-                  <div style={{fontSize:22,fontWeight:900,margin:"8px 0 4px"}}>{cur(c.totalValue)}</div>
-                  <div style={{fontSize:11,color:"var(--text3)"}}>Signal Copier</div>
+                <div key={`w-copier-${c.portfolioId}`} className="plate">
+                  <div className="plate-index-stamp"><span>SIGNAL COPIER</span></div>
+                  <div style={{fontWeight:700,marginTop:6}}>{c.strategyName}</div>
+                  <div className="kpi-value" style={{margin:"6px 0 4px"}}>{cur(c.totalValue)}</div>
+                  <div className="muted" style={{fontSize:12}}>Mirrored custody sub-ledger</div>
                 </div>
               ))}
               {myManaged.map(m=>(
-                <div key={`w-managed-${m.portfolioId}`} className="gcard" style={{borderLeft:"3px solid #67e8f9"}}>
-                  <div style={{fontSize:11,color:"var(--text3)",fontWeight:700,textTransform:"uppercase"}}>Managed account</div>
-                  <div style={{fontSize:22,fontWeight:900,margin:"8px 0 4px"}}>{cur(m.totalValue)}</div>
-                  <div style={{fontSize:11,color:"var(--text3)"}}>{m.allocation.length} asset{m.allocation.length===1?"":"s"}</div>
+                <div key={`w-managed-${m.portfolioId}`} className="plate">
+                  <div className="plate-index-stamp"><span>MANAGED ACCOUNT</span></div>
+                  <div className="kpi-value" style={{margin:"10px 0 4px"}}>{cur(m.totalValue)}</div>
+                  <div className="muted" style={{fontSize:12}}>{m.allocation.length} asset{m.allocation.length===1?"":"s"}</div>
                 </div>
               ))}
             </div>
@@ -2450,7 +2313,7 @@ export default function App(){
                             </div>
                           </div>
                         ))}
-                        <button className="btn" style={{width:"100%",marginBottom:10}} onClick={doConnectWallet} disabled={walletConnecting}>
+                        <button type="button" className="btn btn-secondary" style={{width:"100%",marginBottom:10}} onClick={doConnectWallet} disabled={walletConnecting}>
                           {walletConnecting?"Connecting…":connectedWallet?`Connected: ${connectedWallet.slice(0,6)}…${connectedWallet.slice(-4)}`:"Connect Wallet"}
                         </button>
                         <div style={{fontSize:11,color:"var(--text3)",marginBottom:10,lineHeight:1.5}}>Connecting confirms which wallet you're sending from for our records — it doesn't send funds automatically. Send the amount to the address above from your wallet app, then submit below.</div>
@@ -2531,19 +2394,19 @@ export default function App(){
                       <thead><tr><th>Type</th><th>Amount</th><th>Reference</th><th>Date</th><th>Status</th></tr></thead>
                       <tbody>{pageRows.map(tx=>(
                         <tr key={tx.id} onClick={()=>setTxDetail(tx)} style={{cursor:"pointer"}}>
-                          <td><span className={`tbadge ${tx.type==="deposit"?"badge-blue":"badge-purple"}`}>{tx.type}</span></td>
-                          <td style={{color:tx.type==="withdraw"?"var(--red)":"var(--green)",fontWeight:700}}>{tx.type==="withdraw"?"-":"+"}${(tx.total||0).toLocaleString()}</td>
-                          <td style={{fontFamily:"monospace",fontSize:12,color:"var(--text3)"}}>{tx.reference_id||"—"}</td>
-                          <td>{(tx.created_at||"").slice(0,10)}</td>
-                          <td><span className={`badge ${txStatusBadge(tx.status).cls}`}>{txStatusBadge(tx.status).icon} {tx.status}</span></td>
+                          <td><span className={`badge ${tx.type==="deposit"?"badge-blue":"badge-gray"}`}>{tx.type}</span></td>
+                          <td className="mono" style={{color:tx.type==="withdraw"?"var(--signal-vermilion)":"var(--signal-teal)",fontWeight:700}}>{tx.type==="withdraw"?"-":"+"}{cur(tx.total||0)}</td>
+                          <td className="mono" style={{fontSize:12,color:"var(--ink-3)"}}>{tx.reference_id||"—"}</td>
+                          <td className="mono" style={{fontSize:12}}>{(tx.created_at||"").slice(0,10)}</td>
+                          <td><span className={`badge ${txStatusBadge(tx.status).cls}`}>{txStatusBadge(tx.status).icon} · {tx.status}</span></td>
                         </tr>
                       ))}</tbody>
                     </table></div>
                     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px",borderTop:"1px solid var(--border)"}}>
-                      <span style={{fontSize:11,color:"var(--text3)"}}>Page {pageSafe} of {totalPages} · {dw.length} total</span>
+                      <span className="muted mono" style={{fontSize:11}}>Page {pageSafe} of {totalPages} · {dw.length} total</span>
                       <div style={{display:"flex",gap:6}}>
-                        <button className="btn btn-ghost btn-sm" disabled={pageSafe<=1} onClick={()=>setTxPage(p=>Math.max(1,p-1))}>← Prev</button>
-                        <button className="btn btn-ghost btn-sm" disabled={pageSafe>=totalPages} onClick={()=>setTxPage(p=>Math.min(totalPages,p+1))}>Next →</button>
+                        <button type="button" className="btn btn-secondary btn-sm" disabled={pageSafe<=1} onClick={()=>setTxPage(p=>Math.max(1,p-1))}>Prev</button>
+                        <button type="button" className="btn btn-secondary btn-sm" disabled={pageSafe>=totalPages} onClick={()=>setTxPage(p=>Math.min(totalPages,p+1))}>Next</button>
                       </div>
                     </div>
                   </>;
@@ -2554,13 +2417,13 @@ export default function App(){
             <Modal open={!!txDetail} onClose={()=>setTxDetail(null)} title="Transaction receipt">
               {txDetail&&<div style={{fontSize:13}}>
                 <div style={{textAlign:"center",padding:"10px 0 20px",borderBottom:"1px dashed var(--border)",marginBottom:16}}>
-                  <div style={{fontSize:11,color:"var(--text3)",textTransform:"uppercase",letterSpacing:1}}>{txDetail.type}</div>
-                  <div style={{fontSize:28,fontWeight:900,color:txDetail.type==="withdraw"?"var(--red)":"var(--green)",margin:"6px 0"}}>{txDetail.type==="withdraw"?"-":"+"}${(txDetail.total||0).toLocaleString()}</div>
-                  <span className="badge badge-green">✓ {txDetail.status}</span>
+                  <div style={{fontSize:11,color:"var(--ink-3)",textTransform:"uppercase",letterSpacing:1}}>{txDetail.type}</div>
+                  <div className="mono" style={{fontSize:28,fontWeight:700,color:txDetail.type==="withdraw"?"var(--signal-vermilion)":"var(--signal-teal)",margin:"6px 0"}}>{txDetail.type==="withdraw"?"-":"+"}{cur(txDetail.total||0)}</div>
+                  <span className={`badge ${txStatusBadge(txDetail.status).cls}`}>{txStatusBadge(txDetail.status).icon} · {txDetail.status}</span>
                 </div>
-                {[["Reference",txDetail.reference_id||"—"],["Date",new Date(txDetail.created_at).toLocaleString()],["Type",txDetail.type],["Amount",`$${(txDetail.amount||0).toLocaleString()}`],...(txDetail.fee?[["Fee",`$${txDetail.fee.toLocaleString()}`]]:[]),["Total",`$${(txDetail.total||0).toLocaleString()}`]].map(([k,v])=>(
+                {[["Reference",txDetail.reference_id||"—"],["Date",new Date(txDetail.created_at).toLocaleString()],["Type",txDetail.type],["Amount",cur(txDetail.amount||0)],...(txDetail.fee?[["Fee",cur(txDetail.fee)]]:[]),["Total",cur(txDetail.total||0)]].map(([k,v])=>(
                   <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid var(--border)"}}>
-                    <span style={{color:"var(--text3)"}}>{k}</span><span style={{fontWeight:600,color:"var(--text)"}}>{v}</span>
+                    <span className="muted">{k}</span><span className="mono" style={{fontWeight:600}}>{v}</span>
                   </div>
                 ))}
               </div>}
@@ -2569,10 +2432,10 @@ export default function App(){
             <Modal open={!!depositReceipt} onClose={()=>setDepositReceipt(null)} title="Deposit submitted">
               {depositReceipt&&<div style={{fontSize:13}}>
                 <div style={{textAlign:"center",padding:"10px 0 20px",borderBottom:"1px dashed var(--border)",marginBottom:16}}>
-                  <div style={{fontSize:32,marginBottom:6}}>⏳</div>
-                  <div style={{fontSize:11,color:"var(--text3)",textTransform:"uppercase",letterSpacing:1}}>Sent for admin review</div>
-                  <div style={{fontSize:28,fontWeight:900,color:"var(--text)",margin:"6px 0"}}>{cur(depositReceipt.amount)}</div>
-                  <span className="badge badge-gray">⏳ pending</span>
+                  <div style={{display:"flex",justifyContent:"center",marginBottom:8,color:"var(--accent-brass)"}}><ObservatoryIcons.Clock size={28} aria-hidden="true"/></div>
+                  <div style={{fontSize:11,color:"var(--ink-3)",textTransform:"uppercase",letterSpacing:1}}>Sent for admin review</div>
+                  <div className="mono" style={{fontSize:28,fontWeight:700,margin:"6px 0"}}>{cur(depositReceipt.amount)}</div>
+                  <span className="badge badge-gray">Pending review</span>
                 </div>
                 <div style={{fontSize:11,color:"var(--text3)",fontWeight:700,letterSpacing:.5,textTransform:"uppercase",marginBottom:6}}>Account</div>
                 <div style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0 14px"}}>
@@ -2594,26 +2457,26 @@ export default function App(){
         {(page==="invest"||page==="copy"||page==="managed")&&(
           <div className="page-wrap product-page product-services-page">
             {page==="invest"&&<>
-              <div style={{padding:mob?22:34,borderRadius:24,marginBottom:20,background:"linear-gradient(120deg,#172554,#4c1d95 55%,#111827)",border:"1px solid rgba(129,140,248,.4)"}}>
-                <div style={{fontSize:11,fontWeight:800,color:"#c4b5fd",letterSpacing:1.5,textTransform:"uppercase",marginBottom:10}}>Wave Wealth</div>
-                <div style={{fontFamily:"'Plus Jakarta Sans',sans-serif",fontSize:mob?27:36,fontWeight:900,lineHeight:1.15}}>Invest automatically. Grow consistently.</div>
-                <p style={{color:"#ddd6fe",fontSize:14,lineHeight:1.6,maxWidth:600,marginTop:12}}>Pick a tier, choose how much and how often, then let Wave build your investment habit.</p>
-                <button className="btn btn-primary" style={{marginTop:18}} onClick={()=>document.getElementById("auto-invest")?.scrollIntoView({behavior:"smooth"})}>Set up auto-invest</button>
+              <div className="plate" style={{padding:mob?20:28,marginBottom:20,background:"var(--ledger-bg)",color:"var(--ledger-ink)",borderColor:"var(--brass-rule)"}}>
+                <div className="plate-index-stamp"><span>WAVE WEALTH</span></div>
+                <h2 style={{fontFamily:"var(--font-display)",fontSize:mob?26:34,fontWeight:600,lineHeight:1.15,marginTop:8,color:"var(--ledger-ink)"}}>Invest automatically. Grow consistently.</h2>
+                <p style={{color:"var(--ledger-muted)",fontSize:14,lineHeight:1.6,maxWidth:600,marginTop:10}}>Pick a tier, choose how much and how often, then let Wave build your investment habit.</p>
+                <button type="button" className="btn" style={{marginTop:16,background:"var(--brass-rule)",color:"#0D161A",borderColor:"var(--brass-rule)"}} onClick={()=>document.getElementById("auto-invest")?.scrollIntoView({behavior:"smooth"})}>Set up auto-invest</button>
               </div>
-              <div id="auto-invest" className="gcard" style={{marginBottom:20,padding:mob?18:24}}>
-                <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"flex-start",marginBottom:18,flexWrap:"wrap"}}><div><div className="stitle" style={{marginBottom:5}}>Your auto-invest plan</div><div style={{fontSize:12,color:"var(--text3)"}}>You can pause or change this anytime.</div></div><span className="badge badge-green">No setup fee</span></div>
-                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:18}}>{[["Starter","$50 / month","A simple mix of global ETFs and bonds.","#22c55e"],["Balanced","$250 / month","A diversified core with equities, ETFs and crypto.","#818cf8"],["Growth","$1,000 / month","Higher-growth allocation for long-term builders.","#f59e0b"]].map(x=><button key={x[0]} onClick={()=>{setAutoTier(x[0]);setAutoAmount(x[1].split(" ")[0].slice(1));}} style={{textAlign:"left",padding:16,borderRadius:14,cursor:"pointer",border:`1px solid ${autoTier===x[0]?x[3]:"var(--border)"}`,background:autoTier===x[0]?"rgba(99,102,241,.1)":"var(--surface)",color:"var(--text)"}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}><b>{x[0]}</b>{autoTier===x[0]&&<span style={{color:x[3],fontWeight:800}}>Selected</span>}</div><div style={{fontSize:13,fontWeight:800,marginBottom:6}}>{x[1]}</div><div style={{fontSize:11,color:"var(--text3)",lineHeight:1.45}}>{x[2]}</div></button>)}</div>
-                <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr 1.2fr",gap:12,alignItems:"end"}}><div><div className="tlab">Contribution</div><div className="tiwrap" style={{marginBottom:0}}><input className="tinp" type="number" min="10" value={autoAmount} onChange={e=>setAutoAmount(e.target.value)}/><span className="tsfx">USD</span></div></div><div><div className="tlab">Frequency</div><select className="sel" value={autoFrequency} onChange={e=>setAutoFrequency(e.target.value)}><option>Weekly</option><option>Bi-weekly</option><option>Monthly</option></select></div><button className="btn btn-primary btn-lg" onClick={handleAutoInvestActivation}>Activate plan</button></div>
+              <div id="auto-invest" className="plate" style={{marginBottom:20}}>
+                <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"flex-start",marginBottom:18,flexWrap:"wrap"}}><div><div className="stitle" style={{marginBottom:5}}>Your auto-invest plan</div><div className="muted" style={{fontSize:12}}>You can pause or change this anytime.</div></div><span className="badge badge-green">No setup fee</span></div>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:18}}>{[["Starter","$50 / month","A simple mix of global ETFs and bonds."],["Balanced","$250 / month","A diversified core with equities, ETFs and crypto."],["Growth","$1,000 / month","Higher-growth allocation for long-term builders."]].map(x=><button type="button" key={x[0]} onClick={()=>{setAutoTier(x[0]);setAutoAmount(x[1].split(" ")[0].slice(1));}} style={{textAlign:"start",padding:16,borderRadius:4,cursor:"pointer",border:`1px solid ${autoTier===x[0]?"var(--brass-rule)":"var(--border)"}`,background:autoTier===x[0]?"var(--brass-soft)":"var(--surface-raised)",color:"var(--ink)"}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}><b>{x[0]}</b>{autoTier===x[0]&&<span className="badge badge-blue">Selected</span>}</div><div className="mono" style={{fontSize:13,fontWeight:700,marginBottom:6}}>{x[1]}</div><div className="muted" style={{fontSize:12,lineHeight:1.45}}>{x[2]}</div></button>)}</div>
+                <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr 1.2fr",gap:12,alignItems:"end"}}><div><div className="tlab">Contribution</div><div className="tiwrap" style={{marginBottom:0}}><input className="tinp" type="number" min="10" value={autoAmount} onChange={e=>setAutoAmount(e.target.value)}/><span className="tsfx">USD</span></div></div><div><div className="tlab">Frequency</div><select className="sel" value={autoFrequency} onChange={e=>setAutoFrequency(e.target.value)}><option>Weekly</option><option>Bi-weekly</option><option>Monthly</option></select></div><button type="button" className="btn btn-primary btn-lg" onClick={handleAutoInvestActivation}>Activate plan</button></div>
               </div>
-              <div className="gcard" style={{padding:0,overflow:"hidden",marginBottom:20}}><div style={{padding:"14px 18px",display:"flex",justifyContent:"space-between",borderBottom:"1px solid var(--border)",fontWeight:800,fontSize:13}}><span>Live market pulse</span><span style={{color:"var(--green)",fontSize:11}}>● Live pricing</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))"}}>{Object.keys(COINS).map(s=>{const p=prices[s],up=(p?.change24h||0)>=0;return <a key={s} href={`https://www.tradingview.com/symbols/${s}USD/`} target="_blank" rel="noreferrer" style={{padding:"14px 18px",borderRight:"1px solid var(--border)",textDecoration:"none",color:"inherit"}}><b style={{fontSize:12}}>{s}/USD</b><div style={{fontSize:16,fontWeight:800,margin:"6px 0"}}>${(p?.price||0).toLocaleString()}</div><span style={{fontSize:11,fontWeight:700,color:up?"var(--green)":"var(--red)"}}>{up?"+":""}{(p?.change24h||0).toFixed(2)}% · TradingView ↗</span></a>})}</div></div>
-              <div className="stitle">Featured investment plans</div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:16,marginBottom:24}}>{[["Foundation","$250","Conservative","Diversified income, bonds & global ETFs.","#22c55e"],["Momentum","$1,000","Balanced","Growth-focused stocks, crypto & alternatives.","#818cf8"],["Legacy","$10,000","Growth","Bespoke multi-asset strategy with advisor access.","#f59e0b"]].map(x=><div key={x[0]} className="gcard" style={{borderTop:`3px solid ${x[4]}`}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:14}}><b style={{fontSize:18}}>{x[0]}</b><span style={{fontSize:11,color:x[4]}}>{x[2]}</span></div><p style={{fontSize:13,color:"var(--text2)",lineHeight:1.6}}>{x[3]}</p><div style={{fontSize:13,fontWeight:700,margin:"18px 0"}}>Minimum {x[1]}</div><button className="btn btn-primary" style={{width:"100%"}} onClick={()=>chargeCashBalance(`${x[0]} plan`, FEATURED_PLAN_PRICES[x[0]] || 0)}>Choose plan</button></div>)}</div>
-              <div className="stitle">Investment categories</div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:10}}>{["Stocks","ETFs","Mutual Funds","Bonds & Commodities","Options International","Precious Metals","Crypto","DeFi","NFTs","Real Estate","Oil & Gas","Renewable Energy","Web3","Medical Cannabis","Loans & Grants","Financial Planning","Retirement Planning"].map((x,i)=><button key={x} onClick={()=>toast2(`${x} added to your investment interests.`)} style={{textAlign:"left",padding:15,borderRadius:14,border:"1px solid var(--border)",background:"var(--bg2)",color:"var(--text)",cursor:"pointer",fontSize:12,fontWeight:700}}><span style={{color:["#818cf8","#22c55e","#f59e0b"][i%3],marginRight:7}}>●</span>{x}</button>)}</div>
+              <div className="plate" style={{padding:0,overflow:"hidden",marginBottom:20}}><div style={{padding:"14px 18px",display:"flex",justifyContent:"space-between",borderBottom:"1px solid var(--border)",fontWeight:700,fontSize:13}}><span>Live market pulse</span><span className="positive" style={{fontSize:11}}>Live pricing</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))"}}>{Object.keys(COINS).map(s=>{const p=prices[s],up=(p?.change24h||0)>=0;return <a key={s} href={`https://www.tradingview.com/symbols/${s}USD/`} target="_blank" rel="noreferrer" style={{padding:"14px 18px",borderInlineEnd:"1px solid var(--border)",textDecoration:"none",color:"inherit"}}><b className="mono" style={{fontSize:12}}>{s}/USD</b><div className="mono" style={{fontSize:16,fontWeight:700,margin:"6px 0"}}>{cur(p?.price||0)}</div><span className={`mono ${up?"positive":"negative"}`} style={{fontSize:11,fontWeight:700}}>{up?"+":""}{(p?.change24h||0).toFixed(2)}% · TradingView</span></a>})}</div></div>
+              <div className="stitle">Featured investment plans</div><div className="plate-grid-3" style={{marginBottom:24}}>{[["Foundation","$250","Conservative","Diversified income, bonds & global ETFs."],["Momentum","$1,000","Balanced","Growth-focused stocks, crypto & alternatives."],["Legacy","$10,000","Growth","Bespoke multi-asset strategy with advisor access."]].map((x,idx)=><div key={x[0]} className="survey-plate-item"><div className="plate-index-stamp"><span>PLAN 0{idx+1}</span><span>{x[2].toUpperCase()}</span></div><b className="survey-plate-title">{x[0]}</b><p className="survey-plate-copy">{x[3]}</p><div className="mono" style={{fontSize:13,fontWeight:700,margin:"8px 0"}}>Minimum {x[1]}</div><button type="button" className="btn btn-primary btn-full" onClick={()=>chargeCashBalance(`${x[0]} plan`, FEATURED_PLAN_PRICES[x[0]] || 0)}>Choose plan</button></div>)}</div>
+              <div className="stitle">Investment categories</div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:10}}>{["Stocks","ETFs","Mutual Funds","Bonds & Commodities","Options International","Precious Metals","Crypto","DeFi","NFTs","Real Estate","Oil & Gas","Renewable Energy","Web3","Medical Cannabis","Loans & Grants","Financial Planning","Retirement Planning"].map(x=><button type="button" key={x} className="plate" onClick={()=>toast2(`${x} added to your investment interests.`)} style={{textAlign:"start",padding:"13px 14px",fontSize:13,fontWeight:600}}>{x}</button>)}</div>
             </>}
             {page==="copy"&&<>
-              <div className="gcard" style={{padding:28,marginBottom:18,background:"linear-gradient(135deg,var(--bg2),rgba(99,102,241,.16))"}}>
-                <div style={{fontSize:11,color:"var(--indigo2)",fontWeight:800,letterSpacing:1,textTransform:"uppercase",marginBottom:8}}>Wave Signal Copier</div>
-                <div className="stitle" style={{fontSize:28,marginBottom:8}}>Copy strategies. Stay in control.</div>
-                <p style={{color:"var(--text2)",fontSize:13}}>Mirror admin-managed strategies proportionally into your own account — every trade you see here is real, not simulated.</p>
+              <div className="plate" style={{padding:24,marginBottom:18,background:"var(--ledger-bg)",color:"var(--ledger-ink)",borderColor:"var(--brass-rule)"}}>
+                <div className="plate-index-stamp"><span>SIGNAL COPIER</span></div>
+                <h2 style={{fontFamily:"var(--font-display)",fontSize:28,fontWeight:600,marginTop:8,color:"var(--ledger-ink)"}}>Copy strategies. Stay in control.</h2>
+                <p style={{color:"var(--ledger-muted)",fontSize:13,marginTop:8}}>Mirror admin-managed strategies proportionally into your own account — every trade recorded here settles live.</p>
               </div>
 
               {copierLoading?<div className="gcard" style={{minHeight:120,marginBottom:18}}><PanelLoading rows={3} label="Loading copier portfolio"/></div>:<>
@@ -2668,32 +2531,32 @@ export default function App(){
               ))}
               </>}
             </>}
-            {page==="managed"&&<><div style={{display:"grid",gridTemplateColumns:tab?"1fr":"1.2fr .8fr",gap:18}}><div className="gcard" style={{padding:30,background:"linear-gradient(135deg,#10212b,#13243e)"}}><div style={{fontSize:11,color:"#67e8f9",fontWeight:800,letterSpacing:1,textTransform:"uppercase",marginBottom:10}}>Private account management</div><div style={{fontFamily:"'Plus Jakarta Sans',sans-serif",fontSize:30,fontWeight:900,lineHeight:1.2}}>Your ambitions, professionally managed.</div><p style={{color:"#bfdbfe",fontSize:14,lineHeight:1.6,marginTop:12}}>A tailored allocation across traditional, alternative and digital assets.</p><button className="btn btn-primary" style={{marginTop:20}} onClick={()=>toast2("Consultation request sent.")}>Request a consultation</button></div><div className="gcard">
+            {page==="managed"&&<><div style={{display:"grid",gridTemplateColumns:tab?"1fr":"1.2fr .8fr",gap:18}}><div className="plate" style={{padding:26,background:"var(--ledger-bg)",color:"var(--ledger-ink)",borderColor:"var(--brass-rule)"}}><div className="plate-index-stamp"><span>PRIVATE ACCOUNT MANAGEMENT</span></div><h2 style={{fontFamily:"var(--font-display)",fontSize:30,fontWeight:600,lineHeight:1.2,marginTop:8,color:"var(--ledger-ink)"}}>Your ambitions, professionally managed.</h2><p style={{color:"var(--ledger-muted)",fontSize:14,lineHeight:1.6,marginTop:10}}>A tailored allocation across traditional, alternative and digital assets.</p><button type="button" className="btn" style={{marginTop:18,background:"var(--brass-rule)",color:"#0D161A",borderColor:"var(--brass-rule)"}} onClick={()=>toast2("Consultation request sent.")}>Request a consultation</button></div><div className="plate">
               <div className="stitle">Account snapshot</div>
               {managedLoading?<PanelLoading rows={3} label="Loading managed accounts"/>
-              :myManaged.length===0?<div style={{padding:"20px 0",color:"var(--text3)",fontSize:13}}>No managed account yet — request a consultation to get started.</div>
+              :myManaged.length===0?<div className="muted" style={{padding:"20px 0",fontSize:13}}>No managed account yet — request a consultation to get started.</div>
               :myManaged.map(m=>[
                 ["Managed value",cur(m.totalValue)],
                 ["Cash",cur(m.cashBalance)],
                 ["Allocation",`${m.allocation.length} asset${m.allocation.length===1?"":"s"}`],
-              ].map(x=><div key={x[0]} style={{display:"flex",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid var(--border)",fontSize:13}}><span style={{color:"var(--text3)"}}>{x[0]}</span><b style={{color:"var(--text)"}}>{x[1]}</b></div>))}
+              ].map(x=><div key={x[0]} style={{display:"flex",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid var(--border)",fontSize:13}}><span className="muted">{x[0]}</span><b className="mono">{x[1]}</b></div>))}
             </div></div>
             {myManaged.length>0&&myManaged.map(m=>(
               <React.Fragment key={m.portfolioId}>
                 <div className="stitle" style={{marginTop:24}}>Managed portfolio allocation</div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
                   {m.allocation.map((a,i)=>(
-                    <div className="gcard" key={a.symbol}>
-                      <div style={{fontSize:12,color:"var(--text3)"}}>{a.symbol}</div>
-                      <div style={{fontSize:24,fontWeight:900,margin:"9px 0"}}>{a.pct.toFixed(1)}%</div>
-                      <div style={{fontSize:11,color:"var(--text3)",marginBottom:8}}>{cur(a.value)}</div>
-                      <div style={{height:5,borderRadius:5,background:"var(--surface)"}}><div style={{height:"100%",width:`${a.pct}%`,background:["#818cf8","#22c55e","#f59e0b","#a78bfa","#38bdf8","#f472b6"][i%6],borderRadius:5}}/></div>
+                    <div className="plate" key={a.symbol}>
+                      <div className="plate-index-stamp"><span>{a.symbol}</span><span>ALLOCATION</span></div>
+                      <div className="kpi-value" style={{margin:"10px 0 4px"}}>{a.pct.toFixed(1)}%</div>
+                      <div className="muted mono" style={{fontSize:12,marginBottom:10}}>{cur(a.value)}</div>
+                      <div className="admin-progress-track"><div className="admin-progress-fill" style={{width:`${a.pct}%`,background:["var(--signal-teal)","var(--brass-rule)","var(--signal-vermilion)"][i%3]}}/></div>
                     </div>
                   ))}
                 </div>
               </React.Fragment>
             ))}
-            <div className="gcard" style={{marginTop:18}}><div className="stitle">VIP & Inner Circle</div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14}}>{[["VIP Monthly","$149 / month"],["VIP Lifetime","$1,499 once"],["Inner Circle","By invitation"]].map(x=><div key={x[0]} style={{border:"1px solid var(--border)",borderRadius:14,padding:16}}><b>{x[0]}</b><div style={{fontSize:18,fontWeight:900,margin:"10px 0"}}>{x[1]}</div><p style={{fontSize:12,color:"var(--text2)"}}>Premium signals, market briefings and priority support.</p><button className="btn btn-ghost btn-sm" style={{marginTop:12}} onClick={()=>toast2(`${x[0]} interest registered.`)}>Register interest</button></div>)}</div></div></>}
+            <div className="plate" style={{marginTop:18}}><div className="stitle">VIP &amp; Inner Circle</div><div className="plate-grid-3">{[["VIP Monthly","$149 / month"],["VIP Lifetime","$1,499 once"],["Inner Circle","By invitation"]].map((x,idx)=><div key={x[0]} className="survey-plate-item"><div className="plate-index-stamp"><span>TIER 0{idx+1}</span></div><b>{x[0]}</b><div className="mono" style={{fontSize:18,fontWeight:700,margin:"8px 0"}}>{x[1]}</div><p className="muted" style={{fontSize:12}}>Premium signals, market briefings and priority support.</p><button type="button" className="btn btn-secondary btn-sm" style={{marginTop:12}} onClick={()=>toast2(`${x[0]} interest registered.`)}>Register interest</button></div>)}</div></div></>}
           </div>
         )}
 
@@ -2711,56 +2574,66 @@ export default function App(){
         {page==="settings"&&(
           <div className="com-styler product-settings-page" style={{}}>
             {/* Profile banner */}
-            <div className="gcard" style={{marginBottom:18,background:"linear-gradient(135deg,rgba(99,102,241,.12),rgba(139,92,246,.08))"}}>
+            <div className="plate" style={{marginBottom:18}}>
               <div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}>
-                <div onClick={()=>{setEditName(user.name);setAvatarPreview(null);setEditOpen(true);}} style={{cursor:"pointer",borderRadius:"50%",border:"3px solid var(--indigo2)",boxShadow:"0 0 0 3px rgba(99,102,241,.2)"}}>
+                <div onClick={()=>{setEditName(user.name);setAvatarPreview(null);setEditOpen(true);}} style={{cursor:"pointer",borderRadius:"50%",border:"2px solid var(--brass-rule)"}}>
                   <AvatarDisplay size={72} fontSize={26}/>
                 </div>
                 <div style={{flex:1}}>
-                  <div style={{fontFamily:"'Plus Jakarta Sans',sans-serif",fontWeight:800,fontSize:20,color:"var(--text)"}}>{user.name}</div>
-                  <div style={{fontSize:13,color:"var(--text2)",marginTop:2}}>{user.email}</div>
-                  {user.phone&&<div style={{fontSize:12,color:"var(--text3)",marginTop:2}}>{user.phone}</div>}
+                  <div style={{fontFamily:"var(--font-display)",fontWeight:600,fontSize:22,color:"var(--ink)"}}>{user.name}</div>
+                  <div className="muted" style={{fontSize:13,marginTop:2}}>{user.email}</div>
+                  {user.phone&&<div className="muted mono" style={{fontSize:12,marginTop:2}}>{user.phone}</div>}
                   <div style={{display:"flex",alignItems:"center",gap:8,marginTop:10,flexWrap:"wrap"}}>
-                    <span className="badge badge-green">✓ Verified</span>
-                    {kycStatus.phone==="verified"&&<span className="badge badge-green"> Phone</span>}
-                    {kycStatus.id==="verified"&&<span className="badge badge-green"> ID</span>}
-                    {tierInfo&&tierInfo.tier&&<span className={`badge ${tierInfo.tier==="platinum"?"badge-vip":""}`} style={tierInfo.tier==="platinum"?undefined:{background:TIER_COLORS[tierInfo.tier]?.bg,color:TIER_COLORS[tierInfo.tier]?.fg,border:`1px solid ${TIER_COLORS[tierInfo.tier]?.fg}33`}}>{TIER_COLORS[tierInfo.tier]?.icon} {tierInfo.tierName}{tierInfo.tier==="platinum"?" · VIP":""}</span>}
+                    <span className="status-pill status-pill-ok"><ObservatoryIcons.CheckCircle2 size={12} aria-hidden="true"/><span>Account Verified</span></span>
+                    {kycStatus.phone==="verified"&&<span className="status-pill status-pill-ok"><ObservatoryIcons.Smartphone size={12} aria-hidden="true"/><span>Phone Verified</span></span>}
+                    {kycStatus.id==="verified"&&<span className="status-pill status-pill-ok"><ObservatoryIcons.ShieldCheck size={12} aria-hidden="true"/><span>ID Verified</span></span>}
+                    {tierInfo&&tierInfo.tier&&<span className="plate-tag">{tierInfo.tierName}{tierInfo.tier==="platinum"?" · VIP":""}</span>}
                   </div>
                 </div>
                 <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                  <button className="btn btn-ghost" onClick={()=>{setEditName(user.name);setAvatarPreview(null);setEditOpen(true);}}>Edit Profile</button>
-                  <button className="btn btn-ghost" onClick={()=>setPwOpen(true)}>Change Password</button>
+                  <button type="button" className="btn btn-secondary" onClick={()=>{setEditName(user.name);setAvatarPreview(null);setEditOpen(true);}}>Edit Profile</button>
+                  <button type="button" className="btn btn-secondary" onClick={()=>setPwOpen(true)}>Change Password</button>
                 </div>
               </div>
             </div>
 
-            {tierInfo&&<div className="gcard" style={{marginBottom:18}}>
+            {tierInfo&&<div className="plate" style={{marginBottom:18}}>
               <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
-                <span style={{fontSize:28}}>{tierInfo.tier?TIER_COLORS[tierInfo.tier]?.icon:"🔓"}</span>
+                <ObservatoryIcons.Shield size={22} className="positive" aria-hidden="true"/>
                 <div>
-                  <div style={{fontSize:16,fontWeight:800,color:tierInfo.tier?TIER_COLORS[tierInfo.tier]?.fg:"var(--text)"}}>{tierInfo.tier?`${tierInfo.tierName} member`:"Not yet ranked"}</div>
-                  <div style={{fontSize:12,color:"var(--text3)"}}>Based on ${tierInfo.lifetimeDeposits.toLocaleString()} in lifetime deposits</div>
+                  <div style={{fontSize:16,fontWeight:700,color:"var(--ink)"}}>{tierInfo.tier?`${tierInfo.tierName} member`:"Standard tier"}</div>
+                  <div className="muted mono" style={{fontSize:12}}>Based on ${tierInfo.lifetimeDeposits.toLocaleString()} in lifetime deposits</div>
                 </div>
               </div>
               {tierInfo.next?<>
-                <div style={{height:8,borderRadius:8,background:"var(--surface)",marginBottom:8,overflow:"hidden"}}>
-                  <div style={{height:"100%",width:`${Math.min(100,(tierInfo.lifetimeDeposits/tierInfo.next.min)*100)}%`,background:tierInfo.tier?TIER_COLORS[tierInfo.tier]?.fg:TIER_COLORS.bronze.fg,borderRadius:8}}/>
+                <div className="admin-progress-track" style={{marginBottom:8}}>
+                  <div className="admin-progress-fill" style={{width:`${Math.min(100,(tierInfo.lifetimeDeposits/tierInfo.next.min)*100)}%`}}/>
                 </div>
-                <div style={{fontSize:12,color:"var(--text3)"}}>${tierInfo.next.remaining.toLocaleString()} more in deposits to reach <b style={{color:TIER_COLORS[tierInfo.next.tier]?.fg}}>{tierInfo.next.tierName}</b></div>
-              </>:<div style={{fontSize:12,color:"var(--text3)"}}>You've reached the highest tier.</div>}
-              {tierInfo.tier==="platinum"&&<div style={{marginTop:14,paddingTop:14,borderTop:"1px solid var(--border)",fontSize:12,color:"var(--text2)",lineHeight:1.6}}>
-                ✨ <b>VIP benefits active:</b> zero deposit/withdrawal fees, and a 12% bonus on every future deposit.
+                <div className="muted" style={{fontSize:12}}>${tierInfo.next.remaining.toLocaleString()} more in deposits to reach <b>{tierInfo.next.tierName}</b></div>
+              </>:<div className="muted" style={{fontSize:12}}>You have reached the highest tier.</div>}
+              {tierInfo.tier==="platinum"&&<div style={{marginTop:14,paddingTop:14,borderTop:"1px solid var(--border)",fontSize:12,lineHeight:1.6}}>
+                <b>VIP benefits active:</b> zero deposit/withdrawal fees, plus a 12% deposit bonus.
               </div>}
               {tierInfo.lockedBonus>0&&<div style={{marginTop:14,paddingTop:14,borderTop:"1px solid var(--border)"}}>
-                <div style={{fontSize:12,color:"var(--text2)"}}>🔒 <b>{cur(tierInfo.lockedBonus)}</b> in bonus funds — usable for trading now, available to withdraw on {new Date(tierInfo.bonusGrants[tierInfo.bonusGrants.length-1]?.unlock_at).toLocaleDateString()}</div>
+                <div style={{fontSize:12,display:"flex",alignItems:"center",gap:6}}>
+                  <ObservatoryIcons.Lock size={13} aria-hidden="true"/>
+                  <span>
+                    <b>{cur(tierInfo.lockedBonus)}</b> in bonus funds — usable for trading now
+                    {tierInfo.bonusGrants?.length ? `, available to withdraw on ${new Date(tierInfo.bonusGrants[tierInfo.bonusGrants.length-1].unlock_at).toLocaleDateString()}` : "."}
+                  </span>
+                </div>
               </div>}
             </div>}
 
             <div className="settings-grid">
               {/* Security */}
               <div className="gcard">
-                <div style={{fontSize:11,fontWeight:700,letterSpacing:".8px",textTransform:"uppercase",color:"var(--text3)",marginBottom:4}}>🔒 Security</div>
-                <div style={{fontSize:12,color:"var(--text3)",marginBottom:16}}>Manage your account security</div>
+                <div className="plate-header">
+                  <div>
+                    <div className="stitle" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.Lock size={15} aria-hidden="true"/><span>Security</span></div>
+                    <div className="muted" style={{fontSize:12}}>Manage your account security</div>
+                  </div>
+                </div>
                 <div className="setting-row">
                   <div><div className="setting-label">Two-Factor Auth</div><div className="setting-desc">{user?.totpEnabled?"Enabled — an authenticator app is required at login":"Require an authenticator app code at login"}</div></div>
                   <Toggle on={!!user?.totpEnabled} onToggle={()=>{user?.totpEnabled?setTwoFADisableOpen(true):startTwoFASetup();}}/>
@@ -2773,7 +2646,7 @@ export default function App(){
                     <Toggle on={appSettings[s.key as keyof AppSettings] as boolean} onToggle={()=>{
                       const newVal=!appSettings[s.key as keyof AppSettings];
                       setAppSettings(p=>({...p,[s.key]:newVal}));
-                      toast2(`${s.label} ${newVal?"enabled":"disabled"}`,"⚙");
+                      toast2(`${s.label} ${newVal?"enabled":"disabled"}`);
                     }}/>
                   </div>
                 ))}
@@ -2781,8 +2654,12 @@ export default function App(){
 
               {/* Preferences */}
               <div className="gcard">
-                <div style={{fontSize:11,fontWeight:700,letterSpacing:".8px",textTransform:"uppercase",color:"var(--text3)",marginBottom:4}}>⚙ {t("preferences")}</div>
-                <div style={{fontSize:12,color:"var(--text3)",marginBottom:16}}>Customise your Wave experience</div>
+                <div className="plate-header">
+                  <div>
+                    <div className="stitle" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.SlidersHorizontal size={15} aria-hidden="true"/><span>{t("preferences")}</span></div>
+                    <div className="muted" style={{fontSize:12}}>Customise your Wave experience</div>
+                  </div>
+                </div>
                 {[
                   {label:"Currency",   desc:"Displayed prices",    key:"currency", opts:["USD","EUR","GBP","NGN","BTC"]},
                   {label:"Theme",      desc:"App appearance",      key:"theme",    opts:["Dark","Light","System"]},
@@ -2790,12 +2667,12 @@ export default function App(){
                 ].map((s,i)=>(
                   <div key={i} className="setting-row">
                     <div><div className="setting-label">{s.label}</div><div className="setting-desc">{s.desc}</div></div>
-                    <select className="sel-input"
+                    <select className="sel" style={{inlineSize:140}} aria-label={s.label}
                       value={appSettings[s.key as keyof AppSettings] as string}
                       onChange={e=>{
                         setAppSettings(p=>({...p,[s.key]:e.target.value}));
                         if(s.key==="currency") localStorage.setItem("wave_currency_auto","1");
-                        toast2(`${s.label} → ${e.target.value}`,"✓");
+                        toast2(`${s.label} updated to ${e.target.value}`);
                       }}>
                       {s.opts.map(o=><option key={o} value={o}>{o}</option>)}
                     </select>
@@ -2805,8 +2682,12 @@ export default function App(){
 
               {/* KYC */}
               <div className="gcard">
-                <div style={{fontSize:11,fontWeight:700,letterSpacing:".8px",textTransform:"uppercase",color:"var(--text3)",marginBottom:4}}>KYC Verification</div>
-                <div style={{fontSize:12,color:"var(--text3)",marginBottom:16}}>Increase your limits by verifying your identity</div>
+                <div className="plate-header">
+                  <div>
+                    <div className="stitle" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.FileCheck2 size={15} aria-hidden="true"/><span>KYC Verification</span></div>
+                    <div className="muted" style={{fontSize:12}}>Increase your limits by verifying your identity</div>
+                  </div>
+                </div>
                 {[
                   {label:"Email",         status:"done",              action:null},
                   {label:"Phone Number",  status:kycStatus.phone,     action:()=>setPhoneOpen(true)},
@@ -2815,10 +2696,9 @@ export default function App(){
                 ].map((v,i)=>(
                   <div key={i} className="setting-row">
                     <div className="setting-label">{v.label}</div>
-                    {v.status==="done"     ?<span className="badge badge-green">✓ Verified</span>
-                    :v.status==="verified" ?<span className="badge badge-green">✓ Verified</span>
-                    :v.status==="review"   ?<span className="badge badge-blue">⏳ In Review</span>
-                    :<button className="btn btn-action btn-sm" onClick={v.action||undefined}>
+                    {v.status==="done"||v.status==="verified" ?<span className="status-pill status-pill-ok"><ObservatoryIcons.Check size={12} aria-hidden="true"/><span>Verified</span></span>
+                    :v.status==="review"   ?<span className="status-pill status-pill-warn"><ObservatoryIcons.Clock size={12} aria-hidden="true"/><span>In Review</span></span>
+                    :<button type="button" className="btn btn-primary btn-sm" onClick={v.action||undefined}>
                       {v.label.includes("Phone")?"Add Number":"Upload"}
                     </button>}
                   </div>
@@ -2827,63 +2707,29 @@ export default function App(){
 
               {/* Account */}
               <div className="gcard">
-                <div style={{fontSize:11,fontWeight:700,letterSpacing:".8px",textTransform:"uppercase",color:"var(--text3)",marginBottom:4}}>👤 {t("account")}</div>
-                <div style={{fontSize:12,color:"var(--text3)",marginBottom:16}}>Manage your account and data</div>
+                <div className="plate-header">
+                  <div>
+                    <div className="stitle" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.User size={15} aria-hidden="true"/><span>{t("account")}</span></div>
+                    <div className="muted" style={{fontSize:12}}>Manage your account and data</div>
+                  </div>
+                </div>
                 <div style={{display:"flex",flexDirection:"column",gap:10}}>
-                  <button className="btn btn-action" style={{justifyContent:"flex-start"}} onClick={()=>toast2("Statement ready for download",)}>Account Statement</button>
-                  <button className="btn btn-action" style={{justifyContent:"flex-start"}} onClick={doLogout}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight:6,flexShrink:0}}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>{t("signOut")}</button>
-                  <button className="btn btn-danger" style={{justifyContent:"flex-start"}} onClick={()=>setDeleteOpen(true)}>🗑 Close Account</button>
+                  <button type="button" className="btn btn-secondary" style={{justifyContent:"flex-start"}} onClick={()=>nav("history")}><ObservatoryIcons.Download size={14} aria-hidden="true"/><span>View Statements &amp; History</span></button>
+                  <button type="button" className="btn btn-secondary" style={{justifyContent:"flex-start"}} onClick={()=>nav("privacy")}><ObservatoryIcons.Shield size={14} aria-hidden="true"/><span>{t("privacy")}</span></button>
+                  <button type="button" className="btn btn-secondary" style={{justifyContent:"flex-start"}} onClick={doLogout}><ObservatoryIcons.LogOut size={14} aria-hidden="true"/><span>{t("signOut")}</span></button>
+                  <button type="button" className="btn btn-danger-ghost" style={{justifyContent:"flex-start"}} onClick={()=>setDeleteOpen(true)}><ObservatoryIcons.Trash2 size={14} aria-hidden="true"/><span>Close Account</span></button>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* ══ PRIVACY POLICY ══ */}
+        {/* Privacy Policy */}
         {page==="privacy"&&(
-          <div style={{maxWidth:760}}>
-            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:24}}>
-              <button className="btn btn-ghost btn-sm" onClick={()=>setPage("settings")}>← Back</button>
-            </div>
-            <div className="gcard" style={{lineHeight:1.8}}>
-              <div style={{fontFamily:"'Plus Jakarta Sans',sans-serif",fontWeight:900,fontSize:28,color:"var(--text)",marginBottom:6}}>Privacy Policy</div>
-              <div style={{fontSize:12,color:"var(--text3)",marginBottom:28}}>Last updated: April 6, 2026 · Effective immediately</div>
-
-
-              {[
-                {h:"1. Introduction",t:'Wave Invest ("Wave", "we", "us", or "our") is committed to protecting your personal data. This Privacy Policy explains how we collect, use, store, and protect information when you use the Wave platform (the "Service"). By registering or using the Service, you agree to the practices described here. If you do not agree, please discontinue use immediately.'},
-                {h:"2. Information We Collect",t:"We collect the following categories of personal data:\n\n\u2022 Identity Data - Full name, date of birth, country of residence, government-issued ID.\n\u2022 Contact Data - Email address, phone number.\n\u2022 Account Data - Password (stored as a bcrypt hash, never in plain text), account preferences, currency and theme settings.\n\u2022 Financial Data - Cash balance, trade history, deposit and withdrawal records. We do not store card numbers directly.\n\u2022 Technical Data - IP address, browser type, device identifiers, time zone, usage logs, and session tokens.\n\u2022 Profile Data - Avatar image, display name, language preference.\n\u2022 KYC Data - Verification documents submitted during identity verification."},
-                {h:"3. How We Use Your Data",t:"We use your data to:\n\u2022 Create and manage your Wave account.\n\u2022 Verify your identity and comply with AML/KYC regulations.\n\u2022 Process trades, deposits, and withdrawals.\n\u2022 Send security alerts, login notifications, and service communications.\n\u2022 Personalise your experience (currency display, theme, language).\n\u2022 Detect and prevent fraud, security incidents, or Terms of Service violations.\n\u2022 Comply with legal obligations in applicable jurisdictions."},
-                {h:"4. Legal Basis for Processing",t:"We process your data under: (a) Contract - to fulfil services you requested; (b) Legal obligation - to comply with AML, KYC, and financial regulations; (c) Legitimate interests - to protect platform security; (d) Consent - where you have given explicit consent, which you may withdraw at any time."},
-                {h:"5. Data Storage and Security",t:"All data is stored on secured servers. Passwords are hashed using bcrypt (cost factor 12). Authentication uses short-lived JWT access tokens (15 min) and rotating refresh tokens (7 days). We use HTTPS/TLS 1.3 for all data in transit. Access to production systems is restricted and logged."},
-                {h:"6. Data Sharing",t:"We do not sell your personal data. We may share it with:\n\u2022 KYC/AML verification partners for legal compliance.\n\u2022 Payment processors to facilitate deposits and withdrawals.\n\u2022 Cloud hosting providers under strict data processing agreements.\n\u2022 Law enforcement or regulatory authorities when legally required.\n\nAll third-party providers are contractually bound to handle your data in accordance with applicable data protection law."},
-                {h:"7. Data Retention",t:"We retain your personal data for as long as your account is active, and for a minimum of 5 years after account closure as required by financial regulations. Transaction records are retained for 7 years for tax and audit purposes. You may request deletion of non-legally-required data at any time."},
-                {h:"8. Your Rights",t:"Depending on your jurisdiction, you may have the right to:\n\u2022 Access the personal data we hold about you.\n\u2022 Correct inaccurate or incomplete data.\n\u2022 Request deletion of your data (subject to legal retention requirements).\n\u2022 Object to or restrict processing.\n\u2022 Data portability in a structured, machine-readable format.\n\u2022 Withdraw consent at any time.\n\nTo exercise any of these rights, contact: privacy@waveinvest.io"},
-                {h:"9. Cookies",t:"We use only essential cookies required for authentication and session management. We do not use advertising, analytics, or tracking cookies. You may disable cookies in your browser settings, but this may prevent login from working correctly."},
-                {h:"10. Children's Privacy",t:"The Wave platform is not directed at individuals under 18. We do not knowingly collect data from minors. If you believe a minor has registered, contact us immediately and we will delete the account and all associated data."},
-                {h:"11. International Transfers",t:"If you access Wave from outside our servers' jurisdiction, your data may be transferred internationally. We apply appropriate safeguards including standard contractual clauses and data processing agreements."},
-                {h:"12. Changes to This Policy",t:"We may update this Privacy Policy from time to time. We will notify you by email and in-app notification at least 14 days before material changes take effect. Continued use after that date constitutes acceptance of the updated policy."},
-                {h:"13. Contact Us",t:"For privacy queries, data requests, or complaints:\n\nEmail: privacy@waveinvest.io\nMailing: Wave Invest Ltd, Privacy Officer, 123 Fintech Avenue, Suite 400, Lagos, Nigeria\n\nIf unsatisfied with our response, you have the right to lodge a complaint with your local data protection authority."},
-              ].map((s,i)=>(
-                <div key={i} style={{marginBottom:24}}>
-                  <div style={{fontFamily:"'Plus Jakarta Sans',sans-serif",fontWeight:700,fontSize:15,color:"var(--text)",marginBottom:8}}>{s.h}</div>
-                  <div style={{fontSize:13,color:"var(--text2)",whiteSpace:"pre-line"}}>{s.t}</div>
-                </div>
-              ))}
-
-              <div style={{marginTop:32,paddingTop:20,borderTop:"1px solid var(--border)",display:"flex",gap:12,flexWrap:"wrap"}}>
-                <button className="btn btn-primary" onClick={()=>setPage("settings")}>← Back to Settings</button>
-                <button className="btn btn-ghost" onClick={()=>{
-                  const blob=new Blob([(document.querySelector(".gcard") as HTMLElement)?.innerText||""],{type:"text/plain"});
-                  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="wave-privacy-policy.txt";a.click();
-                  toast2("Privacy policy downloaded","📄");
-                }}>📄 Download PDF</button>
-              </div>
-            </div>
-          </div>
+          <LegalDocumentView kind="privacy" onBack={()=>setPage("settings")}/>
         )}
 
-        {/* ══ NOTIFICATIONS ══ */}
+        {/* Notifications */}
         {page==="notifications"&&<NotificationsPage
           settings={appSettings}
           isAdmin={isAdmin}
@@ -2897,9 +2743,9 @@ export default function App(){
           activities={activities}
           onToggleLoginNotifications={()=>{
             setAppSettings(previous=>({...previous,notifications:!previous.notifications}));
-            toast2(`Login notifications ${!appSettings.notifications?"enabled":"disabled"}`,"🔔");
+            toast2(`Login notifications ${!appSettings.notifications?"enabled":"disabled"}`);
           }}
-          onTradeAlerts={()=>toast2("Trade alerts always on for security","🔒")}
+          onTradeAlerts={()=>toast2("Order and execution alerts updated")}
           onManagePriceAlerts={()=>setPriceAlertsOpen(true)}
           onToggleBalancePush={()=>balancePushSubscribed?disableBalancePush():enableBalancePush()}
           onToggleAdminPush={()=>pushSubscribed?disableAdminPush():enableAdminPush()}
@@ -2930,8 +2776,11 @@ export default function App(){
 
       {/* Toast */}
       {toast&&(
-        <div role="status" aria-live="polite" className={`toast ${toast.ok===false?"toast-error":"toast-success"}`} style={{position:"fixed",bottom:mob?"calc(96px + env(safe-area-inset-bottom,16px))":"24px",right:mob?"12px":"24px",left:mob?"12px":"auto",maxWidth:mob?"none":"380px",padding:"13px 20px",zIndex:1001,display:"flex",alignItems:"center",gap:9,backdropFilter:"blur(12px)"}}>
-          <span>{toast.icon}</span>{toast.msg}
+        <div role="status" aria-live="polite" className="wave-toast">
+          {toast.ok===false
+            ?<ObservatoryIcons.AlertTriangle size={16} className="negative" aria-hidden="true"/>
+            :<ObservatoryIcons.CheckCircle2 size={16} className="positive" aria-hidden="true"/>}
+          <span>{toast.msg}</span>
         </div>
       )}
     </div>
