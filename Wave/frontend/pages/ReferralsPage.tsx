@@ -67,8 +67,9 @@ export function ReferralsPage({
                 style={{
                   flex: 1,
                   padding: "12px 16px",
-                  border: "1px solid var(--brass-rule)",
-                  background: "rgba(244, 240, 232, 0.08)",
+                  border: "1px solid var(--ledger-rule)",
+                  borderRadius: "var(--radius-sm)",
+                  background: "rgba(255, 255, 255, 0.06)",
                   color: "var(--ledger-ink)",
                   fontSize: 18,
                   fontWeight: 700,
@@ -81,7 +82,7 @@ export function ReferralsPage({
               <button
                 type="button"
                 className="btn"
-                style={{ background: "var(--brass-rule)", color: "#0D161A", borderColor: "var(--brass-rule)" }}
+                style={{ background: "var(--wave-mint)", color: "#061018", borderColor: "var(--wave-mint)" }}
                 onClick={() => {
                   navigator.clipboard?.writeText(referralData.code!);
                   notify("Referral code copied");

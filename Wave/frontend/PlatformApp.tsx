@@ -1478,11 +1478,11 @@ export default function App(){
       return()=>document.removeEventListener("mousedown",h);
     },[]);
     return <div ref={profileRef} className="product-profile" style={{position:"relative"}}>
-      <div className="product-profile-trigger" onClick={()=>setProfileOpen(o=>!o)} onKeyDown={e=>onActivate(e,()=>setProfileOpen(o=>!o))} style={{cursor:"pointer",borderRadius:"50%",border:"2px solid var(--border2)",lineHeight:0,transition:"border-color .15s"}} title={user?.name} role="button" tabIndex={0} aria-label="Profile menu" aria-expanded={profileOpen}>
+      <div className="product-profile-trigger" onClick={()=>setProfileOpen(o=>!o)} onKeyDown={e=>onActivate(e,()=>setProfileOpen(o=>!o))} style={{cursor:"pointer",borderRadius:"50%",border:"2px solid var(--border-strong)",lineHeight:0,transition:"border-color .15s"}} title={user?.name} role="button" tabIndex={0} aria-label="Profile menu" aria-expanded={profileOpen}>
         <AvatarDisplay size={size} fontSize={fontSize}/>
       </div>
       {profileOpen&&(
-        <div className="product-profile-popover" style={{position:"absolute",top:"calc(100% + 10px)",right:0,minWidth:190,background:"var(--bg2)",border:"1px solid var(--border)",borderRadius:14,padding:6,boxShadow:"0 16px 40px rgba(0,0,0,.35)",}}>
+        <div className="product-profile-popover">
           <div style={{padding:"8px 10px",marginBottom:2}}>
             <div style={{fontSize:12,fontWeight:700,color:"var(--text)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.name}</div>
             <div style={{fontSize:10,color:"var(--text3)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.email}</div>
@@ -1698,9 +1698,11 @@ export default function App(){
 
       <Modal open={idOpen} onClose={()=>setIdOpen(false)} title="Upload Government ID">
         <div style={{fontSize:13,color:"var(--text3)",marginBottom:16}}>Upload a clear photo of your passport, national ID or driver's license.</div>
-        <div onClick={()=>idInput.current?.click()} style={{border:"2px dashed var(--border2)",borderRadius:12,padding:"32px 20px",textAlign:"center",cursor:"pointer",marginBottom:20,transition:"border-color .15s"}} onMouseEnter={e=>(e.currentTarget.style.borderColor="var(--indigo2)")} onMouseLeave={e=>(e.currentTarget.style.borderColor="var(--border2)")}>
-          <div style={{fontSize:32,marginBottom:8}}>🪪</div>
-          {idFile?<div style={{color:"var(--green)",fontWeight:600,fontSize:13}}>✓ {idFile.name}</div>:<div style={{color:"var(--text3)",fontSize:13}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
+        <div onClick={()=>idInput.current?.click()} style={{border:"2px dashed var(--border-strong)",borderRadius:16,padding:"32px 20px",textAlign:"center",cursor:"pointer",marginBottom:20,transition:"border-color .15s"}}>
+          <div style={{display:"flex",justifyContent:"center",marginBottom:10,color:"var(--accent-brass)"}}>
+            <ObservatoryIcons.UserCheck size={28} aria-hidden="true"/>
+          </div>
+          {idFile?<div style={{color:"var(--signal-teal)",fontWeight:600,fontSize:13,display:"inline-flex",alignItems:"center",gap:6}}><ObservatoryIcons.Check size={14} aria-hidden="true"/> {idFile.name}</div>:<div style={{color:"var(--ink-3)",fontSize:13}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
         </div>
         <input ref={idInput} type="file" accept="image/*,.pdf" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(f)setIdFile(f);}}/>
         <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={doSubmitID} disabled={loading}>
@@ -1710,7 +1712,7 @@ export default function App(){
 
       <Modal open={addrOpen} onClose={()=>setAddrOpen(false)} title="Upload Address Proof">
         <div style={{fontSize:13,color:"var(--text3)",marginBottom:16}}>Upload a utility bill, bank statement or council tax letter dated within the last 3 months.</div>
-        <div onClick={()=>addrInput.current?.click()} style={{border:"2px dashed var(--border-strong)",borderRadius:4,padding:"32px 20px",textAlign:"center",cursor:"pointer",marginBottom:20,transition:"border-color .15s"}}>
+        <div onClick={()=>addrInput.current?.click()} style={{border:"2px dashed var(--border-strong)",borderRadius:"var(--radius-md)",padding:"32px 20px",textAlign:"center",cursor:"pointer",marginBottom:20,transition:"border-color .15s"}}>
           <div style={{display:"flex",justifyContent:"center",marginBottom:10,color:"var(--accent-brass)"}}>
             <ObservatoryIcons.FileCheck2 size={28} aria-hidden="true"/>
           </div>
@@ -1757,7 +1759,7 @@ export default function App(){
         </>:<>
           <div style={{fontSize:13,color:"var(--red)",marginBottom:16,lineHeight:1.6}}>Save these backup codes somewhere safe. Each one can be used once to sign in if you lose access to your authenticator app — they won't be shown again.</div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:20,fontFamily:"monospace",fontSize:14}}>
-            {twoFABackupCodes.map(c=><div key={c} style={{background:"var(--bg2)",borderRadius:6,padding:"8px 10px",textAlign:"center"}}>{c}</div>)}
+            {twoFABackupCodes.map(c=><div key={c} style={{background:"var(--bg2)",borderRadius:"var(--radius-xs)",padding:"8px 10px",textAlign:"center"}}>{c}</div>)}
           </div>
           <button className="btn btn-primary btn-lg" style={{width:"100%",justifyContent:"center"}} onClick={()=>{setTwoFASetupOpen(false);setTwoFAStage("qr");toast2("Two-factor authentication enabled.");}}>I've saved these codes</button>
         </>}
@@ -2461,11 +2463,11 @@ export default function App(){
                 <div className="plate-index-stamp"><span>WAVE WEALTH</span></div>
                 <h2 style={{fontFamily:"var(--font-display)",fontSize:mob?26:34,fontWeight:600,lineHeight:1.15,marginTop:8,color:"var(--ledger-ink)"}}>Invest automatically. Grow consistently.</h2>
                 <p style={{color:"var(--ledger-muted)",fontSize:14,lineHeight:1.6,maxWidth:600,marginTop:10}}>Pick a tier, choose how much and how often, then let Wave build your investment habit.</p>
-                <button type="button" className="btn" style={{marginTop:16,background:"var(--brass-rule)",color:"#0D161A",borderColor:"var(--brass-rule)"}} onClick={()=>document.getElementById("auto-invest")?.scrollIntoView({behavior:"smooth"})}>Set up auto-invest</button>
+                <button type="button" className="btn" style={{marginTop:16,background:"var(--wave-mint)",color:"#061018",borderColor:"var(--wave-mint)"}} onClick={()=>document.getElementById("auto-invest")?.scrollIntoView({behavior:"smooth"})}>Set up auto-invest</button>
               </div>
               <div id="auto-invest" className="plate" style={{marginBottom:20}}>
                 <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"flex-start",marginBottom:18,flexWrap:"wrap"}}><div><div className="stitle" style={{marginBottom:5}}>Your auto-invest plan</div><div className="muted" style={{fontSize:12}}>You can pause or change this anytime.</div></div><span className="badge badge-green">No setup fee</span></div>
-                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:18}}>{[["Starter","$50 / month","A simple mix of global ETFs and bonds."],["Balanced","$250 / month","A diversified core with equities, ETFs and crypto."],["Growth","$1,000 / month","Higher-growth allocation for long-term builders."]].map(x=><button type="button" key={x[0]} onClick={()=>{setAutoTier(x[0]);setAutoAmount(x[1].split(" ")[0].slice(1));}} style={{textAlign:"start",padding:16,borderRadius:4,cursor:"pointer",border:`1px solid ${autoTier===x[0]?"var(--brass-rule)":"var(--border)"}`,background:autoTier===x[0]?"var(--brass-soft)":"var(--surface-raised)",color:"var(--ink)"}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}><b>{x[0]}</b>{autoTier===x[0]&&<span className="badge badge-blue">Selected</span>}</div><div className="mono" style={{fontSize:13,fontWeight:700,marginBottom:6}}>{x[1]}</div><div className="muted" style={{fontSize:12,lineHeight:1.45}}>{x[2]}</div></button>)}</div>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:18}}>{[["Starter","$50 / month","A simple mix of global ETFs and bonds."],["Balanced","$250 / month","A diversified core with equities, ETFs and crypto."],["Growth","$1,000 / month","Higher-growth allocation for long-term builders."]].map(x=><button type="button" key={x[0]} onClick={()=>{setAutoTier(x[0]);setAutoAmount(x[1].split(" ")[0].slice(1));}} style={{textAlign:"start",padding:16,borderRadius:"var(--radius-md)",cursor:"pointer",border:`1px solid ${autoTier===x[0]?"var(--brass-rule)":"var(--border)"}`,background:autoTier===x[0]?"var(--brass-soft)":"var(--surface-raised)",color:"var(--ink)"}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}><b>{x[0]}</b>{autoTier===x[0]&&<span className="badge badge-blue">Selected</span>}</div><div className="mono" style={{fontSize:13,fontWeight:700,marginBottom:6}}>{x[1]}</div><div className="muted" style={{fontSize:12,lineHeight:1.45}}>{x[2]}</div></button>)}</div>
                 <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr 1.2fr",gap:12,alignItems:"end"}}><div><div className="tlab">Contribution</div><div className="tiwrap" style={{marginBottom:0}}><input className="tinp" type="number" min="10" value={autoAmount} onChange={e=>setAutoAmount(e.target.value)}/><span className="tsfx">USD</span></div></div><div><div className="tlab">Frequency</div><select className="sel" value={autoFrequency} onChange={e=>setAutoFrequency(e.target.value)}><option>Weekly</option><option>Bi-weekly</option><option>Monthly</option></select></div><button type="button" className="btn btn-primary btn-lg" onClick={handleAutoInvestActivation}>Activate plan</button></div>
               </div>
               <div className="plate" style={{padding:0,overflow:"hidden",marginBottom:20}}><div style={{padding:"14px 18px",display:"flex",justifyContent:"space-between",borderBottom:"1px solid var(--border)",fontWeight:700,fontSize:13}}><span>Live market pulse</span><span className="positive" style={{fontSize:11}}>Live pricing</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))"}}>{Object.keys(COINS).map(s=>{const p=prices[s],up=(p?.change24h||0)>=0;return <a key={s} href={`https://www.tradingview.com/symbols/${s}USD/`} target="_blank" rel="noreferrer" style={{padding:"14px 18px",borderInlineEnd:"1px solid var(--border)",textDecoration:"none",color:"inherit"}}><b className="mono" style={{fontSize:12}}>{s}/USD</b><div className="mono" style={{fontSize:16,fontWeight:700,margin:"6px 0"}}>{cur(p?.price||0)}</div><span className={`mono ${up?"positive":"negative"}`} style={{fontSize:11,fontWeight:700}}>{up?"+":""}{(p?.change24h||0).toFixed(2)}% · TradingView</span></a>})}</div></div>
@@ -2531,7 +2533,7 @@ export default function App(){
               ))}
               </>}
             </>}
-            {page==="managed"&&<><div style={{display:"grid",gridTemplateColumns:tab?"1fr":"1.2fr .8fr",gap:18}}><div className="plate" style={{padding:26,background:"var(--ledger-bg)",color:"var(--ledger-ink)",borderColor:"var(--brass-rule)"}}><div className="plate-index-stamp"><span>PRIVATE ACCOUNT MANAGEMENT</span></div><h2 style={{fontFamily:"var(--font-display)",fontSize:30,fontWeight:600,lineHeight:1.2,marginTop:8,color:"var(--ledger-ink)"}}>Your ambitions, professionally managed.</h2><p style={{color:"var(--ledger-muted)",fontSize:14,lineHeight:1.6,marginTop:10}}>A tailored allocation across traditional, alternative and digital assets.</p><button type="button" className="btn" style={{marginTop:18,background:"var(--brass-rule)",color:"#0D161A",borderColor:"var(--brass-rule)"}} onClick={()=>toast2("Consultation request sent.")}>Request a consultation</button></div><div className="plate">
+            {page==="managed"&&<><div style={{display:"grid",gridTemplateColumns:tab?"1fr":"1.2fr .8fr",gap:18}}><div className="plate" style={{padding:26,background:"var(--ledger-bg)",color:"var(--ledger-ink)",borderColor:"var(--brass-rule)"}}><div className="plate-index-stamp"><span>PRIVATE ACCOUNT MANAGEMENT</span></div><h2 style={{fontFamily:"var(--font-display)",fontSize:30,fontWeight:600,lineHeight:1.2,marginTop:8,color:"var(--ledger-ink)"}}>Your ambitions, professionally managed.</h2><p style={{color:"var(--ledger-muted)",fontSize:14,lineHeight:1.6,marginTop:10}}>A tailored allocation across traditional, alternative and digital assets.</p><button type="button" className="btn" style={{marginTop:18,background:"var(--wave-mint)",color:"#061018",borderColor:"var(--wave-mint)"}} onClick={()=>toast2("Consultation request sent.")}>Request a consultation</button></div><div className="plate">
               <div className="stitle">Account snapshot</div>
               {managedLoading?<PanelLoading rows={3} label="Loading managed accounts"/>
               :myManaged.length===0?<div className="muted" style={{padding:"20px 0",fontSize:13}}>No managed account yet — request a consultation to get started.</div>

@@ -3,6 +3,7 @@ import { Turnstile } from "./Turnstile";
 import { LegalDocumentView, type LegalDocKind } from "./LegalDocumentView";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
 import { Tilt3DSurface } from "./Tilt3DSurface";
+import { WaveShaderCanvas } from "./WaveShaderCanvas";
 
 export interface PhoneCountry {
   code: string;
@@ -137,9 +138,11 @@ export function AuthViews(p: AuthViewsProps) {
         Skip to authentication form
       </a>
 
-      {/* Left Deep Pelagic Observatory Context Panel */}
+      {/* Left Cosmic Obsidian Context Panel with Live WebGL Shader Backdrop */}
       <aside className="auth-aside" aria-label="Platform Overview">
-        <div>
+        <WaveShaderCanvas theme="Dark" />
+        <div className="hero-shader-scrim" aria-hidden="true" />
+        <div style={{ position: "relative", zIndex: 2 }}>
           <a
             href="/"
             className="brand-lockup"
@@ -192,7 +195,7 @@ export function AuthViews(p: AuthViewsProps) {
           </div>
         </div>
 
-        <p style={{ fontSize: "0.8rem", color: "var(--ledger-muted)", marginTop: 28 }}>
+        <p style={{ position: "relative", zIndex: 2, fontSize: "0.8rem", color: "var(--ledger-muted)", marginTop: 28 }}>
           Protected by TOTP two-factor verification, Cloudflare Turnstile screening, and per-session device revocation.
         </p>
       </aside>

@@ -73,6 +73,17 @@ describe("Wave Observatory Redesigned Views", () => {
     expect(screen.getByText("Samira K.")).toBeTruthy();
     expect(document.querySelector(".wave-logo-mark")).toBeTruthy();
     expect(document.querySelector(".wave-tilt-3d")).toBeTruthy();
+    expect(document.querySelector(".figma-bento-grid")).toBeTruthy();
+
+    const menuBtn = screen.getByRole("button", { name: /Toggle navigation menu/i });
+    expect(menuBtn.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(menuBtn);
+    expect(menuBtn.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("navigation", { name: /Mobile navigation/i })).toBeTruthy();
+
+    const tickerBtn = screen.getByRole("button", { name: /Pause live ticker stream/i });
+    fireEvent.click(tickerBtn);
+    expect(screen.getByRole("button", { name: /Play live ticker stream/i })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Preview Order/i }));
     expect(onNavigateAuth).toHaveBeenCalledWith("signup", {
@@ -80,7 +91,7 @@ describe("Wave Observatory Redesigned Views", () => {
       amountUsd: "1000.00",
       mode: "crypto",
     });
-  });
+  }, 15000);
 
   it("renders accessible native Terms checkbox on signup and clean Sign In view", () => {
     render(

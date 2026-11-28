@@ -194,7 +194,7 @@ export function PortfolioPage({
                       contentStyle={{
                         backgroundColor: "var(--surface-raised)",
                         border: "1px solid var(--border-strong)",
-                        borderRadius: 4,
+                        borderRadius: "var(--radius-sm)",
                         color: "var(--ink)",
                         fontFamily: "var(--font-mono)",
                         fontSize: 12,

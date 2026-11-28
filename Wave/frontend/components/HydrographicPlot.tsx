@@ -192,14 +192,14 @@ export function HydrographicPlot({
           <circle cx={vernierX} cy={vernierTY} r="3.8" className="hydro-pip-primary" />
           <circle cx={vernierX} cy={vernierVY} r="3.8" className="hydro-pip-secondary" />
 
-          {/* Calibrated boxed asset callout plates (matching assigned.png geometry) */}
+          {/* Rounded telemetry asset pills */}
           <g
             transform={`translate(${Math.min(WIDTH - 122, Math.max(PAD.left + 8, tealCalloutPos.x - 44))}, ${Math.max(4, tealCalloutPos.y - 22)})`}
             className="hydro-callout-group"
             onClick={() => onSelectSymbol?.(primary.symbol)}
           >
-            <rect x="0" y="0" width="96" height="22" rx="2" className="hydro-badge-box hydro-badge-teal" />
-            <text x="48" y="14.5" textAnchor="middle" className="hydro-badge-label">
+            <rect x="0" y="0" width="98" height="24" rx="12" className="hydro-badge-box hydro-badge-teal" />
+            <text x="49" y="15.5" textAnchor="middle" className="hydro-badge-label">
               {primary.symbol} {fmtPct(primary.change24h)}
             </text>
           </g>
@@ -209,8 +209,8 @@ export function HydrographicPlot({
             className="hydro-callout-group"
             onClick={() => onSelectSymbol?.(secondary.symbol)}
           >
-            <rect x="0" y="0" width="102" height="22" rx="2" className="hydro-badge-box hydro-badge-verm" />
-            <text x="51" y="14.5" textAnchor="middle" className="hydro-badge-label">
+            <rect x="0" y="0" width="104" height="24" rx="12" className="hydro-badge-box hydro-badge-verm" />
+            <text x="52" y="15.5" textAnchor="middle" className="hydro-badge-label">
               {secondary.symbol} {fmtPct(secondary.change24h)}
             </text>
           </g>

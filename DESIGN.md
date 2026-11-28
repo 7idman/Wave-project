@@ -1,64 +1,70 @@
 ---
 name: Wave
-description: Wave-Tank Hydrographic Observatory design system for Wave Invest, a dual-mode multi-asset cryptocurrency and U.S. equities platform.
+description: Spatial Kinetic Bento + WebGL Liquid Wave Stage design system for Wave Invest, a dual-mode multi-asset cryptocurrency and U.S. equities platform.
 colors:
-  brass-rule: "#c88a2e"
-  brass-ink-light: "#8d5b10"
-  brass-ink-dark: "#e0a749"
-  signal-teal-light: "#0f766e"
-  signal-teal-dark: "#2dd4bf"
-  wave-logo-mint: "#36D9B0"
-  wave-logo-cyan: "#38C9ED"
-  wave-logo-violet: "#9790F4"
-  signal-vermilion-light: "#b93829"
-  signal-vermilion-dark: "#f87171"
-  signal-amber-light: "#b45309"
-  signal-amber-dark: "#fbbf24"
-  teal-soft-light: "rgba(15, 118, 110, 0.1)"
-  teal-soft-dark: "rgba(45, 212, 191, 0.12)"
-  vermilion-soft-light: "rgba(185, 56, 41, 0.1)"
-  vermilion-soft-dark: "rgba(248, 113, 113, 0.14)"
-  brass-soft-light: "rgba(200, 138, 46, 0.14)"
-  brass-soft-dark: "rgba(224, 167, 73, 0.15)"
-  vellum-canvas: "#f4f0e8"
-  vellum-recessed: "#eae3d5"
-  vellum-surface: "#fcfaf6"
-  vellum-plate: "#ffffff"
-  vellum-hover: "#efe9dc"
-  pelagic-ink: "#0d161a"
-  pelagic-ink-hover: "#17272e"
-  slate-ink-secondary: "#314047"
-  slate-ink-muted: "#516168"
-  ledger-muted-light: "#b0bec3"
-  border-light: "rgba(13, 22, 26, 0.16)"
-  border-strong-light: "rgba(13, 22, 26, 0.36)"
-  pelagic-canvas-dark: "#0a1115"
-  pelagic-recessed-dark: "#0e181e"
-  pelagic-surface-dark: "#122026"
-  pelagic-raised-dark: "#172830"
-  pelagic-hover-dark: "#1c3039"
-  vellum-cta-hover-dark: "#e4ddd0"
-  pelagic-ink-secondary-dark: "#c0cdd1"
-  pelagic-ink-muted-dark: "#8fa0a7"
-  ledger-muted-dark: "#9eb0b6"
-  border-dark: "rgba(244, 240, 232, 0.16)"
-  border-strong-dark: "rgba(244, 240, 232, 0.36)"
+  wave-mint: "#36d9b0"
+  wave-cyan: "#38c9ed"
+  wave-violet: "#9790f4"
+  accent-mint-light: "#0d9488"
+  accent-mint-dark: "#36d9b0"
+  accent-cyan-light: "#0284c7"
+  accent-cyan-dark: "#38c9ed"
+  accent-violet-light: "#6366f1"
+  accent-violet-dark: "#9790f4"
+  vermilion-light: "#e11d48"
+  vermilion-dark: "#fb7185"
+  amber-light: "#b45309"
+  amber-dark: "#fbbf24"
+  signal-teal-soft-light: "rgba(13, 148, 136, 0.11)"
+  signal-teal-soft-dark: "rgba(54, 217, 176, 0.12)"
+  signal-vermilion-soft-light: "rgba(225, 29, 72, 0.1)"
+  signal-vermilion-soft-dark: "rgba(251, 113, 133, 0.14)"
+  brass-soft-light: "rgba(2, 132, 199, 0.11)"
+  brass-soft-dark: "rgba(56, 201, 237, 0.12)"
+  alabaster-canvas-light: "#f3f5fa"
+  alabaster-recessed-light: "#e6ebf4"
+  alabaster-surface-light: "#ffffff"
+  alabaster-glass-light: "rgba(255, 255, 255, 0.78)"
+  alabaster-hover-light: "#edf1f9"
+  obsidian-ink-light: "#0b1120"
+  slate-ink-secondary-light: "#334155"
+  slate-ink-muted-light: "#526075"
+  cta-hover-light: "#1e293b"
+  border-light: "rgba(15, 23, 42, 0.09)"
+  border-strong-light: "rgba(15, 23, 42, 0.2)"
+  ledger-bg-light: "#0c1220"
+  ledger-ink: "#f8fafc"
+  ledger-muted: "#94a3b8"
+  ledger-rule: "rgba(248, 250, 252, 0.12)"
+  obsidian-canvas-dark: "#07090e"
+  obsidian-recessed-dark: "#0d111a"
+  obsidian-surface-dark: "#111726"
+  obsidian-glass-dark: "rgba(17, 23, 38, 0.72)"
+  obsidian-raised-dark: "#172035"
+  obsidian-hover-dark: "#1d2842"
+  frost-ink-dark: "#f8fafc"
+  frost-ink-secondary-dark: "#cbd5e1"
+  frost-ink-muted-dark: "#8a99b0"
+  border-dark: "rgba(248, 250, 252, 0.09)"
+  border-strong-dark: "rgba(248, 250, 252, 0.22)"
+  cta-hover-dark: "#52e5c0"
+  cta-ink-dark: "#041611"
 typography:
   display:
     fontFamily: '"Poppins", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-    fontSize: "clamp(2.35rem, 1.75rem + 2.65vw, 3.85rem)"
+    fontSize: "clamp(2.1rem, 1.35rem + 3.2vw, 4.35rem)"
     fontWeight: 700
-    lineHeight: 1.07
+    lineHeight: 1.04
     letterSpacing: "-0.03em"
   headline:
     fontFamily: '"Poppins", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-    fontSize: "clamp(1.7rem, 1.3rem + 1.4vw, 2.4rem)"
+    fontSize: "clamp(1.6rem, 1.25rem + 1.4vw, 2.35rem)"
     fontWeight: 700
     lineHeight: 1.15
     letterSpacing: "-0.025em"
   title:
     fontFamily: '"Poppins", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-    fontSize: "1.26rem"
+    fontSize: "1.2rem"
     fontWeight: 700
     letterSpacing: "-0.015em"
   body:
@@ -69,308 +75,315 @@ typography:
     letterSpacing: "normal"
   label:
     fontFamily: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
-    fontSize: "0.74rem"
+    fontSize: "0.72rem"
     fontWeight: 600
     letterSpacing: "0.05em"
     fontFeature: '"tnum"'
   mono:
     fontFamily: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
-    fontSize: "1.08rem"
+    fontSize: "1.2rem"
     fontWeight: 600
     letterSpacing: "normal"
     fontFeature: '"tnum"'
 rounded:
-  xs: "8px"
-  sm: "10px"
-  md: "14px"
-  lg: "20px"
-  xl: "26px"
+  xs: "10px"
+  sm: "12px"
+  md: "16px"
+  lg: "24px"
+  xl: "32px"
   pill: "9999px"
 spacing:
   xs: "6px"
   sm: "10px"
   md: "16px"
   lg: "20px"
-  xl: "28px"
-  page-gutter: "clamp(16px, 2.8vw, 40px)"
-  section-y: "clamp(44px, 5vw, 72px)"
+  xl: "24px"
+  page-gutter: "clamp(14px, 3vw, 36px)"
+  section-y: "clamp(36px, 4.8vw, 68px)"
 components:
   button-primary:
-    backgroundColor: "{colors.pelagic-ink}"
-    textColor: "{colors.vellum-canvas}"
-    rounded: "{rounded.sm}"
+    backgroundColor: "{colors.obsidian-ink-light}"
+    textColor: "{colors.ledger-ink}"
+    rounded: "{rounded.pill}"
     padding: "8px 18px"
     height: "40px"
   button-primary-hover:
-    backgroundColor: "{colors.pelagic-ink-hover}"
-    textColor: "{colors.vellum-canvas}"
+    backgroundColor: "{colors.cta-hover-light}"
+    textColor: "{colors.ledger-ink}"
   button-secondary:
-    backgroundColor: "transparent"
-    textColor: "{colors.pelagic-ink}"
-    rounded: "{rounded.sm}"
+    backgroundColor: "{colors.alabaster-surface-light}"
+    textColor: "{colors.obsidian-ink-light}"
+    rounded: "{rounded.pill}"
     padding: "8px 18px"
     height: "40px"
   button-secondary-hover:
-    backgroundColor: "{colors.vellum-hover}"
-    textColor: "{colors.pelagic-ink}"
+    backgroundColor: "{colors.alabaster-hover-light}"
+    textColor: "{colors.obsidian-ink-light}"
   button-teal:
-    backgroundColor: "{colors.signal-teal-light}"
-    textColor: "{colors.vellum-plate}"
-    rounded: "{rounded.sm}"
+    backgroundColor: "{colors.accent-mint-light}"
+    textColor: "{colors.cta-ink-dark}"
+    rounded: "{rounded.pill}"
     padding: "8px 18px"
     height: "40px"
   button-danger:
-    backgroundColor: "{colors.signal-vermilion-light}"
-    textColor: "{colors.vellum-plate}"
-    rounded: "{rounded.sm}"
+    backgroundColor: "{colors.vermilion-light}"
+    textColor: "{colors.alabaster-surface-light}"
+    rounded: "{rounded.pill}"
     padding: "8px 18px"
     height: "40px"
   button-sm:
-    rounded: "{rounded.sm}"
-    padding: "6px 12px"
-    height: "34px"
+    rounded: "{rounded.pill}"
+    padding: "6px 14px"
+    height: "36px"
   input-field:
-    backgroundColor: "{colors.vellum-plate}"
-    textColor: "{colors.pelagic-ink}"
+    backgroundColor: "{colors.alabaster-surface-light}"
+    textColor: "{colors.obsidian-ink-light}"
     rounded: "{rounded.md}"
     padding: "9px 14px"
     height: "44px"
   card-plate:
-    backgroundColor: "{colors.vellum-surface}"
-    textColor: "{colors.pelagic-ink}"
-    rounded: "{rounded.md}"
-    padding: "20px"
-  card-stage-calculator:
-    backgroundColor: "{colors.vellum-surface}"
-    textColor: "{colors.pelagic-ink}"
+    backgroundColor: "{colors.alabaster-surface-light}"
+    textColor: "{colors.obsidian-ink-light}"
     rounded: "{rounded.lg}"
-    padding: "26px 26px 22px"
+    padding: "20px"
+  card-bento-order:
+    backgroundColor: "{colors.alabaster-glass-light}"
+    textColor: "{colors.obsidian-ink-light}"
+    rounded: "{rounded.lg}"
+    padding: "24px"
   chip-filter:
-    backgroundColor: "{colors.vellum-surface}"
-    textColor: "{colors.slate-ink-secondary}"
+    backgroundColor: "{colors.alabaster-surface-light}"
+    textColor: "{colors.slate-ink-secondary-light}"
     rounded: "{rounded.pill}"
-    padding: "0 15px"
+    padding: "0 14px"
     height: "36px"
   chip-filter-active:
-    backgroundColor: "{colors.pelagic-ink}"
-    textColor: "{colors.vellum-canvas}"
+    backgroundColor: "{colors.obsidian-ink-light}"
+    textColor: "{colors.ledger-ink}"
     rounded: "{rounded.pill}"
   status-pill-ok:
-    backgroundColor: "{colors.teal-soft-light}"
-    textColor: "{colors.signal-teal-light}"
+    backgroundColor: "{colors.signal-teal-soft-light}"
+    textColor: "{colors.accent-mint-light}"
     rounded: "{rounded.pill}"
     padding: "4px 11px"
   status-pill-warn:
     backgroundColor: "{colors.brass-soft-light}"
-    textColor: "{colors.brass-ink-light}"
+    textColor: "{colors.accent-cyan-light}"
     rounded: "{rounded.pill}"
     padding: "4px 11px"
   status-pill-err:
-    backgroundColor: "{colors.vermilion-soft-light}"
-    textColor: "{colors.signal-vermilion-light}"
+    backgroundColor: "{colors.signal-vermilion-soft-light}"
+    textColor: "{colors.vermilion-light}"
     rounded: "{rounded.pill}"
     padding: "4px 11px"
   switch-toggle:
-    backgroundColor: "{colors.vellum-recessed}"
+    backgroundColor: "{colors.alabaster-recessed-light}"
     rounded: "{rounded.pill}"
     padding: "2px"
-    width: "46px"
-    height: "26px"
+    width: "48px"
+    height: "28px"
   switch-toggle-active:
-    backgroundColor: "{colors.signal-teal-light}"
+    backgroundColor: "{colors.accent-mint-light}"
   dialog-modal:
-    backgroundColor: "{colors.vellum-surface}"
-    textColor: "{colors.pelagic-ink}"
+    backgroundColor: "{colors.alabaster-surface-light}"
+    textColor: "{colors.obsidian-ink-light}"
     rounded: "{rounded.lg}"
     padding: "20px"
-    width: "min(520px, calc(100vw - 28px))"
+    width: "min(520px, calc(100% - 24px))"
+  nav-pill-dock:
+    backgroundColor: "{colors.alabaster-glass-light}"
+    textColor: "{colors.obsidian-ink-light}"
+    rounded: "{rounded.pill}"
+    padding: "8px 12px 8px 16px"
   nav-sidebar-item:
     backgroundColor: "transparent"
-    textColor: "{colors.slate-ink-secondary}"
+    textColor: "{colors.slate-ink-secondary-light}"
     rounded: "{rounded.sm}"
-    padding: "0 12px"
+    padding: "9px 12px"
     height: "40px"
   nav-sidebar-item-active:
-    backgroundColor: "{colors.vellum-surface}"
-    textColor: "{colors.pelagic-ink}"
+    backgroundColor: "{colors.alabaster-surface-light}"
+    textColor: "{colors.obsidian-ink-light}"
     rounded: "{rounded.sm}"
   brand-lockup:
-    textColor: "{colors.pelagic-ink}"
-    size: "30px"
+    textColor: "{colors.obsidian-ink-light}"
+    size: "28px"
 ---
 
 # Design System: Wave
 
 ## Overview
 
-**Creative North Star: "The Wave-Tank Hydrographic Observatory"**
+**Creative North Star: "The Spatial Kinetic Bento Stage"**
 
-Wave treats retail crypto trading, paper-traded U.S. equities, recurring Auto-Invest schedules, Signal Copier strategies, and account security controls as a calibrated scientific instrument rather than a speculative social feed. Its visual grammar pairs sun-bleached Drafting Vellum in Light mode with deep Pelagic Slate in Dark mode, separating structural planes through crisp 1px keyline borders, oxidized brass caliper accents, and concentric rounded geometry rather than frosted glass blurs or decorative gradients.
+Wave treats retail cryptocurrency spot trading, paper-traded U.S. equities, weekly Auto-Invest accumulators, Signal Copier sub-ledgers, and multi-factor custody controls as a spatial financial instrument rather than a generic flat SaaS template. Its visual language pairs Cosmic Obsidian (`#07090e` / `#111726` / `#172035`) in Dark mode with Alabaster Architectural Frost (`#f3f5fa` / `#ffffff` / `#e6ebf4`) in Light mode, driven by a cursor-reactive WebGL liquid wave stage (`WaveShaderCanvas`), frosted glass pill chrome (`--surface-glass` with backdrop blur), crisp rim borders, and generous concentric squircle-and-pill geometry.
 
-The system spans three distinct but unified routes governed by a single CSS layer cascade (`@layer reset, tokens, base, shells, persuader, auth, operate, responsive`): a standalone **Persuade** Landing surface anchored by an interactive SVG Hydrographic Interference Plot and 3D Instant Order Calculator; split-ledger **Auth & Legal** views pairing a deep pelagic context column with focused form plates; and an **Operate** multi-asset workspace and Admin Center built for calm scanability across 5 display currencies and 20 languages (including RTL Arabic).
+The system governs three unified application surfaces through a strict CSS cascade (`@layer reset, tokens, base, shells, persuader, auth, operate, responsive`): a **Persuade** landing canvas anchored by a sticky frosted pill dock, a 3-tile asymmetric hero Bento constellation (`HydrographicPlot`, Instant Order Calculator capsule, and deep monolith telemetry cards), a pause-controlled ticker marquee, and a 12-column asymmetric Bento showcase; split-shell **Auth & Legal** views pairing a WebGL-backed Cosmic Obsidian context pane with focused form cards; and an **Operate** multi-asset workspace and Admin Center spanning 5 display currencies and 20 languages (including RTL Arabic).
 
 **Key Characteristics:**
-- Dual-mode architectural surfaces (`Drafting Vellum` in daylight, `Pelagic Slate` in low light, plus `System` preference sync and Windows `forced-colors` fallbacks).
-- Self-hosted local typography (`Poppins`, `IBM Plex Mono`, and `Noto Sans Arabic`) enforcing `tabular-nums` on every financial readout.
-- Concentric rounded border-radius system (`8px`, `10px`, `14px`, `20px`, `26px`, `9999px`) where nested tab pills subtract container padding (`14px - 4px = 10px`).
-- Calibrated depth strategy combining layered ambient Light shadows, Dark hairline rings with top-edge specular insets, and GPU-composited `Tilt3DSurface` + GSAP ScrollTrigger choreography gated on `prefers-reduced-motion` and fine pointer support.
-- Preserved multi-stop geometric `WaveLogo` (`#36D9B0` to `#38C9ED` to `#9790F4`) paired exclusively with unified Lucide `ObservatoryIcons`.
+- Dual-mode spatial surfaces (`Cosmic Obsidian` in Dark mode, `Alabaster Frost` in Light mode, automatic `System` color-scheme resolution, and Windows `forced-colors` overrides).
+- Self-hosted local typography (`Poppins` 400–800, `IBM Plex Mono` 400–600, and `Noto Sans Arabic` 400/600) with strict `tabular-nums` (`"tnum"`) across every quote, balance, and ledger row.
+- Concentric rounded and capsule geometry (`10px`, `12px`, `16px`, `24px`, `32px`, `9999px`) pairing pill-shaped buttons, mode tabs, chips, and dock chrome with squircle Bento tiles and field rows.
+- Layered depth choreography combining a live WebGL2/WebGL GLSL wave shader (`WaveShaderCanvas`), frosted `--surface-glass` docks/tiles, `requestAnimationFrame`-driven `Tilt3DSurface` cards, and `GSAP ScrollTrigger` + `Lenis` reveals gated on `prefers-reduced-motion` and fine hover pointers.
+- Preserved 3-stop spectral `WaveLogo` (`#36d9b0` to `#38c9ed` to `#9790f4`) echoed in shader ribbons, allocation bars, and telemetry spectrum strips alongside unified Lucide `ObservatoryIcons`.
 
 ## Colors
 
-Wave's dual-mode palette pairs warm archival drafting paper (`vellum-*`) and deep ocean slate (`pelagic-*`) neutrals with oxidized brass calibration markers and strict directional signal inks.
+Wave pairs Cosmic Obsidian and Alabaster Architectural Frost neutrals with a three-stop spectral accent system (`#36d9b0` mint, `#38c9ed` cyan, `#9790f4` violet) and high-contrast rose-vermilion and amber semantic signals.
 
 ### Primary
-- **Brass Rule** (`brass-rule` / `#c88a2e`): Active vernier scrubber hairlines, keyboard `:focus-visible` outlines (`2.5px` solid), active sidebar left/inline-start rules (`3px`), toast accent borders, and auth split-column dividers.
-- **Brass Ink Light & Dark** (`brass-ink-light` / `#8d5b10`, `brass-ink-dark` / `#e0a749`): High-contrast text variants of oxidized brass for plate index stamps, warning status pills, and inline action links.
-- **Tidal Sea-Teal** (`signal-teal-light` / `#0f766e`, `signal-teal-dark` / `#2dd4bf`): Primary harmonic curve (`HydrographicPlot`), positive 24h deltas and P&L readouts, active `wave-switch` toggles, progress fills, `.btn-teal` / `.btn-action`, and `ok` status pills/alerts (paired with `teal-soft-light` / `teal-soft-dark`).
-- **Preserved Brand Spectrum** (`wave-logo-mint` / `#36D9B0`, `wave-logo-cyan` / `#38C9ED`, `wave-logo-violet` / `#9790F4`): Fixed 3-stop diagonal gradient (`#36D9B0 -> #38C9ED -> #9790F4`) preserved exclusively on `WaveLogo` and subtle cyan/mint radial glare on `Tilt3DSurface` (`rgba(56, 201, 237, 0.14)` to `rgba(54, 217, 176, 0.05)`).
+- **Spectral Mint** (`wave-mint` / `#36d9b0`, `accent-mint-light` / `#0d9488`, `accent-mint-dark` / `#36d9b0`): `WaveLogo` stop 1, dark-mode primary CTA fill (`#36d9b0` with `#041611` ink), primary harmonic curve (`HydrographicPlot`), positive market deltas and P&L readouts, active `wave-switch` toggles, active sidebar indicator bars, `.btn-teal` / `.btn-action`, and `ok` status pills/alerts (paired with `signal-teal-soft-light` / `signal-teal-soft-dark`).
+- **Arctic Cyan** (`wave-cyan` / `#38c9ed`, `accent-cyan-light` / `#0284c7`, `accent-cyan-dark` / `#38c9ed`): `WaveLogo` stop 2, global `:focus-visible` outline (`2.5px` solid `--accent-brass`), secondary equity harmonic curve, hover border highlights, `.hero-3d-orbit-ring`, `.wave-tilt-glare` radial sheen, and warning/info brass-alias pills (`brass-soft-light` / `brass-soft-dark`).
+- **Spectral Violet** (`wave-violet` / `#9790f4`, `accent-violet-light` / `#6366f1`, `accent-violet-dark` / `#9790f4`): `WaveLogo` stop 3, WebGL liquid ribbon third harmonic, `HydrographicPlot` dashed vernier scrubber line (`--accent-violet-dark`), and third allocation split tone (`.sim-bar-fill.tone-violet`).
 
 ### Secondary
-- **Coral Vermilion** (`signal-vermilion-light` / `#b93829`, `signal-vermilion-dark` / `#f87171`): Secondary equity harmonic curve, negative market deltas, invalid input borders, unread notification dots, and destructive `.btn-danger` / error status states (paired with `vermilion-soft-light` / `vermilion-soft-dark`).
-- **Calibrated Amber** (`signal-amber-light` / `#b45309`, `signal-amber-dark` / `#fbbf24`): Dedicated semantic amber signal token exposed on `:root` (`--signal-amber`) for cautionary state hooks alongside `brass-soft-*` warnings.
+- **Rose Vermilion** (`vermilion-light` / `#e11d48`, `vermilion-dark` / `#fb7185`): Negative 24h market deltas and P&L readouts, `:user-invalid` / `[aria-invalid="true"]` field borders, unread notification dots, and destructive `.btn-danger` / `.status-pill-err` states (paired with `signal-vermilion-soft-light` / `signal-vermilion-soft-dark`).
+- **Signal Amber** (`amber-light` / `#b45309`, `amber-dark` / `#fbbf24`): Dedicated semantic warning signal (`--signal-amber`) for cautionary workspace states alongside `--accent-brass` soft washes.
 
 ### Neutral
-- **Light Mode — Drafting Vellum**: Warm paper canvas (`vellum-canvas` / `#f4f0e8`), recessed sidebars/table headers/tab wells (`vellum-recessed` / `#eae3d5`), primary card plates (`vellum-surface` / `#fcfaf6`), raised inputs and active tabs (`vellum-plate` / `#ffffff`), hover fills (`vellum-hover` / `#efe9dc`), primary ink and light-mode CTA/ledger background (`pelagic-ink` / `#0d161a`, hover `pelagic-ink-hover` / `#17272e`), secondary/muted copy (`slate-ink-secondary` / `#314047`, `slate-ink-muted` / `#516168`, `ledger-muted-light` / `#b0bec3`), and keyline borders (`border-light` / `rgba(13, 22, 26, 0.16)`, `border-strong-light` / `rgba(13, 22, 26, 0.36)`).
-- **Dark Mode — Pelagic Slate**: Abyssal background canvas (`pelagic-canvas-dark` / `#0a1115`), recessed panels/sidebars (`pelagic-recessed-dark` / `#0e181e`), card and ledger surfaces (`pelagic-surface-dark` / `#122026`), raised interactive plates/inputs (`pelagic-raised-dark` / `#172830`), hover state (`pelagic-hover-dark` / `#1c3039`), inverted primary CTA surface (`vellum-canvas` / `#f4f0e8`, hover `vellum-cta-hover-dark` / `#e4ddd0`, text `pelagic-canvas-dark` / `#0a1115`), ink ramp (`vellum-canvas`, `pelagic-ink-secondary-dark` / `#c0cdd1`, `pelagic-ink-muted-dark` / `#8fa0a7`, `ledger-muted-dark` / `#9eb0b6`), and vellum hairlines (`border-dark` / `rgba(244, 240, 232, 0.16)`, `border-strong-dark` / `rgba(244, 240, 232, 0.36)`).
+- **Light Mode — Alabaster Frost**: Cool architectural ground (`alabaster-canvas-light` / `#f3f5fa`), recessed bays and table headers (`alabaster-recessed-light` / `#e6ebf4`), solid card surfaces (`alabaster-surface-light` / `#ffffff`), translucent frosted chrome (`alabaster-glass-light` / `rgba(255, 255, 255, 0.78)`), hover fill (`alabaster-hover-light` / `#edf1f9`), primary ink and light CTA fill (`obsidian-ink-light` / `#0b1120`, hover `cta-hover-light` / `#1e293b`), secondary/muted copy (`slate-ink-secondary-light` / `#334155`, `slate-ink-muted-light` / `#526075`), subtle keylines (`border-light` / `rgba(15, 23, 42, 0.09)`, `border-strong-light` / `rgba(15, 23, 42, 0.2)`), and deep Bento monolith counter-surfaces (`ledger-bg-light` / `#0c1220`, `ledger-ink` / `#f8fafc`, `ledger-muted` / `#94a3b8`, `ledger-rule` / `rgba(248, 250, 252, 0.12)`).
+- **Dark Mode — Cosmic Obsidian**: Deep obsidian canvas (`obsidian-canvas-dark` / `#07090e`), recessed sidebar and track wells (`obsidian-recessed-dark` / `#0d111a`), Bento and ledger panels (`obsidian-surface-dark` / `#111726`), frosted glass dock/tiles (`obsidian-glass-dark` / `rgba(17, 23, 38, 0.72)`), raised interactive plates (`obsidian-raised-dark` / `#172035`), hover surface (`obsidian-hover-dark` / `#1d2842`), primary/secondary/muted inks (`frost-ink-dark` / `#f8fafc`, `frost-ink-secondary-dark` / `#cbd5e1`, `frost-ink-muted-dark` / `#8a99b0`), rim borders (`border-dark` / `rgba(248, 250, 252, 0.09)`, `border-strong-dark` / `rgba(248, 250, 252, 0.22)`), and high-luminance mint primary CTA (`wave-mint` / `#36d9b0`, hover `cta-hover-dark` / `#52e5c0`, ink `cta-ink-dark` / `#041611`).
 
 ### Named Rules
-**The Directional Signal Rule.** Sea-teal and coral vermilion are reserved strictly for market directionality, harmonic plots, verified/error states, and explicit action confirmations—never decorative page washes or multi-color card fills.
-**The Brass Caliper Rule.** Oxidized brass marks active spatial calibration across keyboard focus rings (`2.5px` solid), active navigation borders (`3px`), interactive vernier scrubbers, and split-shell divider rules.
-**The Dual-Mode Parity Rule.** Light (`Drafting Vellum`) and Dark (`Pelagic Slate`) maintain identical semantic contrast tokens via `data-theme="light"`, `data-theme="dark"`, automatic `prefers-color-scheme: dark` resolution when `data-theme="system"`, and `@media (forced-colors: active)` system-color overrides.
+**The Spectral Continuity Rule.** Every decorative ribbon, spectrum progress bar, allocation meter, and specular hover sheen derives directly from the three `WaveLogo` stops (`#36d9b0`, `#38c9ed`, `#9790f4`) rather than introducing off-brand rainbow accents.
+**The Directional Signal Rule.** Mint/teal (`--signal-teal`) and rose-vermilion (`--signal-vermilion`) carry strict directional or verification meaning on market deltas, switches, alerts, and destructive actions, while `--accent-brass` (`#0284c7` Light / `#38c9ed` Dark) handles focus calibration and interactive selection borders.
+**The Dual-Mode Parity Rule.** Both `Alabaster Frost` and `Cosmic Obsidian` expose identical semantic token hooks (`--bg`, `--surface`, `--surface-glass`, `--ink`, `--cta-bg`, `--signal-teal`, `--signal-vermilion`, `--accent-brass`) via `data-theme="light"`, `data-theme="dark"`, automatic `prefers-color-scheme: dark` resolution for `System`, and `@media (forced-colors: active)` system-color mappings.
 
 ## Typography
 
-**Display Font:** `Poppins` (self-hosted local `@font-face` weights 400, 500, 600, 700, 800, paired with `Noto Sans Arabic` 400/600 and system sans fallback)
+**Display Font:** `Poppins` (self-hosted local `@font-face` weights `400`, `500`, `600`, `700`, `800` across `latin` and `latin-ext`, paired with `Noto Sans Arabic` `400`/`600` and system sans fallback)
 **Body Font:** `Poppins` (with `Noto Sans Arabic` and `-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`)
-**Label/Mono Font:** `IBM Plex Mono` (self-hosted local `@font-face` weights 400, 500, 600, with `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`)
+**Label/Mono Font:** `IBM Plex Mono` (self-hosted local `@font-face` weights `400`, `500`, `600` with `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`)
 
-**Character:** Geometric clarity meets laboratory ledger discipline—tightly tracked `Poppins` headings convey calm editorial authority while `IBM Plex Mono` enforces unwavering vertical column alignment on every price, delta, OTP code, and table header.
+**Character:** Tightly tracked geometric `Poppins` scales cleanly from oversized Bento hero statements to crisp multi-language product controls, while `IBM Plex Mono` locks every streaming quote, conversion readout, percentage delta, and table header onto rigid tabular columns.
 
 ### Hierarchy
-- **Display** (`700`, `clamp(2.35rem, 1.75rem + 2.65vw, 3.85rem)`, `1.07`, `-0.03em`): Landing hero headline (`.hero-display-title`, capped at `16ch` max line width); auth context headline (`.auth-aside-title`) scales `clamp(2rem, 1.5rem + 1.8vw, 2.95rem)` at `1.1` line-height.
-- **Headline** (`700`, `clamp(1.7rem, 1.3rem + 1.4vw, 2.4rem)`, `1.15`, `-0.025em`): Landing section headers (`.section-title-serif`) and auth card headings (`.auth-heading` at `1.78rem`, `-0.025em`).
-- **Title** (`700`/`600`, `1.26rem`–`1.52rem`, `-0.015em`): Survey plate titles (`.survey-plate-title` `1.26rem`/700), dialog headers (`.wave-dialog-title` `1.22rem`/700), calculator titles (`.calc-heading` `1.15rem`/700), workspace topbar/page titles (`.app-topbar-title` `1.45rem`/600, `.page-title` `1.52rem`/600), and plate titles (`.plate-title` `0.96rem`/700).
-- **Body** (`400`, `1rem`, `1.55`, `normal`): Primary UI prose (`body`), hero subcopy (`clamp(0.98rem, 0.92rem + 0.25vw, 1.1rem)`, max `56ch`), section leads (`0.96rem`, max `62ch`), and FAQ answers (`0.94rem`, max `72ch`, line-height `1.6`).
-- **Label** (`600`, `0.72rem`–`0.78rem`, `+0.04em`–`+0.08em`, uppercase `IBM Plex Mono`): Sticky table headers (`0.74rem`, `+0.05em`), KPI labels (`0.74rem`, `+0.04em`), sidebar section headers (`0.68rem`, `+0.08em`), plate tags (`0.72rem`, `500`), and trade desk micro-labels (`0.72rem`, `+0.05em`).
-- **Mono Numeric** (`600`, `1.08rem`–`1.25rem`, `tabular-nums`, `"tnum"`): Calculator conversion readout (`1.08rem`), amount inputs (`.calc-amount-input`, `.tinp` at `1.25rem`), live spot rates, and OTP verification fields.
+- **Display** (`700`, `clamp(2.1rem, 1.35rem + 3.2vw, 4.35rem)`, `1.04`, `-0.03em`): Landing hero headline (`.hero-display-title`, capped at `14ch`); `.auth-aside-title` scales `clamp(1.75rem, 1.35rem + 1.6vw, 2.75rem)` at `1.1` line-height and `-0.025em` tracking.
+- **Headline** (`700`, `clamp(1.6rem, 1.25rem + 1.4vw, 2.35rem)`, `1.15`, `-0.025em`): Persuade section headings (`.section-title-display`) and Auth card headings (`.auth-heading` at `1.7rem`, `-0.025em`).
+- **Title** (`700`, `0.98rem`–`1.4rem`, `-0.01em`–`-0.02em`): Workspace topbar/page titles (`.app-topbar-title`, `.page-title` at `1.4rem`, `-0.02em`), Bento card titles (`.bento-card-title` `1.2rem`, `-0.015em`), dialog titles (`.wave-dialog-title` `1.15rem`), calculator heading (`.calc-heading` `1.08rem`, `-0.015em`), and plate headers (`.plate-title` `0.98rem`, `-0.01em`).
+- **Body** (`400`, `1rem`, `1.55`, `normal`): Base document copy (`body` with `text-wrap: pretty`), hero lead copy (`.hero-lead-copy` `clamp(0.98rem, 0.92rem + 0.25vw, 1.12rem)`, `max-inline-size: 52ch`), section leads (`.section-sub-lead` `0.95rem`, `max-inline-size: 62ch`), and FAQ disclosure panels (`.faq-panel` `0.92rem`, `1.6`, `max-inline-size: 68ch`).
+- **Label** (`600`, `0.68rem`–`0.78rem`, `+0.04em`–`+0.08em`, `IBM Plex Mono`): Sticky table headers (`.wave-table thead th`, `.admin-table th`, `.tlab` at `0.72rem`, `+0.05em`, uppercase), KPI labels (`.kpi-label` `0.72rem`, `+0.04em`, uppercase), sidebar section markers (`.ssec` `0.68rem`, `+0.08em`, uppercase), and telemetry tags (`.plate-tag` `0.72rem`, `+0.04em`).
+- **Mono Numeric** (`600`–`700`, `1.04rem`–`1.72rem`, `tabular-nums`): Order ticket inputs (`.calc-amount-input`, `.tinp` at `1.2rem`), live conversion estimates (`.calc-conversion-readout` `1.04rem`), stock card prices (`1.15rem`), and workspace KPI values (`.kpi-value` `clamp(1.25rem, 1.05rem + 0.7vw, 1.72rem)`).
 
 ### Named Rules
-**The Tabular Ledger Rule.** Every currency amount, share quantity, percentage move, chart tooltip, and data table cell enforces `font-variant-numeric: tabular-nums` (`"tnum"`) so streaming price updates never cause horizontal layout jitter.
-**The Self-Hosted Font Rule.** All `Poppins` (latin and latin-ext, weights 400–800), `IBM Plex Mono` (400–600), and `Noto Sans Arabic` (400, 600) `.woff2` assets load locally from `/fonts/` with `font-display: swap`.
+**The Tabular Ledger Rule.** Every asset price, share quantity, conversion estimate, percentage move, KPI figure, and data table cell enforces `font-variant-numeric: tabular-nums` (`"tnum"`) so live market updates never shift column widths.
+**The Self-Hosted Font Rule.** All `Poppins` (400–800), `IBM Plex Mono` (400–600), and `Noto Sans Arabic` (400, 600) `.woff2` font files serve locally from `/fonts/` with `font-display: swap`—never external CDN font links or legacy `Inter` stacks.
 
 ## Layout
 
-Wave structures spatial cadence around explicit viewport sizing (`min-block-size: 100dvh`), max-width reading/workspace containers, asymmetric split grids, and logical CSS flow properties that adapt automatically between LTR and RTL (`dir="rtl"` when Arabic is active).
+Wave follows a strict mobile-first progressive layout architecture starting at `320px`, expanding through explicit breakpoints (`480px`, `520px`, `640px`, `768px`, `900px`, `1024px+`) and container queries (`@container market-table`), while using CSS logical properties so Arabic (`dir="rtl"`) mirrors seamlessly.
 
-- **Persuade Shell & Hero Framing:** `.landing-header-inner`, `.landing-section`, and `.landing-footer-inner` cap at `1440px` with `clamp(16px, 2.8vw, 40px)` inline padding. The first-screen `.landing-hero-stage` spans `min-block-size: calc(100dvh - 65px)`, pairing a `minmax(0, 1.48fr) minmax(320px, 0.92fr)` two-column grid (`.landing-hero-grid`) above a full-width 4-cell `.stats-ledger-band` (`min(1360px, calc(100% - clamp(32px, 5.6vw, 80px)))`).
-- **Auth Split Architecture:** `.auth-shell` splits `minmax(300px, 0.95fr) minmax(340px, 1.15fr)` between the dark pelagic context panel (`.auth-aside`) and the centered form bay (`.auth-main` hosting `.auth-card` at `min(460px, 100%)`). Legal documents read inside `.legal-reader` (`max-inline-size: 760px`).
-- **Operate Workspace Grid:** `.app-shell` / `.app` binds a sticky `248px` sidebar (`74px` collapsed) beside a fluid main column whose `.app-content` / `.content` caps at `1320px` (`clamp(16px, 2.4vw, 28px)` padding, `20px` stack gap). Internal grids include `.kpi-grid-4` (`repeat(4, minmax(0, 1fr))`), `.plate-grid-3` / `.grid-3-col` / `.coin-stat-grid` (`repeat(3, minmax(0, 1fr))`), `.grid-2-col` / `.settings-grid` / `.admin-grid`, `.grid-main-aside` (`minmax(0, 1.55fr) minmax(300px, 1fr)`), `.tgrid` (`minmax(0, 1.35fr) minmax(300px, 1fr)`), and auto-filling `.holding-grid` (`minmax(220px, 1fr)`) / `.stock-card-grid` (`minmax(230px, 1fr)`).
-- **Responsive Breakpoints & Container Queries:**
-  - `@container (inline-size < 620px)` collapses `.wave-table-responsive` columns into stacked key-value cards driven by `td[data-label]::before`.
-  - `@media (max-width: 1024px)` collapses multi-column grids to `1fr`, converts the 4-cell stats ledger to `2x2`, hides the desktop sidebar in favor of a slide-in drawer / `.mtop` mobile topbar and fixed 5-column bottom navigation (`.mobile-bottom-nav` / `.bnav` with `env(safe-area-inset-bottom)`), and adds `78px`–`88px` bottom clearance.
-  - `@media (max-width: 720px)` swaps `.landing-nav-links` for `.mobile-menu-trigger` + `.landing-mobile-drawer` and removes `.hydro-caption-bar` left indentation.
+- **Mobile-First Base (`320px+`):** Single-column grids (`minmax(0, 1fr)`), compact `.spatial-pill-nav` showing Logo + Open Account + Menu button, full-height `.landing-mobile-drawer` below `1024px`, off-canvas `.sb` drawer (`264px`), sticky `.mtop` header, and fixed 5-column `.bnav` bottom navigation (`54px` buttons + `42px` `.bnav-fab`) with `calc(74px + env(safe-area-inset-bottom, 0px))` bottom clearance.
+- **Progressive Breakpoints (`observatory.css`):**
+  - `480px+`: Reveals icon `.theme-cycle-btn` in `.spatial-pill-nav` and expands `.brand-wordmark` to `1.15rem` (`0.14em` tracking).
+  - `520px+`: `.kpi-grid-4`, `.stats`, and `.admin-perms` shift to 2 columns; `.coin-stat-grid` shifts to 3 columns.
+  - `640px+`: Reveals `.desktop-signin-btn` and `.theme-btn-text` in `.spatial-pill-nav`, expands `.header-cta-pill` padding (`16px` inline), and frees `.markets-toolbar` width (`auto`).
+  - `768px+`: `.hero-bento-trio` shifts to 2 columns with `.bento-waveform` spanning `1 / -1`; `.figma-bento-grid`, `.grid-2-col`, `.settings-grid`, and `.admin-grid` become 2 columns (`.bento-span-12` spans `1 / -1`); `.closing-split-grid` splits `0.9fr / 1.15fr`.
+  - `900px+`: `.auth-shell` opens side-by-side (`0.92fr / 1.15fr`) with `border-inline-end` divider; `.spotlight-rail` aligns horizontally so `.spotlight-card` (`flex: 0.92`) expands to `1.75` on `.is-active`.
+  - `1024px+`: Persuade reveals full `.landing-nav-links` & `.desktop-util-controls` (`max-inline-size: 1360px` stage containers), `.hero-statement-bar` splits `1.35fr / 0.9fr`, `.hero-bento-trio` locks into 3 asymmetric columns (`1.38fr / 1fr / 0.85fr`), `.figma-bento-grid` activates 12 columns (`.bento-span-7` simulator + `.bento-span-5` custody stack + `.bento-span-12` panoramic copier banner), and `.bento-panoramic` lays out horizontally. Operate fixes `.sb` (`256px` / `76px` collapsed) with `.main` `margin-inline-start`, shows sticky `.topbar.product-topbar`, hides `.mtop`/`.bnav`, and unlocks 4-column `.kpi-grid-4`/`.stats`, 3-column `.grid-3-col`, `.grid-main-aside` (`1.55fr / 1fr`), `.tgrid` (`1.35fr / 1fr`), and `.coin-detail-grid` (`1.55fr / 1fr`), capping `.content` at `1320px`.
+- **Container Query (`@container market-table`):** `.table-wrapper` establishes `container: market-table / inline-size` with `max-block-size: min(580px, 76dvh)`. Below `640px` inline container width, `.wave-table-responsive` hides `thead` and reflows each `tr` into stacked key-value cards rendered via `td[data-label]::before` / `th[data-label]::before`.
 
 ### Named Rules
-**The Logical Flow Rule.** Spacing, borders, text alignment, drawer slides, and active sidebar indicators use CSS logical properties (`inline-size`, `block-size`, `padding-inline`, `border-block-end`, `inset-inline-start`) so switching to `dir="rtl"` mirrors navigation and charts without broken offsets.
+**The Logical Flow Rule.** Widths, heights, paddings, borders, drawers, active sidebar stripes, and toggle travel use CSS logical properties (`inline-size`, `block-size`, `padding-inline`, `border-block-end`, `inset-inline-start`) so `[dir="rtl"]` mirrors the entire interface cleanly without positional regressions.
+**The Touch-Target Parity Rule.** Root `--target-size` defaults to `24px` (meeting WCAG 2.5.8 minimum spacing) and upgrades to `44px` under `@media (pointer: coarse)` across all interactive buttons, selects, inputs, chips, and bottom navigation items.
 
 ## Elevation & Depth
 
-Wave combines continuous `1px` keyline borders with a dual-mode elevation system: crisp ambient/layered paper depth in Light mode, hairline ring isolation with top specular edge highlights in Dark mode, and hardware-accelerated 3D cursor tilt on key interactive cards.
+Wave layers depth through a full-bleed WebGL shader stage, translucent frosted glass (`--surface-glass` + `backdrop-filter`), calibrated dual-mode elevation shadows, and hardware-accelerated 3D cursor tilt (`Tilt3DSurface`).
 
 ### Shadow Vocabulary
-- **Card Rest — Light** (`box-shadow: 0 0 0 1px rgba(13, 22, 26, 0.06), 0 4px 12px -2px rgba(13, 22, 26, 0.05), 0 12px 28px -8px rgba(13, 22, 26, 0.07)`): Default surface lift for `.plate`, `.plate-raised`, `.kpi-plate`, `.holding-plate`, `.survey-plate-item`, `.hero-plot-card`, `.table-wrapper`, `.gcard`, `.tchip.balance-chip`, and active mode tabs.
-- **Card Hover — Light** (`box-shadow: 0 0 0 1px rgba(13, 22, 26, 0.1), 0 10px 24px -6px rgba(13, 22, 26, 0.09), 0 22px 44px -12px rgba(13, 22, 26, 0.12)`): Hover elevation for `.hero-plot-card`, `.survey-plate-item`, `.kpi-plate`, and `.holding-plate`.
-- **Stage Elevation — Light** (`box-shadow: 0 0 0 1px rgba(13, 22, 26, 0.08), 0 18px 42px -12px rgba(13, 22, 26, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.85)`): Hero focal plates and overlays including `.caliper-calc-box`, `.stats-ledger-band`, `.auth-card`, `.legal-article`, `dialog.wave-dialog`, `.wave-toast`, and `.wave-error-card`.
-- **Card Rest — Dark** (`box-shadow: 0 0 0 1px rgba(244, 240, 232, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.06)`): Flat hairline ring with subtle top-edge illumination replacing muddy dark-on-dark drop shadows.
-- **Card Hover — Dark** (`box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 40px -14px rgba(0, 0, 0, 0.55)`): Sea-teal hover bezel highlight paired with deep pelagic shadow projection.
-- **Stage Elevation — Dark** (`box-shadow: 0 0 0 1px rgba(244, 240, 232, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 52px -18px rgba(0, 0, 0, 0.65)`): Focal dark-mode containers, dialogs, and floating toasts.
+- **Card Rest — Light** (`box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 4px 14px -2px rgba(15, 23, 42, 0.05), 0 14px 30px -10px rgba(15, 23, 42, 0.07)`): Default elevation for `.spatial-pill-nav`, `.plate`, `.kpi-plate`, `.holding-plate`, `.table-wrapper`, `.spotlight-card`, `.faq-list`, `.tchip.balance-chip`, and active mode tabs.
+- **Card Hover — Light** (`box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.22), 0 12px 26px -6px rgba(15, 23, 42, 0.1), 0 26px 50px -14px rgba(15, 23, 42, 0.14)`): Arctic cyan ring lift on active `.spotlight-card.is-active` and selected `.stock-card.selected`.
+- **Stage Elevation — Light** (`box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.07), 0 20px 50px -14px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9)`): Hero `.bento-tile` modules, `.auth-card`, `.legal-article`, `.landing-mobile-drawer`, `dialog.wave-dialog`, `.wave-toast`, `.wave-error-card`, and `.loading-shell`.
+- **Card Rest — Dark** (`box-shadow: 0 0 0 1px rgba(248, 250, 252, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06)`): Crisp rim ring with top-edge specular highlight replacing dark-on-dark mud.
+- **Card Hover — Dark** (`box-shadow: 0 0 0 1px rgba(56, 201, 237, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 22px 48px -16px rgba(0, 0, 0, 0.7)`): Cyan bezel illumination paired with deep Cosmic Obsidian depth drop.
+- **Stage Elevation — Dark** (`box-shadow: 0 0 0 1px rgba(248, 250, 252, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 28px 64px -18px rgba(0, 0, 0, 0.78)`): High-emphasis focal stage cards, dialogs, and floating toasts in Dark mode.
 
 ### Motion & 3D Depth Choreography
-- **Observatory Curve** (`--ease-observatory: cubic-bezier(0.22, 1, 0.36, 1)`): Standard deceleration curve across buttons (`140ms`–`180ms`), inputs (`150ms`–`160ms`), switches (`160ms`–`180ms`), and sidebar/plate transitions (`140ms`–`280ms`).
-- **`Tilt3DSurface` GPU Perspective**: Applies `perspective(1150px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg)) translateZ(0)` updated via `requestAnimationFrame` (`0.16` active / `0.12` settle) without React state re-renders, raising `.tilt-z-lift` children by `translateZ(12px)` and projecting `.wave-tilt-glare::before` (`420px` cyan/mint radial sheen). Default `intensity` is `5.5` (hero calculator `5.2`, survey/dispatch plates `4`, hero plot `3.2`, auth card `3`).
-- **Brand & Hero Ambient 3D**: Hovering `.brand-lockup` rotates `.wave-logo-mark` via `perspective(360px) rotateY(16deg) scale(1.06)`; `.hero-3d-orbit-ring` renders a tilted dashed halo (`perspective(600px) rotateX(64deg)`) cycling `waveOrbitSpin` over `22s linear infinite`.
-- **GSAP ScrollTrigger + Lenis (`LandingPage.tsx`)**: Smooth wheel scrolling (`Lenis` `duration: 1.05`) coupled with `gsap.from` reveals on `.gsap-hero-reveal` (`y: 22`, `rotationX: 6`, `transformPerspective: 1100`, `0.65s`, `0.08s` stagger) and `.gsap-scroll-plate` (`y: 24`, `rotationX: 7`, `transformPerspective: 1000`, `0.58s`, `start: "top 86%"`, `once: true`, `clearProps: "transform,opacity"`).
-- **Reduced Motion & Touch Bypass**: Motion shuts down automatically when `(prefers-reduced-motion: reduce)` or `(hover: none)` applies—disabling `Tilt3DSurface` JS/CSS transforms, `.wave-tilt-glare::before`, logo hover rotation, orbit spin, skeleton pulse (`wavePulse`), Lenis, and GSAP animations.
+- **Observatory Easing (`--ease-observatory: cubic-bezier(0.22, 1, 0.36, 1)`):** Standard deceleration curve across buttons (`140ms`–`180ms`), inputs (`150ms`), switches (`160ms`–`180ms`), sidebar/drawer reveals (`180ms`–`220ms`), and spotlight card flex expansion (`260ms`).
+- **WebGL Liquid Wave Stage (`WaveShaderCanvas.tsx`):** Full-bleed WebGL2 (fallback WebGL) GLSL fragment shader rendering dual interfering wave trains (`u_time`, `u_res`, lerped `u_mouse`, `u_dark`) across `#36d9b0`, `#38c9ed`, and `#9790f4` over `#07090e` (Dark) or `#f3f5fa` (Light), framed by `.hero-shader-scrim`. Caps DPR at `1.75`, pauses when off-screen (`IntersectionObserver`) or hidden, handles `webglcontextlost`, and falls back to `.wave-shader-fallback` CSS radial gradients when WebGL is absent or `prefers-reduced-motion: reduce` is set.
+- **`Tilt3DSurface` GPU Perspective (`Tilt3DSurface.tsx`):** Drives `--tilt-rx`, `--tilt-ry`, `--tilt-mx`, and `--tilt-my` CSS variables via `requestAnimationFrame` (`0.16` active / `0.12` settle) on `perspective(1150px) rotateX(...) rotateY(...) translateZ(0)`, lifting `.tilt-z-lift` children (`translateZ(12px)`) and illuminating `.wave-tilt-glare::before` (`420px` cyan/mint radial sheen). Configured at `3.2` (waveform, weekly simulator), `4.5` (order ticket, KPI plates), `4.2` (custody stack), `4` (telemetry vault/pulse), `3.8` (closing CTA), `3` (auth card), and `2.4` (panoramic copier).
+- **Orbital & Scroll Reveals:** `.brand-lockup:hover .wave-logo-mark` rotates `perspective(360px) rotateY(16deg) scale(1.06)`; `.hero-3d-orbit-ring` spins a tilted dashed cyan halo (`perspective(600px) rotateX(64deg)`) over `22s linear infinite`; `.ticker-track-inner` scrolls via `waveTickerMarquee` (`32s linear infinite`, pausing on hover/focus or manual Pause toggle); and `LandingPage.tsx` pairs `Lenis` (`duration: 1.0`) with `GSAP ScrollTrigger` on `.gsap-hero-reveal` (`y: 22`, `rotationX: 5`, `0.62s`) and `.gsap-scroll-plate` (`y: 24`, `rotationX: 5`, `start: "top 88%"`, `once: true`).
+- **Motion & Pointer Gate:** `(prefers-reduced-motion: reduce)` and `(hover: none)` disable `Tilt3DSurface` JS/CSS transforms, `.wave-tilt-glare::before`, logo hover spin, orbit animation, skeleton pulse (`wavePulse`), `AnimatedStat` rAF ramp, marquee scroll (wraps pills statically), `WaveShaderCanvas` WebGL loop, Lenis, and GSAP animations.
 
 ### Named Rules
-**The Dark-Mode Hairline Rule.** Resting dark cards never emit heavy black blur halos; they isolate planes with `1px` vellum hairline rings and top-edge `rgba(255, 255, 255, 0.06–0.08)` specular insets, reserving deep shadow drops for hover and stage overlays.
-**The Motion Gate Rule.** Every 3D perspective transform and scroll reveal operates exclusively on GPU-composited `transform`/`opacity` properties and disables completely under `prefers-reduced-motion: reduce` or coarse touch pointers.
+**The Specular Rim Rule.** Dark-mode surfaces rely on `1px` crisp frost hairlines and top-edge `rgba(255, 255, 255, 0.06–0.1)` specular insets rather than muddy ambient blur halos, while frosted glass (`--surface-glass` + `backdrop-filter`) is reserved for floating docks, top/bottom bars, Bento stage tiles, and modal overlays.
+**The Motion Gate Rule.** All WebGL, 3D tilt, marquee, and scroll animations operate on GPU-composited paths and yield cleanly to `(prefers-reduced-motion: reduce)` and coarse/non-hover pointers.
 
 ## Shapes
 
-Wave establishes optical coherence across instruments using a strictly stepped, concentric rounded radius ladder paired with sharp tabular borders inside charts and split-metric grids.
+Wave combines continuous capsule pill chrome (`9999px`) on interactive triggers and floating docks with stepped squircle geometry (`10px`–`32px`) across inputs, sub-cards, and Bento monoliths.
 
 - **Radius Ladder:**
-  - `8px` (`--radius-xs`): Skeleton shimmer rows (`.panel-loading-row`).
-  - `10px` (`--radius-sm`): Action buttons (`.btn`), sidebar navigation items (`.sidebar-item`, `.sitem`), header utility controls (`.util-pill-select`, `.theme-cycle-btn`), square icon buttons (`.wave-dialog-close`, `.sb-close`, `.sb-open`), and nested segmented tabs (`calc(var(--radius-md) - 4px)` = `10px`).
-  - `14px` (`--radius-md`): Standard workspace plates (`.plate`, `.plate-raised`, `.kpi-plate`, `.holding-plate`), form controls (`.input`, `.select`, `.textarea`, `.inp`, `.sel`, `.calc-field-row`, `.tiwrap`, `.tsum`), segmented track wells (`.calc-mode-tabs`, `.auth-mode-switch`, `.ttabs`), alerts (`.wave-alert`), and toasts (`.wave-toast`).
-  - `20px` (`--radius-lg`): Hero focal stages (`.hero-plot-card`, `.caliper-calc-box`, `.stats-ledger-band`), showcase plates (`.survey-plate-item`), auth/legal/error cards (`.auth-card`, `.legal-article`, `.wave-error-card`), workspace `.gcard` panels, `.table-wrapper`, `.empty-state`, and `dialog.wave-dialog`.
-  - `26px` (`--radius-xl`): Defined macro-shell token (`--radius-xl`) reserved for outer stage frames.
-  - `9999px` (`--radius-pill`): Filter chips, segmented pills, quick-amount pills, status pills, plate tags, balance chips, sidebar badges, progress tracks, and `.wave-switch` (`999px`).
-- **Circular & Instrument Exceptions:** Circular tokens (`50%`) apply to `.stock-logo`, `.coin-icon-circle`, `.av`, `.wave-switch-thumb`, `.unread-dot`, `.hero-3d-orbit-ring`, and plot legend dots. Internal `HydrographicPlot` SVG callout plates use crisp `rx="2"` instrumentation boxes, and `.auth-aside-metrics` uses an unrounded hairline grid (`1px solid var(--ledger-rule)`).
+  - `10px` (`--radius-xs`): Skeleton shimmer rows (`.panel-loading-row`) and `.loading-preview-chart i` bars.
+  - `12px` (`--radius-sm`): Sidebar nav rows (`.sitem`) and `.mobile-drawer-links a`.
+  - `16px` (`--radius-md`): Form inputs (`.input`, `.select`, `.textarea`, `.inp`, `.sel`), `.calc-field-row`, `.tiwrap`, `.tsum`, `.sim-slider-panel`, `.custody-layer-card`, `.auth-aside-metrics`, `.kpi-plate`, `.stat`, `.holding-plate`, `.wave-alert`, `.product-profile-popover`, and `.admin-banner`.
+  - `24px` (`--radius-lg`): Bento tiles (`.bento-tile`), workspace `.plate`, `.plate-raised`, `.gcard`, `.landing-mobile-drawer`, `dialog.wave-dialog`, `.table-wrapper`, `.empty-state`, `.wave-error-card`, `.spotlight-card`, `.faq-list`, `.auth-card`, `.legal-article`, and `.loading-shell`.
+  - `32px` (`--radius-xl`): Macro outer-shell radius token defined on `:root` (`--radius-xl`).
+  - `9999px` (`--radius-pill`): Floating `.spatial-pill-nav`, all `.btn` actions, `.theme-cycle-btn`, `.util-pill-select`, `.calc-mode-tabs`, `.calc-mode-tab`, `.auth-mode-switch`, `.auth-mode-btn`, `.ttabs`, `.ttab`, `.filter-chip`, `.chip`, `.seg-tab`, `.admin-tab`, `.status-pill`, `.plate-tag`, `.badge`, `.qpill`, `.ticker-pill-btn`, `.wave-toast`, `.wave-switch`, `.wave-dialog-close`, `.sb-close`/`.sb-open`/`.mmenu`, `.stock-search-wrap`, `.skip-link`, `.sim-bar-track`/`.sim-bar-fill`, `.admin-progress-track`, and `.telemetry-spectrum-bar`.
+- **Circular & Instrument Exceptions:** Circular tokens (`50%`) apply to `.stock-logo`, `.coin-icon-circle`, `.av`, `.wave-switch-thumb`, `.unread-dot`, `.bnav-fab`, `.closing-logo-halo`, `.hero-3d-orbit-ring`, and plot legend dots. Internal `HydrographicPlot` SVG callout badges use pill rects (`rx="12"`), and `.auth-aside-metrics` divides its `16px`-radius frame with internal `1px` `--ledger-rule` hairlines.
 
 ### Named Rules
-**The Concentric Nesting Rule.** Controls nested inside padded containers subtract container padding from outer radius (`calc(var(--radius-md) - 4px)` = `10px` inside `14px` tab wells) so inner corners run parallel to their parent frame.
+**The Pill-Control / Squircle-Container Rule.** Action buttons, segmented mode switches, filter chips, status pills, and floating navigation docks use full `9999px` capsule geometry inside `16px` (`--radius-md`) inputs/sub-cards and `24px` (`--radius-lg`) Bento containers so controls read distinctly from the containers holding them.
 
 ## Components
 
-Every primitive translates the observatory palette, concentric radii, and tabular discipline into accessible HTML controls.
+Every component binds `tokens.css` variables, `observatory.css` logical layout primitives, and WCAG-verified keyboard and touch behavior.
 
 ### Buttons
-Tactile, pill-radius-free (`10px`) rectangular actions with subtle `1px` vertical lift on hover and micro-press (`scale(0.985)`) on active.
-- **Shape:** Concentric small rounded corners (`10px` / `--radius-sm`), `1px solid` border.
-- **Primary (`.btn-primary`):** Solid `--cta-bg` (`#0d161a` Light / `#f4f0e8` Dark) with `--cta-ink` (`#f4f0e8` Light / `#0a1115` Dark), `40px` min-height, `8px 18px` padding, `0.9rem` weight `600`.
-- **Hover / Focus:** Translates `translateY(-1px)` on hover (`--cta-bg-hover`), `translateY(1px) scale(0.985)` on `:active`, `2.5px solid #c88a2e` outline with `2px` offset on `:focus-visible`, and `0.48` opacity when disabled.
-- **Secondary / Ghost / Signal Variants:** `.btn-secondary` and `.btn-ghost` render transparent with `--border-strong` stroke and `--surface-hover` fill on hover; `.btn-teal` / `.btn-action` use `--signal-teal` with `#ffffff` text; `.btn-danger` uses `--signal-vermilion` with `#ffffff` text; `.btn-danger-ghost` pairs `--signal-vermilion-soft` fill with `--signal-vermilion` stroke/text. Size modifiers `.btn-sm` (`34px` height, `6px 12px` padding, `0.82rem`) and `.btn-lg` (`46px` height, `0 22px` padding, `0.96rem`) scale hit targets cleanly.
+Full-pill interactive triggers (`9999px` / `--radius-pill`) with `40px` base height (`36px` `.btn-sm`, `46px` `.btn-lg`), `1px` vertical lift on hover, and micro-press (`scale(0.985)`) on active.
+- **Shape:** Full capsule (`9999px` / `--radius-pill`), `1px solid` border, `touch-action: manipulation`.
+- **Primary (`.btn-primary`):** `--cta-bg` (`#0b1120` Light / `#36d9b0` Dark) with `--cta-ink` (`#f8fafc` Light / `#041611` Dark), `40px` min-height, `8px 18px` padding, `0.89rem` weight `600`.
+- **Hover / Focus:** Shifts to `--cta-bg-hover` (`#1e293b` Light / `#52e5c0` Dark) and translates `translateY(-1px)` on hover, `translateY(1px) scale(0.985)` on `:active`, `2.5px solid var(--accent-brass)` outline (`2px` offset) on `:focus-visible`, and `0.48` opacity when disabled.
+- **Secondary / Ghost / Signal Variants:** `.btn-secondary` and `.btn-ghost` render on `var(--surface)` with `var(--border-strong)` stroke shifting to `var(--surface-hover)` and `var(--ink)` border on hover; `.btn-teal` / `.btn-action` pair `var(--signal-teal)` fill with `#041611` ink; `.btn-danger` uses `var(--signal-vermilion)` with `#ffffff` ink; `.btn-danger-ghost` pairs `--signal-vermilion-soft` fill with `--signal-vermilion` border and text.
 
 ### Chips
-Compact capsule selectors and paired icon-plus-label telemetry indicators.
-- **Style:** Full capsule (`9999px` / `--radius-pill`), `1px solid var(--border)`, `var(--surface)` fill (or `--bg-recessed` on `.plate-tag` / `.status-pill`), `34px`–`36px` min-height on interactive `.chip` / `.filter-chip` / `.seg-tab` / `.admin-tab`, and `4px 11px` padding on `.status-pill`.
-- **State:** Active/selected chips (`.filter-chip[aria-pressed="true"]`, `.seg-tab[aria-selected="true"]`, `.chip.active`, `.admin-tab.active`) invert to `--cta-bg` / `--cta-ink`. Semantic status pills (`.status-pill-ok`, `.status-pill-warn`, `.status-pill-err`) always pair tinted fills (`--signal-teal-soft`, `--brass-soft`, `--signal-vermilion-soft`) and matching borders with an icon or explicit text label—never color alone.
+Capsule filters, segmented tabs, and icon-paired telemetry pills (`9999px` / `--radius-pill`).
+- **Style:** `34px`–`36px` min-height (`0 14px` padding) on `.filter-chip`, `.seg-tab`, `.chip`, and `.admin-tab` with `var(--surface)` fill and `var(--border)` / `var(--border-strong)` border; `4px 11px` padding on `.status-pill` and `.plate-tag` (`IBM Plex Mono`, `0.72rem`).
+- **State:** Active filters and tabs (`.filter-chip[aria-pressed="true"]`, `.seg-tab[aria-selected="true"]`, `.seg-tab.active`, `.chip.active`, `.admin-tab.active`) invert to `var(--cta-bg)` / `var(--cta-ink)`. Status pills (`.status-pill-ok`, `.status-pill-warn`, `.status-pill-err`) always pair tinted washes (`--signal-teal-soft`, `--brass-soft`, `--signal-vermilion-soft`) and matching borders with an icon or explicit text label.
 
 ### Cards / Containers
-Calibrated paper or pelagic instrument plates separated by continuous `1px` keylines.
-- **Corner Style:** `14px` (`--radius-md`) for `.plate`, `.plate-raised`, `.kpi-plate`, `.holding-plate`, `.tsum`, and `.wave-alert`; `20px` (`--radius-lg`) for `.hero-plot-card`, `.caliper-calc-box`, `.stats-ledger-band`, `.survey-plate-item`, `.auth-card`, `.legal-article`, `.gcard`, `.table-wrapper`, and `.empty-state`.
-- **Background:** `--surface` (`#fcfaf6` / `#122026`), `--surface-raised` (`#ffffff` / `#172830`) on raised plates, `--bg-recessed` (`#eae3d5` / `#0e181e`) on dashed `.empty-state` and summary panels, and `--ledger-bg` (`#0d161a` / `#122026`) on `.stats-ledger-band` and `.auth-aside`.
-- **Shadow Strategy:** Light mode applies `--shadow-card` or `--shadow-stage` (`--shadow-card-hover` on interactive hover); Dark mode renders hairline rings plus top specular insets at rest and deepens shadow on hover/stage cards.
-- **Border:** `1px solid var(--border)` (elevated to `var(--border-strong)` on `.plate-raised`, `.caliper-calc-box:hover`, `.stats-ledger-band`, and dashed `.empty-state`).
-- **Internal Padding:** `18px` (`.kpi-plate`), `20px` (`.plate`), `22px` (`.gcard`), `26px 26px 22px` (`.caliper-calc-box`), and `28px 24px` (`.survey-plate-item`).
+Frosted Bento tiles, solid workspace plates, and deep monolith counter-cards framed by `1px` rim borders.
+- **Corner Style:** `24px` (`--radius-lg`) for `.bento-tile`, `.plate`, `.plate-raised`, `.gcard`, `.spotlight-card`, `.faq-list`, `.auth-card`, `.legal-article`, `.table-wrapper`, and `.empty-state`; `16px` (`--radius-md`) for `.kpi-plate`, `.stat`, `.holding-plate`, `.sim-slider-panel`, `.custody-layer-card`, and `.tsum`.
+- **Background:** `var(--surface-glass)` with `backdrop-filter: blur(18px)` on `.bento-tile`; `var(--surface)` (`#ffffff` / `#111726`) on `.plate` and `.gcard`; `var(--surface-raised)` (`#ffffff` / `#172035`) on `.plate-raised` and `.custody-layer-card`; `var(--bg-recessed)` (`#e6ebf4` / `#0d111a`) on `.empty-state`, `.sim-slider-panel`, and `.tsum`; and `var(--ledger-bg)` (`#0c1220` Light / `#111726` Dark) on `.bento-vault-monolith` and `.auth-aside`.
+- **Shadow Strategy:** `--shadow-stage` on `.bento-tile`, `.auth-card`, `.legal-article`, and `dialog.wave-dialog`; `--shadow-card` on `.plate`, `.gcard`, `.kpi-plate`, `.holding-plate`, and `.spotlight-card` (`--shadow-card-hover` on `.spotlight-card.is-active` and `.stock-card.selected`).
+- **Border:** `1px solid var(--border)` (upgraded to `var(--border-strong)` on `.bento-tile`, `.plate-raised`, `.bento-vault-monolith`, `.auth-card`, `.legal-article`, and dashed `.empty-state`).
+- **Internal Padding:** `18px` (`.kpi-plate`), `20px` (`.plate`, `.gcard`), `14px 16px` (`.holding-plate`), `24px` (`.spotlight-card`), `clamp(16px, 2vw, 24px)` (`.bento-tile`), and `clamp(24px, 3vw, 34px)` (`.closing-cta-monolith`).
 
 ### Inputs / Fields
-High-legibility text, numeric, select, checkbox, and switch controls sized to prevent iOS auto-zoom (`max(1rem, 1em)`).
-- **Style:** `14px` (`--radius-md`), `1px solid var(--border-strong)`, `--surface-raised` background, `44px` min-height (`.input`, `.select`, `.textarea`) or `42px` (`.inp`, `.sel`), `9px 14px` padding, `tabular-nums` alignment, with `.calc-field-row` and `.tiwrap` wrapping numeric inputs beside mono currency tags (`--font-mono`, `1.25rem`, `600`).
-- **Focus:** Border shifts to `var(--ink)` on `:focus`, global `:focus-visible` renders a `2.5px solid #c88a2e` outline (`2px` offset), and `.calc-field-row:focus-within` wraps the entire compound input row in the same `2.5px` brass caliper outline.
-- **Error / Disabled & Binary Controls:** `:user-invalid` and `[aria-invalid="true"]` shift border stroke to `--signal-vermilion` paired with `.field-error` text; `.checkbox-row input[type="checkbox"]` uses an accessible native `18x18px` checkbox (`accent-color: var(--signal-teal)`); `.wave-switch` uses a `46x26px` `role="switch"` button whose `20x20px` circular thumb translates `20px` (`-20px` in `[dir="rtl"]`) over `--signal-teal` when `[aria-checked="true"]`.
+Anti-zoom form controls (`max(1rem, 1em)`) sized to `44px` min-height (`44px` coarse pointer target floor) with `16px` (`--radius-md`) corners.
+- **Style:** `16px` (`--radius-md`), `1px solid var(--border-strong)`, `var(--surface-raised)` background, `9px 14px` padding, `tabular-nums`, plus `.calc-field-row` and `.tiwrap` wrapping numeric inputs beside mono currency tags (`--font-mono`, `1.2rem`, `600`).
+- **Focus:** Border shifts to `var(--accent-brass)` on `:focus`; global `:focus-visible` draws a `2.5px solid var(--accent-brass)` outline (`2px` offset); `.calc-field-row:focus-within` highlights the full compound row with `2.5px solid var(--accent-brass)`.
+- **Error / Binary Controls:** `:user-invalid` and `[aria-invalid="true"]` turn the stroke to `var(--signal-vermilion)` beside `.field-error`; `.checkbox-row input[type="checkbox"]` uses an accessible native `20×20px` checkbox (`accent-color: var(--signal-teal)`); `.wave-switch` renders a `48×28px` `role="switch"` capsule whose `22×22px` thumb translates `20px` (`-20px` in `[dir="rtl"]`) across `var(--signal-teal)` when `[aria-checked="true"]`.
 
 ### Navigation
-Clear route separation across Persuade header, Operate sidebar, and mobile drawers/tab bars.
-- **Persuade Header (`.landing-header`):** Sticky top bar (`--bg` fill, `1px solid var(--border-strong)` bottom border) aligning `.brand-lockup`, centered `.landing-nav-links` (with `2px` transparent bottom border turning `#c88a2e` on hover), theme cycle button, language/currency `<select>` pills (`36px` height, `10px` radius), Sign In / Open Account CTAs, and `<= 720px` `.landing-mobile-drawer`.
-- **Operate Sidebar (`.app-sidebar` / `.sb`):** Sticky/fixed `248px` (`74px` collapsed) vertical rail on `--bg-recessed` separated by `1px solid var(--border-strong)`. Nav rows (`.sidebar-item` / `.sitem`, `40px` min-height, `10px` radius) highlight active state (`[aria-current="page"]` or `.active`) with `--surface` background, `--border-strong` outline, and an inset `3px` `#c88a2e` brass rule (`inset -3px 0 0` in RTL).
-- **Mobile Treatment (`<= 1024px`):** Sidebar becomes an off-canvas drawer alongside `.mtop` header and a fixed 5-column bottom bar (`.mobile-bottom-nav` / `.bnav`) with `48px`–`54px` touch targets and safe-area bottom inset.
+Floating pill dock on Persuade, split header + collapsible rail on Operate, and safe-area mobile drawers/tabs.
+- **Persuade Floating Pill Dock (`.spatial-pill-nav`):** Sticky frosted pill (`9999px` radius, `var(--surface-glass)`, `backdrop-filter: blur(20px)`, `var(--border-strong)`) housing `.brand-lockup`, mobile-progressive `.theme-cycle-btn` (`480px+`), `.desktop-signin-btn` (`640px+`), `.header-cta-pill`, and `1024px+` `.landing-nav-links` (with `2px` bottom border shifting to `var(--accent-brass)` on hover) + `.desktop-util-controls` (`<select>` pills). Below `1024px`, `.mobile-menu-trigger` expands `.landing-mobile-drawer` (`24px` radius, `overscroll-behavior: contain`).
+- **Operate Sidebar & Topbar (`.sb`, `.topbar.product-topbar`):** Below `1024px`, `.sb` slides in from inline-start (`264px`) alongside sticky frosted `.mtop` and fixed 5-column frosted `.bnav` (`54px` buttons + `42px` `.bnav-fab`). At `1024px+`, `.sb` locks at `256px` (`76px` `.collapsed`) on `var(--bg-recessed)` where active `.sitem` rows highlight with `var(--surface)` fill, `var(--border-strong)` stroke, and `inset 3px 0 0 var(--signal-teal)` (`inset -3px 0 0` in RTL).
 
 ### Dialogs, Alerts & Responsive Tables
-Native top-layer dialogs (`dialog.wave-dialog`, `20px` radius, `--shadow-stage`, `rgba(10, 17, 21, 0.62)` backdrop, `overscroll-behavior: contain` body), semantic `.wave-alert` banners (`14px` radius, ok/warn/err modifiers), fixed `.wave-toast` (`--ledger-bg` surface with `1px solid #c88a2e` border), and `.table-wrapper` (`20px` radius, `max-block-size: min(560px, 76dvh)`, sticky uppercase `IBM Plex Mono` headers) adapting below `620px` inline container width into stacked `data-label` cards.
+Native `<dialog className="wave-dialog">` (`24px` radius, `--shadow-stage`, `rgba(7, 9, 14, 0.72)` + `blur(8px)` backdrop, `overscroll-behavior: contain`), `.wave-alert` (`16px` radius, ok/warn/err variants), pill `.wave-toast` (`9999px` radius, `--ledger-bg` surface), and container-queried `.table-wrapper` (`24px` radius, `max-block-size: min(580px, 76dvh)`, sticky uppercase mono `thead`) stacking into `data-label` cards below `640px` container width.
 
-### Signature Observatory Components
-- **`WaveLogo` (`ObservatoryIcons.tsx`):** Preserved geometric W-wave SVG (`32x32` viewBox, unique `useId()` linear gradient `#36D9B0 -> #38C9ED -> #9790F4`) paired with uppercase `Poppins` `600` wordmark (`0.14em` tracking); rotates `rotateY(16deg) scale(1.06)` on lockup hover when motion is permitted.
-- **`HydrographicPlot` (`HydrographicPlot.tsx`):** Interactive `820x236` SVG harmonic comparison plot rendering sea-teal (`--signal-teal`) and vermilion (`--signal-vermilion`) momentum curves over `--caliper-grid` / `--caliper-zero` axes, scrubbed by pointer or Left/Right arrow keys along a dashed `#c88a2e` vernier line with clickable asset callout badges (`rx="2"`).
-- **`Tilt3DSurface` (`Tilt3DSurface.tsx`):** `requestAnimationFrame`-driven 3D tilt wrapper (`perspective(1150px)`) with `.tilt-z-lift` and `.wave-tilt-glare` sheen used on hero plot, order calculator, survey/dispatch pillars, and auth card.
-- **`CoinIcon` & `StockLogo`:** Circular `50%` asset badges (`--border-strong` or coin hex border, `IBM Plex Mono` fallback initials).
+### Signature Observatory & WebGL Components
+- **`WaveShaderCanvas` (`WaveShaderCanvas.tsx`):** Cursor-reactive WebGL2/WebGL GLSL liquid wave stage (`#36d9b0`, `#38c9ed`, `#9790f4`) backing `.spatial-hero-stage` and `.auth-aside`, with automatic `IntersectionObserver` pause, `webglcontextlost` recovery, and `.wave-shader-fallback` CSS gradient fallback under `prefers-reduced-motion: reduce`.
+- **`WaveLogo` (`ObservatoryIcons.tsx`):** Preserved geometric W-wave SVG (`32×32` viewBox, unique `useId()` linear gradient `#36D9B0 -> #38C9ED -> #9790F4`) paired with `Poppins` uppercase `WAVE` wordmark (`0.12em`–`0.14em` tracking) and `360px` perspective hover tilt.
+- **`HydrographicPlot` (`HydrographicPlot.tsx`):** Interactive `820×236` SVG harmonic sweep (`--signal-teal` crypto vs `--accent-brass` equities over `--caliper-grid` / `--caliper-zero` axes and `--accent-violet-dark` dashed vernier line) scrubbed by pointer or Left/Right arrow keys (`±15°`) with clickable `rx="12"` asset callout pills.
+- **`Tilt3DSurface` (`Tilt3DSurface.tsx`):** GPU-composited rAF 3D tilt container (`perspective(1150px)`) with `.tilt-z-lift` and `.wave-tilt-glare` sheen gated on fine hover pointers and reduced-motion preferences.
+- **Ticker Marquee Pause Control (`LandingPage.tsx`):** Accessible WCAG 2.2.2 Pause/Play toggle (`.ticker-pause-btn`) intentionally omitting `aria-pressed` while toggling `aria-label` between `"Pause live ticker stream"` and `"Play live ticker stream"` so screen readers never announce conflicting pressed states.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** enforce `tabular-nums` (`"tnum"` / `.mono`) on every price, asset quantity, percentage delta, countdown/OTP input, and ledger table cell.
-- **Do** preserve the exact 3-stop `WaveLogo` gradient (`#36D9B0 -> #38C9ED -> #9790F4`) and pair it exclusively with Lucide `ObservatoryIcons`.
-- **Do** keep nested interactive pill/tab radii concentric by subtracting container padding from outer radius (`14px - 4px = 10px`).
-- **Do** pair every color-coded market or account status (`status-pill-*`, `wave-alert-*`, `txStatusBadge`) with an icon or explicit text label.
-- **Do** gate all `Tilt3DSurface`, orbit spin, Lenis smooth scroll, and GSAP `rotationX` choreography on `(prefers-reduced-motion: no-preference)` and fine hover pointers.
-- **Do** use native `<dialog>`, native `<input type="checkbox">`, and `<button role="switch">` controls with visible `2.5px` brass `:focus-visible` outlines and CSS logical properties (`inline`, `block`) for RTL Arabic parity.
+- **Do** enforce `tabular-nums` (`"tnum"` / `.mono`) on every price, asset quantity, conversion estimate, KPI readout, and table cell.
+- **Do** preserve the 3-stop `WaveLogo` spectrum (`#36d9b0 -> #38c9ed -> #9790f4`) across the logo, `WaveShaderCanvas`, allocation meters, and `ObservatoryIcons` pairings.
+- **Do** pair `9999px` pill triggers and segmented controls cleanly inside `16px` (`--radius-md`) input wells and `24px` (`--radius-lg`) Bento tiles.
+- **Do** keep ticker Pause/Play controls free of `aria-pressed` when both label and icon toggle, and pause marquee motion on hover, focus-within, and `prefers-reduced-motion: reduce`.
+- **Do** gate `WaveShaderCanvas` WebGL frames, `Tilt3DSurface`, `.hero-3d-orbit-ring`, Lenis smooth scroll, and GSAP `rotationX` choreography on `(prefers-reduced-motion: no-preference)` and fine hover pointers (`(hover: hover) and (pointer: fine)`).
+- **Do** build mobile-first from `320px` upward using CSS logical properties (`inline`, `block`), `@container market-table (inline-size < 640px)`, coarse-pointer `44px` targets (`--target-size`), and `@media (forced-colors: active)` fallbacks.
 
 ### Don't:
-- **Don't** replace self-hosted `Poppins`, `IBM Plex Mono`, or `Noto Sans Arabic` `.woff2` fonts with external CDN font stylesheets or legacy `Inter` / `Plus Jakarta Sans` stacks.
-- **Don't** apply `backdrop-filter` glassmorphism, neon glow halos, or decorative multi-color washes behind cards or navigation bars.
-- **Don't** copy Light-mode drop shadows into Dark mode; resting dark plates use `1px` vellum hairline rings and top-edge specular insets.
-- **Don't** use directional sea-teal or coral vermilion for unbranded decoration, and don't encode status (`completed` vs `pending` vs `failed`) with color alone.
-- **Don't** embed full account registration forms inside the Persuade landing hero or leak raw Unicode emojis as UI icons.
+- **Don't** introduce off-palette warm-paper, sepia, or hardcoded hex surface overrides outside `tokens.css`; resolve all colors through Cosmic Obsidian and Alabaster Frost semantic variables.
+- **Don't** replace self-hosted `Poppins`, `IBM Plex Mono`, or `Noto Sans Arabic` `.woff2` assets with external CDN font stylesheets or legacy `Inter` / `Plus Jakarta Sans` stacks.
+- **Don't** apply Light-mode drop shadows to resting Dark-mode cards; resting Cosmic Obsidian surfaces use `1px` rim borders (`--border`) and top-edge `rgba(255, 255, 255, 0.06–0.08)` specular insets.
+- **Don't** encode status (`completed`, `pending`, `failed`, or 24h price moves) with color alone—always pair `.status-pill-*` and `.wave-alert-*` with an icon or explicit label.
+- **Don't** embed full account registration forms inside the Persuade hero Bento stage or ship raw Unicode emojis as UI icons.

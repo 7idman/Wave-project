@@ -79,7 +79,7 @@ export const CT = ({ active, payload }: any) =>
       style={{
         background: "var(--surface-raised)",
         border: "1px solid var(--border-strong)",
-        borderRadius: 4,
+        borderRadius: "var(--radius-sm)",
         padding: "8px 12px",
         fontSize: 12,
         color: "var(--ink)",
