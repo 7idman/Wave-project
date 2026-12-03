@@ -5,6 +5,7 @@ import "./styles/tokens.css";
 import "./styles/observatory.css";
 import "./styles/responsive-recovery.css";
 import "./styles/editorial-system.css";
+import "./styles/authenticated-workspace.css";
 import { LandingPage } from "./components/LandingPage";
 import { AuthViews } from "./components/AuthViews";
 import { LegalDocumentView } from "./components/LegalDocumentView";
@@ -1873,7 +1874,7 @@ export default function App(){
 
      
       {/* Main */}
-      <div className={`main product-main ${sbCollapsed?"sb-collapsed":""}`}>
+      <div className={`main product-main ${page!=="dashboard"?"workspace-page-active":""} ${sbCollapsed?"sb-collapsed":""}`}>
         {/* Mobile topbar */}
         <div className="mtop product-mobile-topbar">
           <div className="mlogo-row">
@@ -2576,7 +2577,7 @@ export default function App(){
 
         {/* ══ SETTINGS ══ */}
         {page==="settings"&&(
-          <div className="com-styler product-settings-page" style={{}}>
+          <div className="com-styler product-settings-page workspace-settings-page" style={{}}>
             {/* Profile banner */}
             <div className="plate" style={{marginBottom:18}}>
               <div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}>

@@ -68,7 +68,7 @@ export function NotificationsPage({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="workspace-page workspace-notifications-page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="grid-2-col">
         {/* Alert Channels */}
         <div className="plate">

@@ -23,7 +23,7 @@ export function ReferralsPage({
   notify,
 }: ReferralsPageProps) {
   return (
-    <div className="grid-2-col">
+    <div className="grid-2-col workspace-page workspace-referrals-page">
       <div
         className="plate"
         style={{

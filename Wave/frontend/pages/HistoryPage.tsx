@@ -40,7 +40,7 @@ export function HistoryPage({
   mobile: boolean;
 }) {
   return (
-    <div className="plate" style={{ padding: 0, overflow: "hidden" }}>
+    <div className="plate workspace-page workspace-history-page" style={{ padding: 0, overflow: "hidden" }}>
       <div
         className="plate-header"
         style={{ padding: mob ? "14px 16px" : "18px 22px", margin: 0 }}

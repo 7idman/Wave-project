@@ -42,7 +42,7 @@ export function PortfolioPage({
   }));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="workspace-page workspace-portfolio-page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {/* Top 4 KPIs */}
       <div className="kpi-grid-4">
         {[

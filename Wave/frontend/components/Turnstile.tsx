@@ -1,15 +1,21 @@
 /**
- * components/Turnstile.tsx
- * Thin wrapper around Cloudflare's Turnstile script. The frontend receives a
- * token, then the backend verifies it with Cloudflare before trusting it.
+ * Cloudflare Turnstile loader.
+ *
+ * Uses explicit rendering so the widget is mounted only after the React
+ * container exists. The backend remains responsible for token verification.
  */
-
 import { useEffect, useRef, useState } from "react";
 
 declare global {
   interface Window {
     turnstile?: {
-      render: (el: HTMLElement, opts: { sitekey: string; callback: (token: string) => void; "error-callback"?: () => void; "expired-callback"?: () => void; theme?: string }) => string;
+      render: (el: HTMLElement, opts: {
+        sitekey: string;
+        callback: (token: string) => void;
+        "error-callback"?: () => void;
+        "expired-callback"?: () => void;
+        theme?: string;
+      }) => string;
       reset: (widgetId?: string) => void;
       remove: (widgetId?: string) => void;
     };
@@ -17,77 +23,150 @@ declare global {
   }
 }
 
-const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
 function loadTurnstileScript(): Promise<void> {
-  if (window.turnstile) return Promise.resolve();
+  if (window.turnstile?.render) return Promise.resolve();
   if (window.__turnstileScriptLoading) return window.__turnstileScriptLoading;
-  window.__turnstileScriptLoading = new Promise((resolve, reject) => {
+
+  window.__turnstileScriptLoading = new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = SCRIPT_SRC;
     script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Failed to load Turnstile"));
+    script.defer = true;
+    script.dataset.waveTurnstile = "true";
+    script.onload = () => {
+      if (window.turnstile?.render) resolve();
+      else reject(new Error("Turnstile loaded without its render API"));
+    };
+    script.onerror = () => reject(new Error("Failed to load Cloudflare Turnstile"));
     document.head.appendChild(script);
+  }).catch((error: unknown) => {
+    window.__turnstileScriptLoading = undefined;
+    document.querySelector<HTMLScriptElement>('script[data-wave-turnstile="true"]')?.remove();
+    throw error;
   });
+
   return window.__turnstileScriptLoading;
 }
 
-export function Turnstile({ onVerify, onError, onLoad }: { onVerify: (token: string) => void; onError?: () => void; onLoad?: () => void }) {
+type TurnstileProps = {
+  onVerify: (token: string) => void;
+  onError?: () => void;
+  onLoad?: () => void;
+};
+
+export function Turnstile({ onVerify, onError, onLoad }: TurnstileProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const callbacksRef = useRef({ onVerify, onError, onLoad });
+  const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [ready, setReady] = useState(false);
 
+  callbacksRef.current = { onVerify, onError, onLoad };
+
   useEffect(() => {
     let cancelled = false;
+    let timeoutId: number | undefined;
     const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
-    if (!siteKey) { setLoadFailed(true); return; }
 
-    // If the widget hasn't rendered within 10s — slow network, a blocked
-    // challenges.cloudflare.com request, or the container not being in the
-    // DOM yet when the script resolved — stop spinning forever and give the
-    // user something actionable instead of a silent, permanent skeleton.
-    const timeoutId = window.setTimeout(() => {
+    setReady(false);
+    setLoadFailed(false);
+    setTimedOut(false);
+
+    if (!siteKey) {
+      setLoadFailed(true);
+      return;
+    }
+
+    timeoutId = window.setTimeout(() => {
       if (!cancelled) setTimedOut(true);
-    }, 10000);
+    }, 15000);
 
-    loadTurnstileScript()
-      .then(() => {
-        if (cancelled || !containerRef.current || !window.turnstile) return;
-        widgetIdRef.current = window.turnstile.render(containerRef.current, {
+    const mountWidget = async () => {
+      try {
+        await loadTurnstileScript();
+        if (cancelled) return;
+
+        const container = containerRef.current;
+        const turnstile = window.turnstile;
+        if (!container || !turnstile?.render) {
+          throw new Error("Turnstile is not ready to render");
+        }
+
+        const widgetId = turnstile.render(container, {
           sitekey: siteKey,
-          callback: (token) => onVerify(token),
-          "error-callback": () => onError?.(),
-          "expired-callback": () => onError?.(),
+          callback: (token) => callbacksRef.current.onVerify(token),
+          "error-callback": () => callbacksRef.current.onError?.(),
+          "expired-callback": () => callbacksRef.current.onError?.(),
+          theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
         });
-        window.clearTimeout(timeoutId);
+
+        if (cancelled) {
+          turnstile.remove(widgetId);
+          return;
+        }
+
+        widgetIdRef.current = widgetId;
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        setTimedOut(false);
+        setLoadFailed(false);
         setReady(true);
-        onLoad?.();
-      })
-      .catch(() => { if (!cancelled) setLoadFailed(true); });
+        callbacksRef.current.onLoad?.();
+      } catch {
+        if (!cancelled) {
+          if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+          setLoadFailed(true);
+          callbacksRef.current.onError?.();
+        }
+      }
+    };
+
+    void mountWidget();
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timeoutId);
-      if (widgetIdRef.current && window.turnstile) window.turnstile.remove(widgetIdRef.current);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      if (widgetIdRef.current && window.turnstile) {
+        window.turnstile.remove(widgetIdRef.current);
+        widgetIdRef.current = null;
+      }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
-  if (loadFailed) {
-    return <div className="turnstile-frame" style={{fontSize:12,color:"var(--red)"}}>Verification widget failed to load - please refresh the page.</div>;
-  }
-
-  if (timedOut && !ready) {
-    return <div className="turnstile-frame" style={{fontSize:12,color:"var(--red)"}}>This is taking longer than expected — please refresh the page and try again.</div>;
-  }
+  const retry = () => {
+    setLoadFailed(false);
+    setTimedOut(false);
+    setAttempt((value) => value + 1);
+  };
 
   return (
-    <div className="turnstile-frame">
-      {!ready&&<div className="turnstile-skeleton"><span className="btn-spinner"/> Loading verification...</div>}
-      <div ref={containerRef} style={{minHeight:65,visibility:ready?"visible":"hidden"}}/>
+    <div className="turnstile-frame" aria-live="polite">
+      {!ready && !loadFailed && !timedOut && (
+        <div className="turnstile-skeleton">
+          <span className="btn-spinner" />
+          Loading verification…
+        </div>
+      )}
+      {(loadFailed || timedOut) && (
+        <div className="turnstile-retry" role="alert">
+          <span>
+            {loadFailed
+              ? "Verification could not load. Check your connection and try again."
+              : "Verification is taking longer than expected."}
+          </span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={retry}>
+            Try again
+          </button>
+        </div>
+      )}
+      <div
+        ref={containerRef}
+        className="turnstile-mount"
+        style={{ minHeight: 65, visibility: ready ? "visible" : "hidden" }}
+      />
     </div>
   );
 }

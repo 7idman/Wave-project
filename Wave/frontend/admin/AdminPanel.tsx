@@ -240,7 +240,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   };
 
   if(error)return <div className="gcard admin-denied"><div className="stitle">Admin Center</div><p className="admin-note">{error}</p></div>;
-  return <div>
+  return <div className="workspace-admin-page">
     <div className="admin-heading">
       <div>
         <div className="ttl">Admin Center</div>
