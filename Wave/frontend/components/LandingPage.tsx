@@ -1,7 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import Lenis from "lenis";
+import { useMemo, useState } from "react";
 import type { Price } from "../types";
 import { COINS } from "../data/market";
 import { LANGUAGE_OPTIONS } from "../data/languages";
@@ -10,11 +7,6 @@ import { StockLogo } from "./StockLogo";
 import { HydrographicPlot } from "./HydrographicPlot";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
 import { Tilt3DSurface } from "./Tilt3DSurface";
-import { WaveShaderCanvas } from "./WaveShaderCanvas";
-
-if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
-  gsap.registerPlugin(ScrollTrigger);
-}
 
 const FEATURED_STOCKS = [
   { symbol: "NVDA", name: "NVIDIA Corp." },
@@ -133,7 +125,6 @@ export function LandingPage({
   onCycleTheme,
   onNavigateAuth,
 }: LandingPageProps) {
-  const rootRef = useRef<HTMLDivElement>(null);
   const [calcMode, setCalcMode] = useState<"crypto" | "stocks">("crypto");
   const [calcAsset, setCalcAsset] = useState("BTC");
   const [calcAmount, setCalcAmount] = useState("1000.00");
@@ -145,23 +136,6 @@ export function LandingPage({
   const [activeSpotlight, setActiveSpotlight] = useState(0);
   const [weeklyAmount, setWeeklyAmount] = useState(250);
   const [simPreset, setSimPreset] = useState<keyof typeof SIMULATOR_PRESETS>("balanced");
-  const [systemDark, setSystemDark] = useState<boolean>(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(prefers-color-scheme: dark)").matches
-      : false
-  );
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const sync = () => setSystemDark(mq.matches);
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
-
-  const effectiveTheme: "Light" | "Dark" =
-    theme === "System" ? (systemDark ? "Dark" : "Light") : theme;
-
   const coinList = Object.values(COINS);
   const modeAssets = calcMode === "crypto" ? coinList : FEATURED_STOCKS;
   const activeCalcSymbol = modeAssets.some((a) => a.symbol === calcAsset)
@@ -223,72 +197,6 @@ export function LandingPage({
     );
   }, [prices, priceDir, marketTab, marketSearch]);
 
-  // Lenis smooth scroll + GSAP ScrollTrigger choreography under reduced-motion guard
-  useEffect(() => {
-    const container = rootRef.current;
-    if (!container || typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    gsap.registerPlugin(ScrollTrigger);
-
-    const mm = gsap.matchMedia();
-    let lenis: Lenis | null = null;
-    let rafCallback: ((time: number) => void) | null = null;
-
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      lenis = new Lenis({
-        duration: 1.0,
-        easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        smoothWheel: true,
-      });
-      lenis.on("scroll", ScrollTrigger.update);
-      rafCallback = (time: number) => {
-        lenis?.raf(time * 1000);
-      };
-      gsap.ticker.add(rafCallback);
-      gsap.ticker.lagSmoothing(0);
-
-      const ctx = gsap.context(() => {
-        gsap.from(".gsap-hero-reveal", {
-          y: 22,
-          rotationX: 5,
-          transformPerspective: 1100,
-          opacity: 0,
-          duration: 0.62,
-          stagger: 0.07,
-          ease: "power3.out",
-          clearProps: "transform,opacity",
-        });
-
-        gsap.utils.toArray<HTMLElement>(".gsap-scroll-plate").forEach((el, idx) => {
-          gsap.from(el, {
-            y: 24,
-            rotationX: 5,
-            transformPerspective: 1000,
-            opacity: 0,
-            duration: 0.55,
-            delay: (idx % 3) * 0.05,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: {
-              trigger: el,
-              start: "top 88%",
-              once: true,
-            },
-          });
-        });
-      }, container);
-
-      return () => {
-        ctx.revert();
-      };
-    });
-
-    return () => {
-      mm.revert();
-      if (rafCallback) gsap.ticker.remove(rafCallback);
-      lenis?.destroy();
-    };
-  }, []);
-
   const ThemeIcon =
     theme === "Light"
       ? ObservatoryIcons.Sun
@@ -300,7 +208,7 @@ export function LandingPage({
   const annualContributionUsd = weeklyAmount * 52;
 
   return (
-    <div ref={rootRef} className="landing-shell">
+    <div className="landing-shell">
       <a href="#landing-main" className="skip-link">
         Skip to main content
       </a>
@@ -322,13 +230,13 @@ export function LandingPage({
 
           <nav aria-label="Primary" className="landing-nav-links">
             <a href="#bento" className="landing-nav-link">
-              Bento Engine
+              How it works
             </a>
             <a href="#markets" className="landing-nav-link">
               Markets
             </a>
             <a href="#dispatches" className="landing-nav-link">
-              Members
+              Stories
             </a>
             <a href="#faq" className="landing-nav-link">
               Questions
@@ -416,13 +324,13 @@ export function LandingPage({
           <nav aria-label="Mobile navigation" className="landing-mobile-drawer">
             <div className="mobile-drawer-links">
               <a href="#bento" onClick={() => setMobileMenuOpen(false)}>
-                Bento Engine
+                How it works
               </a>
               <a href="#markets" onClick={() => setMobileMenuOpen(false)}>
                 Live Markets
               </a>
               <a href="#dispatches" onClick={() => setMobileMenuOpen(false)}>
-                Member Dispatches
+                Stories
               </a>
               <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
                 Questions &amp; Custody
@@ -501,18 +409,16 @@ export function LandingPage({
       <main id="landing-main">
         {/* Full-Bleed WebGL Kinetic Shader Stage + Asymmetric Bento Hero Constellation */}
         <section id="top" className="spatial-hero-stage" aria-labelledby="hero-h1">
-          <WaveShaderCanvas theme={effectiveTheme} />
-          <div className="hero-shader-scrim" aria-hidden="true" />
 
           <div className="spatial-hero-inner">
             <div className="hero-statement-bar gsap-hero-reveal">
               <h1 id="hero-h1" className="hero-display-title">
-                Invest along every market tide.
+                One account for crypto and U.S. stocks.
               </h1>
 
               <div className="hero-statement-aside">
                 <p className="hero-lead-copy">
-                  Spot crypto and U.S. equities unified in one calibrated ledger — instant execution and multi-tier custody.
+                  Buy, sell and track digital assets and U.S. equities from a single account.
                 </p>
                 <div className="hero-cta-cluster">
                   <button
@@ -520,11 +426,11 @@ export function LandingPage({
                     className="btn btn-primary btn-lg"
                     onClick={() => onNavigateAuth("signup")}
                   >
-                    <span>Start Investing</span>
+                    <span>Create Account</span>
                     <ObservatoryIcons.ArrowRight size={16} aria-hidden="true" />
                   </button>
                   <a href="#markets" className="btn btn-secondary btn-lg">
-                    <span>Inspect Live Matrix</span>
+                    <span>Explore Markets</span>
                   </a>
                 </div>
               </div>
@@ -536,7 +442,7 @@ export function LandingPage({
               <Tilt3DSurface className="bento-tile bento-waveform gsap-hero-reveal" intensity={3.2}>
                 <span className="hero-3d-orbit-ring" aria-hidden="true" />
                 <div className="bento-tile-head">
-                  <span className="bento-title-sm">Dual-Market Harmonic Sweep</span>
+                  <span className="bento-title-sm">Market overview</span>
                   <span className="status-pill status-pill-ok">Live Feed</span>
                 </div>
                 <HydrographicPlot
@@ -562,7 +468,7 @@ export function LandingPage({
 
               {/* Tile 2: Instant Order Calculator Capsule */}
               <Tilt3DSurface className="bento-tile bento-order-ticket gsap-hero-reveal" intensity={4.5}>
-                <h2 className="calc-heading">Instant Order Calculator</h2>
+                <h2 className="calc-heading">Estimate a trade</h2>
 
                 <div className="calc-mode-tabs" role="tablist" aria-label="Market class">
                   <button
@@ -643,7 +549,7 @@ export function LandingPage({
                     })
                   }
                 >
-                  <span>Preview Order</span>
+                  <span>Continue with this trade</span>
                   <ObservatoryIcons.ArrowRight size={16} aria-hidden="true" />
                 </button>
 
@@ -751,9 +657,9 @@ export function LandingPage({
         <section id="bento" className="spatial-section">
           <div className="section-head-row">
             <div>
-              <h2 className="section-title-display">Engineered as one spatial balance sheet</h2>
+              <h2 className="section-title-display">Your markets, in one place.</h2>
               <p className="section-sub-lead">
-                Weekly dollar-cost automation, multi-factor custody vaults, and audited copy strategies composed without fragmented tabs.
+                Set recurring plans, protect your account, and follow the markets you care about.
               </p>
             </div>
           </div>
