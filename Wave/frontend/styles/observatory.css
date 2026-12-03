@@ -833,7 +833,7 @@
 }
 
 /* ==========================================================================
-   Persuade: Spatial Kinetic Bento + Live WebGL Stage (Mobile-First)
+   Public landing page layout and interaction system (Mobile-First)
    ========================================================================== */
 @layer persuader {
   .landing-shell {
@@ -1006,7 +1006,7 @@
     gap: 10px;
   }
 
-  /* Hero Stage with Live WebGL Shader Backdrop */
+  /* Hero stage and content frame */
   .spatial-hero-stage {
     position: relative;
     overflow: hidden;
@@ -1014,30 +1014,6 @@
     padding-inline: clamp(14px, 3vw, 36px);
   }
 
-  .wave-shader-canvas,
-  .wave-shader-fallback {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .wave-shader-fallback {
-    background:
-      radial-gradient(62% 54% at 22% 18%, rgba(54, 217, 176, 0.16), transparent 64%),
-      radial-gradient(56% 52% at 84% 26%, rgba(56, 201, 237, 0.15), transparent 64%),
-      radial-gradient(48% 48% at 52% 85%, rgba(151, 144, 244, 0.14), transparent 70%);
-  }
-
-  .hero-shader-scrim {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 1;
-    background: linear-gradient(180deg, transparent 58%, var(--bg) 100%);
-  }
 
   .spatial-hero-inner {
     position: relative;
