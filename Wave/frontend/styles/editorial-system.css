@@ -462,3 +462,247 @@ body {
   html { scroll-behavior: auto; }
   *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* --------------------------------------------------------------------------
+   Precision pass — Vercel's restraint × the Pinterest fintech composition
+   Soft geometry, stronger hierarchy, real photographic material.
+   -------------------------------------------------------------------------- */
+
+:root {
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --border: rgba(18, 24, 20, .09);
+  --border-strong: rgba(18, 24, 20, .16);
+  --shadow-card: 0 1px 2px rgba(16, 24, 18, .035), 0 8px 28px rgba(16, 24, 18, .045);
+  --shadow-card-hover: 0 2px 5px rgba(16, 24, 18, .04), 0 14px 34px rgba(16, 24, 18, .085);
+}
+:root[data-theme="dark"] {
+  --border: rgba(237, 242, 238, .09);
+  --border-strong: rgba(237, 242, 238, .16);
+  --shadow-card: 0 1px 2px rgba(0,0,0,.12), 0 8px 28px rgba(0,0,0,.12);
+  --shadow-card-hover: 0 2px 5px rgba(0,0,0,.16), 0 14px 34px rgba(0,0,0,.22);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --border: rgba(237, 242, 238, .09);
+    --border-strong: rgba(237, 242, 238, .16);
+    --shadow-card: 0 1px 2px rgba(0,0,0,.12), 0 8px 28px rgba(0,0,0,.12);
+    --shadow-card-hover: 0 2px 5px rgba(0,0,0,.16), 0 14px 34px rgba(0,0,0,.22);
+  }
+}
+
+/* Controls feel tactile, not like generic pills */
+.btn, .btn-sm, .header-cta-pill {
+  border-radius: 10px;
+}
+.btn {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+.input, .select, .textarea, .inp, .sel,
+.calc-field-row, .market-search-box {
+  border-radius: 11px;
+}
+:where(.plate,.plate-raised,.gcard,.kpi-plate,.bento-tile,.spotlight-card,.stock-card,.auth-card,.table-wrapper) {
+  border-radius: 16px;
+}
+.plate, .plate-raised, .gcard, .kpi-plate, .bento-tile, .stock-card {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+.plate:hover, .plate-raised:hover, .gcard:hover, .kpi-plate:hover, .stock-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
+}
+.plate-header {
+  min-height: 58px;
+  padding: 16px 20px;
+}
+.plate-title { font-size: .98rem; font-weight: 600; }
+.kpi-plate {
+  min-height: 148px;
+  padding: 20px;
+  gap: 11px;
+}
+.kpi-label {
+  color: var(--ink-2);
+  font-size: .76rem;
+  font-weight: 600;
+  letter-spacing: .005em;
+}
+.kpi-value {
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  line-height: 1.1;
+  font-weight: 600;
+}
+.product-main {
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: 28px clamp(18px, 2.4vw, 40px) 48px;
+}
+.product-main > :where(.plate,.plate-raised,.gcard) { margin-bottom: 2px; }
+.product-sidebar {
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+.product-sidebar .sitem {
+  min-height: 42px;
+  border-radius: 9px;
+  margin-inline: 9px;
+  padding-inline: 12px;
+}
+.product-sidebar .sitem.active {
+  background: var(--bg-recessed);
+  box-shadow: inset 2px 0 0 var(--signal-teal);
+}
+.product-sidebar .suser { border-radius: 11px; }
+.table-wrapper {
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+}
+.wave-table th { padding: 14px 18px; }
+.wave-table td { padding: 16px 18px; }
+.wave-table tr:last-child td { border-bottom: 0; }
+.seg-tabs {
+  padding: 4px;
+  gap: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-recessed);
+}
+.seg-tab {
+  min-height: 32px;
+  border-radius: 7px;
+  padding: 6px 11px;
+}
+.seg-tab.active, .seg-tab[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+
+/* Hero composition: a real image is used as material, not as decoration. */
+.bento-panoramic {
+  position: relative;
+  isolation: isolate;
+  min-height: 250px;
+  overflow: hidden;
+  border-radius: 18px !important;
+  background-color: #14251d !important;
+  background-image:
+    linear-gradient(90deg, rgba(13, 27, 20, .97) 0%, rgba(13, 27, 20, .88) 48%, rgba(13, 27, 20, .28) 100%),
+    url("https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2200&q=88") !important;
+  background-position: center, 62% 48%;
+  background-size: cover;
+}
+.bento-panoramic::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(7,17,12,.24), transparent 65%);
+}
+.bento-panoramic .panoramic-content,
+.bento-panoramic .panoramic-actions {
+  position: relative;
+  z-index: 1;
+}
+.bento-panoramic .bento-card-title {
+  max-width: 14ch;
+  font-size: clamp(1.55rem, 2.8vw, 2.3rem);
+  line-height: 1.06;
+  letter-spacing: -.055em;
+}
+.bento-panoramic .bento-card-sub {
+  max-width: 48ch;
+  color: rgba(255,255,255,.76);
+}
+.bento-panoramic .panoramic-actions { justify-content: flex-start; }
+
+/* Auth imagery: photographic depth with a readable, controlled overlay. */
+.auth-aside {
+  background-color: #14251d;
+  background-image:
+    linear-gradient(180deg, rgba(11, 28, 20, .76), rgba(11, 28, 20, .93)),
+    url("https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?auto=format&fit=crop&w=1800&q=86");
+  background-size: cover;
+  background-position: center;
+  border-radius: 0 22px 22px 0;
+}
+.auth-aside::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 75% 22%, rgba(157, 208, 176, .15), transparent 48%);
+}
+.auth-aside > * { position: relative; z-index: 1; }
+
+/* Public-facing sections inherit the same rounded geometry as the product. */
+.spatial-header-wrap { border-radius: 0; }
+.spatial-pill-nav { min-height: 72px; }
+.header-cta-pill { border-radius: 10px; }
+.hero-bento-trio { gap: 18px; }
+.hero-bento-trio > .bento-tile {
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+}
+.bento-waveform { min-height: 390px; }
+.bento-order-ticket { padding: clamp(22px, 2.6vw, 32px); }
+.calc-mode-tabs { border-radius: 9px; }
+.calc-mode-tab { border-radius: 7px; }
+.calc-field-row { overflow: hidden; }
+.figma-bento-grid {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.figma-bento-grid .bento-tile { background: transparent; }
+.figma-bento-grid .bento-panoramic {
+  border-radius: 0 !important;
+  border: 0;
+}
+.closing-cta-monolith { border-radius: 18px; }
+.faq-item:first-child { border-top: 0; }
+.landing-mobile-drawer { border-radius: 14px; }
+
+/* Motion is purposeful and restrained. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .product-sidebar .sitem,
+  .landing-nav-link,
+  .filter-chip,
+  .seg-tab { transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+@media (max-width: 767px) {
+  .product-main { padding: 16px 14px calc(28px + env(safe-area-inset-bottom)); }
+  .kpi-plate { min-height: 132px; padding: 16px; border-radius: 14px; }
+  .plate, .plate-raised, .gcard, .stock-card { border-radius: 14px; }
+  .plate-header { padding: 14px 15px; }
+  .bento-panoramic {
+    min-height: 300px;
+    background-image:
+      linear-gradient(180deg, rgba(13, 27, 20, .82), rgba(13, 27, 20, .94)),
+      url("https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=82") !important;
+    background-position: center;
+  }
+  .auth-aside { border-radius: 0 0 18px 18px; min-height: 340px; }
+  .auth-main { padding: 28px 18px; }
+  .hero-bento-trio > .bento-tile { border-radius: 15px; }
+  .figma-bento-grid { border-radius: 14px; }
+}
