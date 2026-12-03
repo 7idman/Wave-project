@@ -41,29 +41,7 @@ interface LandingPageProps {
   ) => void;
 }
 
-const MEMBER_DISPATCHES = [
-  {
-    quote:
-      "Having both crypto and stocks on one clear summary means I no longer juggle three tabs just to rebalance my week.",
-    author: "Avery M.",
-    role: "Multi-asset investor",
-    tag: "UNIFIED LEDGER",
-  },
-  {
-    quote:
-      "The recurring plans just run. I set my weekly allocation once and barely have to open the app on busy weeks.",
-    author: "Jordan L.",
-    role: "Weekly auto-invest user",
-    tag: "RECURRING SCHEDULE",
-  },
-  {
-    quote:
-      "Withdrawals lock until both authenticator and email codes clear — strict where it matters and fast everywhere else.",
-    author: "Samira K.",
-    role: "Verified security-tier member",
-    tag: "3-FACTOR AUTH",
-  },
-];
+
 
 const LANDING_FAQS = [
   {
@@ -133,7 +111,6 @@ export function LandingPage({
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [tickerPaused, setTickerPaused] = useState(false);
-  const [activeSpotlight, setActiveSpotlight] = useState(0);
   const [weeklyAmount, setWeeklyAmount] = useState(250);
   const [simPreset, setSimPreset] = useState<keyof typeof SIMULATOR_PRESETS>("balanced");
   const coinList = Object.values(COINS);
@@ -235,8 +212,8 @@ export function LandingPage({
             <a href="#markets" className="landing-nav-link">
               Markets
             </a>
-            <a href="#dispatches" className="landing-nav-link">
-              Stories
+            <a href="#bento" className="landing-nav-link">
+              Security
             </a>
             <a href="#faq" className="landing-nav-link">
               Questions
@@ -329,8 +306,8 @@ export function LandingPage({
               <a href="#markets" onClick={() => setMobileMenuOpen(false)}>
                 Live Markets
               </a>
-              <a href="#dispatches" onClick={() => setMobileMenuOpen(false)}>
-                Stories
+              <a href="#bento" onClick={() => setMobileMenuOpen(false)}>
+                Security
               </a>
               <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
                 Questions &amp; Custody
@@ -931,46 +908,7 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Interactive Focus Spotlight Wall for Member Dispatches */}
-        <section id="dispatches" className="spatial-section">
-          <div className="section-head-row">
-            <div>
-              <h2 className="section-title-display">Dispatches from active members</h2>
-              <p className="section-sub-lead">Select any dispatch panel to inspect full member notes across multi-asset, recurring, and 3FA custody flows.</p>
-            </div>
-          </div>
 
-          <div className="spotlight-rail">
-            {MEMBER_DISPATCHES.map((item, idx) => {
-              const isActive = activeSpotlight === idx;
-              return (
-                <button
-                  key={item.author}
-                  type="button"
-                  className={`spotlight-card gsap-scroll-plate ${isActive ? "is-active" : ""}`}
-                  aria-pressed={isActive}
-                  onMouseEnter={() => setActiveSpotlight(idx)}
-                  onFocus={() => setActiveSpotlight(idx)}
-                  onClick={() => setActiveSpotlight(idx)}
-                >
-                  <div className="spotlight-card-top">
-                    <span className="plate-tag">{item.tag}</span>
-                    <ObservatoryIcons.CheckCircle2 size={16} className="positive" aria-hidden="true" />
-                  </div>
-                  <blockquote className="spotlight-quote">“{item.quote}”</blockquote>
-                  <div className="quote-author-line">
-                    <div>
-                      <strong style={{ color: "var(--ink)", display: "block" }}>{item.author}</strong>
-                      <span className="muted" style={{ fontSize: "0.78rem" }}>
-                        {item.role}
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
 
         {/* Asymmetric Split Closing Monolith + Disclosures */}
         <section id="faq" className="spatial-section">
