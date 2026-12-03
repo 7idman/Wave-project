@@ -38,29 +38,31 @@ Green is the only brand accent. Market movement uses semantic positive and negat
 - Financial figures use tabular numerals.
 
 ### Shape and depth
-- 6px control radius, 8px standard surface radius, 12px large panel radius.
-- Hairline borders define structure. Shadows are rare and reserved for overlays that need elevation.
+- 9–11px control radius, 14–16px standard surface radius, 18–24px feature-panel radius. Nested surfaces use concentric radii.
+- Hairline borders define structure. Use restrained, layered elevation only where it clarifies hierarchy.
 - Avoid identical cards for every piece of content. Use rows, dividers, open layouts, tables, and a small number of meaningful panels.
 
 ### Layout
-- Public pages: editorial left alignment, one clear hero message, a real product preview, then ordered content sections.
-- Workspace: stable sidebar, compact utility header, page-specific content hierarchy, real data tables, and responsive chart modules.
+- Public pages: editorial left alignment, one clear hero message, a real product preview, then ordered content sections. Use genuine photography only where it adds context; never as filler.
+- Workspace: stable sidebar, compact utility header, Pinterest-inspired financial hierarchy (balance and KPIs first, primary chart next, transactions and watchlists close by), real data tables, and responsive chart modules.
 - Mobile: preserve the information hierarchy; stack only when necessary; use full-width controls and safe-area-aware navigation.
 - Admin: information-dense but legible, with consistent table, filter, form, and action patterns.
 
 ### Interaction
-- Motion is functional, not decorative. Use short transitions for state changes, dialogs, and navigation only.
+- Motion is functional, not decorative. Use short transitions for state changes, dialogs, and navigation only. Hover states should be quiet, tactile, and consistent.
 - No cursor tilt, automatic floating, continuous decorative movement, or reveal animation on every card.
 - Visible focus, keyboard access, reduced-motion support, meaningful loading/empty/error states, and touch targets of at least 44px.
 
 ## Anti-patterns
 - Generic bento mosaics and repeated equal-sized cards.
+- Random stock photos used as decoration or unrelated AI-looking illustration assets.
 - Glassmorphism on ordinary content surfaces.
 - Decorative WebGL shader backgrounds.
 - Purple/cyan gradients, neon glows, and excessive spectral accents.
 - Pills for every button, tab, label, and container.
 - Fake proof metrics, invented testimonials, or unsupported platform claims.
 - Tiny uppercase labels used only as decoration.
+- Flat, sharp-edged surfaces where the product needs a softer, more approachable touch.
 - Motion that does not communicate a user action or data change.
 
 ## Product integrity
