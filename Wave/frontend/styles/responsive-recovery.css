@@ -1,0 +1,194 @@
+/* Wave responsive recovery layer
+   Repairs authenticated-shell selector drift and hardens every surface at narrow widths.
+   Kept separate from the established design system for safe iteration. */
+
+:root { color-scheme: light dark; }
+html, body, #root { width: 100%; min-width: 320px; min-height: 100%; }
+html, body { overflow-x: clip; }
+body { max-width: 100%; }
+*, *::before, *::after { min-width: 0; }
+img, svg, canvas, video { max-width: 100%; }
+button, input, select, textarea { max-width: 100%; }
+.app, .dashboard-shell { width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
+.main, .product-main { width: 100%; max-width: 100%; min-width: 0; }
+.product-main > * { min-width: 0; }
+.product-main .plate,
+.product-main .gcard,
+.product-main .kpi-plate,
+.product-main .admin-card,
+.product-main .panel { min-width: 0; max-width: 100%; }
+.product-main table { max-width: 100%; }
+.product-main pre, .product-main code { overflow-wrap: anywhere; }
+.product-main input, .product-main select, .product-main textarea { min-width: 0; }
+.product-main .plate-header,
+.product-main .stocks-page-heading,
+.product-main .coin-detail-head,
+.product-main .admin-banner { min-width: 0; flex-wrap: wrap; }
+.product-main .grid-main-aside,
+.product-main .kpi-grid-4,
+.product-main .grid-2-col,
+.product-main .grid-3-col,
+.product-main .tgrid,
+.product-main .settings-grid,
+.product-main .admin-grid { min-width: 0; }
+.product-main .admin-table-wrap,
+.product-main .txwrap,
+.product-main .table-wrap { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; }
+.product-main .admin-table,
+.product-main .txt { min-width: 620px; }
+.product-main .chart-wrap,
+.product-main .recharts-responsive-container { min-width: 0; max-width: 100%; }
+
+/* The JSX shell uses .product-sidebar while the legacy stylesheet targets .sb.
+   Apply the same drawer/rail behavior to the real rendered element. */
+.product-sidebar {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  width: min(286px, calc(100vw - 52px));
+  max-width: calc(100vw - 52px);
+  padding: 16px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-recessed);
+  border-inline-end: 1px solid var(--border);
+  box-shadow: var(--shadow-stage);
+  transform: translateX(-105%);
+  transition: transform 220ms var(--ease-observatory), width 180ms var(--ease-observatory);
+}
+[dir="rtl"] .product-sidebar { transform: translateX(105%); }
+.product-sidebar.open { transform: translateX(0); }
+.product-sidebar .sitem { flex: 0 0 auto; min-height: 42px; }
+.product-sidebar .sbot { margin-top: auto; padding-top: 14px; }
+.product-sidebar .suser { min-width: 0; }
+.product-sidebar.collapsed { width: min(286px, calc(100vw - 52px)); }
+.product-sidebar .sb-close { display: inline-flex; }
+
+/* Mobile-first workspace rhythm */
+.product-main {
+  margin-inline-start: 0;
+  padding: 0 14px calc(82px + env(safe-area-inset-bottom, 0px));
+}
+.product-main .topbar.product-topbar { display: none; }
+.product-main .mtop.product-mobile-topbar { margin-inline: -14px; padding-inline: 14px; }
+.product-main .product-mobile-greeting,
+.product-main .product-mobile-page-intro { padding-inline: 2px; }
+.product-main .product-mobile-greeting { margin-block: 14px 18px !important; }
+.product-main .product-mobile-page-intro { padding-block: 14px 4px; font-size: 1.18rem; font-weight: 700; }
+.product-main .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.product-main .kpi-plate { padding: 14px; border-radius: var(--radius-lg); }
+.product-main .kpi-value { font-size: clamp(1.08rem, 4.6vw, 1.48rem); line-height: 1.2; overflow-wrap: anywhere; }
+.product-main .grid-main-aside,
+.product-main .grid-2-col,
+.product-main .grid-3-col,
+.product-main .tgrid,
+.product-main .coin-detail-grid,
+.product-main .settings-grid,
+.product-main .admin-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.product-main .plate { padding: 14px; border-radius: var(--radius-lg); }
+.product-main .plate-header { gap: 10px; align-items: flex-start; }
+.product-main .seg-tabs,
+.product-main .range-pills,
+.product-main .admin-tabs,
+.product-main .admin-tab-strip { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 3px; }
+.product-main .seg-tab,
+.product-main .admin-tab { flex: 0 0 auto; }
+.product-main .setting-row { align-items: flex-start; flex-wrap: wrap; }
+.product-main .coin-detail-actions { width: 100%; }
+.product-main .coin-detail-actions > * { flex: 1 1 auto; }
+.product-main .stock-search-wrap { width: 100%; min-width: 0; }
+.product-main .stock-search-wrap .inp { width: 100%; }
+.product-main .mobile-topbar-actions { min-width: 0; }
+.product-main .mobile-balance-chip { max-width: min(48vw, 190px); overflow: hidden; }
+.product-main .mobile-balance-chip strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bnav { padding-inline: max(6px, env(safe-area-inset-left, 0px)) max(6px, env(safe-area-inset-right, 0px)); }
+.bnavr { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.bni { min-width: 0; padding-inline: 2px; font-size: clamp(.62rem, 2.5vw, .7rem); }
+.bni > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.overlay { z-index: 75; }
+
+/* Tablet: make the workspace breathe without forcing desktop chrome too early. */
+@media (min-width: 640px) {
+  .product-main { padding-inline: 22px; }
+  .product-main .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .product-main .grid-2-col,
+  .product-main .settings-grid,
+  .product-main .admin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .product-main .grid-3-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .product-main .plate { padding: 18px; }
+}
+@media (min-width: 820px) and (max-width: 1023px) {
+  .product-main .grid-main-aside,
+  .product-main .tgrid,
+  .product-main .coin-detail-grid { grid-template-columns: minmax(0, 1.25fr) minmax(260px, .85fr); }
+}
+
+/* Desktop: fixed navigation rail and full-width content canvas. */
+@media (min-width: 1024px) {
+  .app.dashboard-shell { display: block; }
+  .product-sidebar {
+    width: 256px;
+    max-width: 256px;
+    transform: translateX(0);
+    border-inline-end: 1px solid var(--border);
+    box-shadow: none;
+  }
+  [dir="rtl"] .product-sidebar { transform: translateX(0); }
+  .product-sidebar.collapsed { width: 76px; max-width: 76px; }
+  .product-sidebar.collapsed .slabel,
+  .product-sidebar.collapsed .suser > div:nth-child(2),
+  .product-sidebar.collapsed .slogo-text,
+  .product-sidebar.collapsed .ssec { display: none; }
+  .product-sidebar.collapsed .sitem { justify-content: center; padding-inline: 8px; }
+  .product-sidebar.collapsed .suser { justify-content: center; }
+  .product-main { margin-inline-start: 256px; padding: 0 0 24px; }
+  .product-main.sb-collapsed { margin-inline-start: 76px; }
+  .product-main .mtop,
+  .product-main .bnav,
+  .overlay,
+  .product-main .product-mobile-page-intro,
+  .product-main .product-mobile-greeting { display: none !important; }
+  .product-main .topbar.product-topbar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 76px;
+    padding: 14px clamp(20px, 2.5vw, 36px);
+    background: var(--surface-glass);
+    backdrop-filter: blur(18px);
+    border-block-end: 1px solid var(--border);
+  }
+  .product-main > :not(.topbar):not(.mtop) { margin-inline: clamp(20px, 2.5vw, 36px); }
+  .product-main .kpi-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .product-main .grid-3-col { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .product-main .grid-main-aside { grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); }
+  .product-main .tgrid,
+  .product-main .coin-detail-grid { grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); }
+  .product-main .settings-grid,
+  .product-main .admin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Narrow phones: preserve hierarchy and touch targets instead of squeezing columns. */
+@media (max-width: 420px) {
+  .product-main { padding-inline: 12px; }
+  .product-main .mtop.product-mobile-topbar { margin-inline: -12px; padding-inline: 12px; }
+  .product-main .kpi-grid-4 { grid-template-columns: minmax(0, 1fr); }
+  .product-main .kpi-plate { padding: 14px 15px; }
+  .product-main .plate { padding: 13px; }
+  .product-main .plate-header { flex-direction: column; align-items: stretch; }
+  .product-main .mobile-balance-chip { max-width: 44vw; }
+  .product-main .btn { white-space: normal; }
+  .product-main .trow { align-items: flex-start; gap: 8px; }
+  .product-main .trow > :last-child { text-align: end; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-sidebar, .overlay, .btn, .seg-tab, .bni { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
