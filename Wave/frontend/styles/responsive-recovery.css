@@ -478,7 +478,6 @@ button, input, select, textarea { max-width: 100%; }
    Applied at the document level so every route shares the same atmosphere.
    Decorative only: no JS, no pointer capture, no layout or business-logic impact.
    -------------------------------------------------------------------------- */
-@layer ambient-motion {
   html { background: var(--bg, #f7f9f7); }
   body {
     position: relative;
@@ -492,7 +491,7 @@ button, input, select, textarea { max-width: 100%; }
     content: "";
     position: fixed;
     inset: -22%;
-    z-index: -1;
+    z-index: 0;
     pointer-events: none;
     opacity: .52;
     background:
@@ -525,6 +524,8 @@ button, input, select, textarea { max-width: 100%; }
   }
 
   /* Dark mode gets a restrained emerald glow, never a bright neon wash. */
+  #root { position: relative; z-index: 1; min-height: 100vh; }
+
   [data-theme="dark"] body,
   .theme-dark body {
     background:
@@ -545,4 +546,3 @@ button, input, select, textarea { max-width: 100%; }
       will-change: auto;
     }
   }
-}
