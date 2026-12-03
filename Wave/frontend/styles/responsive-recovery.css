@@ -191,3 +191,283 @@ button, input, select, textarea { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .product-sidebar, .overlay, .btn, .seg-tab, .bni { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* --------------------------------------------------------------------------
+   Full-surface responsive polish
+   Extends the existing Spatial Kinetic Bento system without replacing its
+   tokens, components, content, or application workflows.
+   -------------------------------------------------------------------------- */
+
+/* Shared interaction and layout primitives */
+:where(.landing-shell,.auth-shell,.product-main,.admin-panel) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+:where(.landing-shell,.product-main) :where(h1,h2,h3,p,span,a,button,label) {
+  overflow-wrap: break-word;
+}
+:where(.landing-shell,.auth-shell,.product-main) :where(button,a,[role="button"],input,select,textarea) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.landing-shell,.auth-shell,.product-main) :where(button,a,[role="button"],input,select,textarea):focus-visible {
+  outline: 2px solid var(--accent-brass);
+  outline-offset: 3px;
+}
+:where(.landing-shell,.auth-shell,.product-main) :where(.btn,.chip,.seg-tab,.admin-tab,.theme-cycle-btn,.ticker-pause-btn) {
+  touch-action: manipulation;
+}
+:where(.landing-shell,.product-main) :where(.btn,.chip,.seg-tab,.admin-tab) {
+  transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+@media (hover:hover) and (pointer:fine) {
+  :where(.landing-shell,.product-main) :where(.btn,.chip,.seg-tab,.admin-tab):hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* Public landing: editorial hierarchy that reflows instead of shrinking */
+.landing-shell { overflow-x: clip; }
+.spatial-header-wrap { padding-inline: clamp(12px, 3vw, 28px); }
+.spatial-pill-nav {
+  width: min(100%, 1440px);
+  min-width: 0;
+  gap: clamp(8px, 1.5vw, 20px);
+}
+.brand-lockup { flex: 0 0 auto; min-width: max-content; }
+.landing-header-actions { min-width: 0; }
+.spatial-hero-stage { min-width: 0; overflow: clip; }
+.spatial-hero-inner {
+  width: min(100%, 1440px);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 64px);
+}
+.hero-display-title {
+  max-width: 13ch;
+  font-size: clamp(2.35rem, 7.6vw, 6.8rem);
+  line-height: .98;
+  letter-spacing: -.065em;
+  text-wrap: balance;
+}
+.hero-lead-copy { max-width: 58ch; }
+.hero-cta-cluster { display: flex; flex-wrap: wrap; gap: 10px; }
+.hero-bento-trio { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.bento-tile { min-width: 0; overflow: hidden; }
+.bento-order-ticket,.bento-telemetry-stack,.bento-vault-monolith { min-width: 0; }
+.calc-field-row { min-width: 0; }
+.calc-amount-input { min-width: 0; width: 100%; }
+.calc-conversion-readout { overflow-wrap: anywhere; }
+.spatial-section {
+  width: min(100%, 1440px);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 64px);
+}
+.section-head-row {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.section-title-display {
+  font-size: clamp(1.8rem, 4.4vw, 3.8rem);
+  line-height: 1.05;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.figma-bento-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.bento-span-7,.bento-span-5,.bento-span-12 { grid-column: auto; min-width: 0; }
+.markets-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.market-search-box { flex: 1 1 220px; min-width: min(100%, 180px); }
+.market-filter-strip { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; }
+.table-wrapper { max-width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; }
+.wave-table { min-width: 560px; }
+.spotlight-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.spotlight-card { min-width: 0; }
+.closing-split-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
+.landing-footer-inner { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 22px; }
+.footer-links-row { display: flex; flex-wrap: wrap; gap: 12px 18px; }
+
+/* Authentication: readable single-column flow on phones, split-pane on desktop */
+.auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  min-height: 100svh;
+  width: 100%;
+  overflow: clip;
+}
+.auth-aside {
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(22px, 5vw, 56px);
+}
+.auth-aside-title {
+  font-size: clamp(1.8rem, 5vw, 3.4rem);
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.auth-aside-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0; }
+.auth-main {
+  min-width: 0;
+  width: 100%;
+  padding: clamp(16px, 4vw, 48px);
+}
+.auth-top-bar { width: 100%; max-width: 620px; margin-inline: auto; }
+.auth-card {
+  width: min(100%, 620px);
+  margin-inline: auto;
+  padding: clamp(20px, 4vw, 36px);
+}
+.auth-heading { font-size: clamp(1.55rem, 3.5vw, 2.2rem); line-height: 1.15; text-wrap: balance; }
+.auth-card :where(input,select,textarea) { width: 100%; min-width: 0; }
+.auth-card .field-group { min-width: 0; }
+.auth-mode-switch { width: 100%; }
+.auth-mode-btn { min-width: 0; }
+.auth-card .checkbox-row { align-items: flex-start; }
+.auth-card .checkbox-row input { width: 20px; flex: 0 0 20px; }
+
+/* Authenticated pages: consistent canvas, responsive page rhythm and data density */
+.product-main { min-height: 100svh; }
+.product-main > .page-wrap,
+.product-main > .content,
+.product-main > .gcard,
+.product-main > .plate,
+.product-main > .admin-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+.product-main .page-wrap.product-page { width: 100%; }
+.product-main .gcard { min-width: 0; }
+.product-main .plate-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.product-main .plate-title { min-width: 0; overflow-wrap: anywhere; }
+.product-main .chart-wrap,
+.product-main .coin-chart-card,
+.product-main .terminal-chart,
+.product-main .recharts-wrapper,
+.product-main .recharts-responsive-container { width: 100%; min-width: 0; max-width: 100%; }
+.product-main .holding-plate { min-width: 0; }
+.product-main .holding-plate > * { min-width: 0; }
+.product-main .wave-table th,
+.product-main .wave-table td { white-space: nowrap; }
+.product-main .admin-table-wrap { border-radius: var(--radius-lg); }
+.product-main .admin-table { min-width: 720px; }
+.product-main .admin-tabs,
+.product-main .admin-tab-strip { scrollbar-width: thin; }
+.product-main .admin-banner > * { min-width: 0; }
+.product-main .admin-form-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.product-main .admin-form-grid > * { min-width: 0; }
+.product-main .admin-perms { grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+.product-main .admin-card-list > * { min-width: 0; }
+.product-main .setting-row > :first-child { min-width: 0; }
+.product-main .setting-desc { overflow-wrap: anywhere; }
+.product-main :where(.inp,.sel,.input,select,textarea) { max-width: 100%; }
+.product-main .btn { min-height: 40px; }
+.product-main .bnav { backdrop-filter: blur(22px) saturate(150%); }
+.product-main .bni { min-height: 58px; }
+.product-main .product-sidebar { scrollbar-width: thin; }
+.product-main .product-sidebar .sitem { transition: background-color 150ms ease, color 150ms ease, transform 150ms ease; }
+.product-main .product-sidebar .sitem.active { background: var(--surface); border: 1px solid var(--border-strong); }
+.product-main .product-sidebar .sitem:focus-visible { outline: 2px solid var(--accent-brass); outline-offset: 2px; }
+
+/* 360px–519px: compact without crushing controls or making text microscopic */
+@media (max-width: 519px) {
+  .spatial-header-wrap { padding-inline: 10px; }
+  .spatial-pill-nav { min-height: 54px; padding: 7px 10px; }
+  .brand-wordmark { font-size: .96rem; letter-spacing: .1em; }
+  .landing-header-actions { gap: 6px; }
+  .header-cta-pill { min-height: 38px; padding-inline: 12px; font-size: .78rem; }
+  .hero-statement-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+  .hero-display-title { max-width: 11ch; font-size: clamp(2.4rem, 12vw, 3.8rem); }
+  .hero-statement-aside { max-width: 42ch; }
+  .hero-bento-trio { grid-template-columns: minmax(0,1fr); }
+  .bento-tile { padding: 18px; }
+  .bento-vault-monolith { min-height: 210px; }
+  .ticker-track-viewport { overflow: hidden; }
+  .spatial-section { padding-inline: 14px; }
+  .figma-bento-grid { grid-template-columns: minmax(0,1fr); }
+  .closing-split-grid { grid-template-columns: minmax(0,1fr); }
+  .landing-footer { padding-inline: 16px; }
+  .landing-footer-inner { flex-direction: column; }
+  .auth-aside { padding: 22px 18px; }
+  .auth-aside-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .auth-main { padding: 14px 12px calc(28px + env(safe-area-inset-bottom,0px)); }
+  .auth-card { padding: 20px 16px; border-radius: 20px; }
+  .auth-top-bar { padding-inline: 4px; }
+  .product-main .grid-2-col,
+  .product-main .grid-main-aside,
+  .product-main .grid-3-col,
+  .product-main .tgrid,
+  .product-main .coin-detail-grid,
+  .product-main .settings-grid,
+  .product-main .admin-grid { grid-template-columns: minmax(0,1fr); }
+  .product-main .kpi-grid-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .product-main .kpi-plate { padding: 12px; gap: 5px; }
+  .product-main .kpi-label { font-size: .65rem; }
+  .product-main .kpi-value { font-size: clamp(1rem,4.8vw,1.3rem); }
+  .product-main .plate { padding: 13px; }
+  .product-main .plate-header { align-items: flex-start; }
+  .product-main .admin-form-grid { grid-template-columns: minmax(0,1fr); }
+  .product-main .admin-table-wrap { margin-inline: -2px; padding: 6px; }
+  .product-main .product-mobile-page-intro { font-size: 1.12rem; }
+}
+
+/* 520px–767px: two-up cards and balanced form layouts */
+@media (min-width: 520px) and (max-width: 767px) {
+  .hero-bento-trio { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hero-bento-trio > :first-child { grid-column: 1 / -1; }
+  .figma-bento-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .bento-span-7,.bento-span-5 { grid-column: span 1; }
+  .bento-span-12 { grid-column: 1 / -1; }
+  .product-main .kpi-grid-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .product-main .admin-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+/* 768px–1023px: tablet layouts use space efficiently but keep mobile nav */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .spatial-hero-inner { padding-inline: 28px; }
+  .hero-statement-bar { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(220px,.75fr); gap: 24px; }
+  .hero-bento-trio { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hero-bento-trio > :first-child { grid-column: 1 / -1; }
+  .figma-bento-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .bento-span-7 { grid-column: span 4; }
+  .bento-span-5 { grid-column: span 2; }
+  .bento-span-12 { grid-column: 1 / -1; }
+  .product-main { padding-inline: 24px; }
+  .product-main .kpi-grid-4 { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .product-main .grid-main-aside,
+  .product-main .coin-detail-grid { grid-template-columns: minmax(0,1.25fr) minmax(240px,.85fr); }
+  .product-main .grid-2-col,
+  .product-main .settings-grid,
+  .product-main .admin-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+/* 1024px+: full editorial grids and a measured desktop content width */
+@media (min-width: 1024px) {
+  .spatial-hero-inner { padding-inline: clamp(36px,5vw,76px); }
+  .hero-bento-trio { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr) minmax(250px,.82fr); }
+  .hero-bento-trio > :first-child { grid-column: auto; }
+  .figma-bento-grid { grid-template-columns: repeat(12,minmax(0,1fr)); }
+  .bento-span-7 { grid-column: span 7; }
+  .bento-span-5 { grid-column: span 5; }
+  .bento-span-12 { grid-column: 1 / -1; }
+  .closing-split-grid { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); }
+  .auth-shell { grid-template-columns: minmax(0,.92fr) minmax(0,1.08fr); }
+  .auth-aside { min-height: 100svh; }
+  .auth-main { display: flex; flex-direction: column; justify-content: center; }
+  .product-main .admin-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (min-width: 1440px) {
+  .product-main > :not(.topbar):not(.mtop) { max-width: 1500px; }
+}
+
+/* Motion stays intentional and never blocks reduced-motion preferences. */
+@media (prefers-reduced-motion: reduce) {
+  :where(.landing-shell,.auth-shell,.product-main) *,
+  :where(.landing-shell,.auth-shell,.product-main) *::before,
+  :where(.landing-shell,.auth-shell,.product-main) *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
