@@ -163,6 +163,7 @@ export function AuthViews(p: AuthViewsProps) {
           <p style={{ color: "var(--ledger-muted)", fontSize: "0.96rem", lineHeight: 1.6, maxWidth: "44ch" }}>
             Manage your crypto and U.S. stock positions, set recurring investments, and keep your account protected.
           </p>
+        </div>
 
         <p style={{ position: "relative", zIndex: 2, fontSize: "0.8rem", color: "var(--ledger-muted)", marginTop: 28 }}>
           Protected by TOTP two-factor verification, Cloudflare Turnstile screening, and per-session device revocation.
