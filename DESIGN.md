@@ -18,18 +18,19 @@ The visual reference set is:
 ## Foundations
 
 ### Colour
-- Canvas: #F6F7F4
+- Canvas: #FFFFFF
+- Recessed surface: #F5F7F5
 - Surface: #FFFFFF
-- Primary ink: #151C18
+- Primary ink: #101713
 - Secondary ink: #56615A
-- Hairline: rgba(21, 28, 24, 0.12)
-- Wave green: #176B50
+- Hairline: rgba(16, 23, 19, 0.12)
+- Wave green: #176B45
 - Positive: #16734D
 - Negative: #C64B42
 - Dark canvas: #101713
 - Dark surface: #18211C
 
-Green is the only brand accent. Market movement uses semantic positive and negative colours. No decorative violet/cyan spectrum, gradient washes, or glow effects.
+Green is the only brand accent. Market movement uses semantic positive and negative colours. Avoid decorative violet/cyan spectrum, loud gradient washes, and neon effects. Subtle emerald ambient lighting is permitted only as a low-contrast background layer.
 
 ### Typography
 - Poppins is the interface and display family already bundled with the product.
@@ -49,8 +50,9 @@ Green is the only brand accent. Market movement uses semantic positive and negat
 - Admin: information-dense but legible, with consistent table, filter, form, and action patterns.
 
 ### Interaction
-- Motion is functional, not decorative. Use short transitions for state changes, dialogs, and navigation only. Hover states should be quiet, tactile, and consistent.
-- No cursor tilt, automatic floating, continuous decorative movement, or reveal animation on every card.
+- Motion should remain restrained and purposeful. Use short transitions for state changes, dialogs, and navigation, plus very slow, low-contrast emerald ambient movement behind the global page canvas and selected shared card surfaces.
+- Ambient layers must sit behind content, never intercept input, and remain subtle in both light and dark themes. Respect `prefers-reduced-motion` and avoid continuous motion on every individual component.
+- Hover states should be quiet, tactile, and consistent. No cursor tilt, automatic floating objects, or reveal animation on every card.
 - Visible focus, keyboard access, reduced-motion support, meaningful loading/empty/error states, and touch targets of at least 44px.
 
 ## Anti-patterns
