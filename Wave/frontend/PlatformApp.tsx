@@ -6,6 +6,8 @@ import "./styles/observatory.css";
 import "./styles/responsive-recovery.css";
 import "./styles/editorial-system.css";
 import "./styles/authenticated-workspace.css";
+import "./styles/dashboard-editorial.css";
+import "./styles/ambient-background.css";
 import { LandingPage } from "./components/LandingPage";
 import { AuthViews } from "./components/AuthViews";
 import { LegalDocumentView } from "./components/LegalDocumentView";
