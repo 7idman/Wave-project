@@ -44,10 +44,6 @@
   --ease-observatory: cubic-bezier(.2,.7,.2,1);
 }
 :root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"],
-@media (prefers-color-scheme: dark) {
-  /* Explicit dark theme tokens are declared below. */
-}
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #101713;
