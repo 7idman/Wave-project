@@ -3,7 +3,6 @@ import { Turnstile } from "./Turnstile";
 import { LegalDocumentView, type LegalDocKind } from "./LegalDocumentView";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
 import { Tilt3DSurface } from "./Tilt3DSurface";
-import { WaveShaderCanvas } from "./WaveShaderCanvas";
 
 export interface PhoneCountry {
   code: string;
@@ -138,10 +137,8 @@ export function AuthViews(p: AuthViewsProps) {
         Skip to authentication form
       </a>
 
-      {/* Left Cosmic Obsidian Context Panel with Live WebGL Shader Backdrop */}
+      {/* Brand panel: quiet, high-contrast context for the account flow */}
       <aside className="auth-aside" aria-label="Platform Overview">
-        <WaveShaderCanvas theme="Dark" />
-        <div className="hero-shader-scrim" aria-hidden="true" />
         <div style={{ position: "relative", zIndex: 2 }}>
           <a
             href="/"
@@ -160,18 +157,13 @@ export function AuthViews(p: AuthViewsProps) {
 
           <h2 className="auth-aside-title">
             {isSignUp
-              ? "Calibrated investing in crypto and U.S. stocks."
-              : "Return to your multi-asset custody ledger."}
+              ? "Invest in both markets from one account."
+              : "Welcome back to Wave."}
           </h2>
           <p style={{ color: "var(--ledger-muted)", fontSize: "0.96rem", lineHeight: 1.6, maxWidth: "44ch" }}>
-            Execute instant spot trades, maintain automated recurring deposits, inspect FIFO analytics, and manage multi-factor device trust from one coherent workspace.
+            Manage your crypto and U.S. stock positions, set recurring investments, and keep your account protected.
           </p>
 
-          <div className="auth-aside-metrics">
-            <div className="auth-aside-cell">
-              <div className="mono" style={{ fontSize: "1.25rem", fontWeight: 600 }}>
-                $2.4B+
-              </div>
               <div style={{ fontSize: "0.78rem", color: "var(--ledger-muted)" }}>Assets represented</div>
             </div>
             <div className="auth-aside-cell">
