@@ -237,7 +237,7 @@ export function DashboardPage({
                   <td data-label="Price" className="mono">{cur(p.price)}</td>
                   <td data-label="24h move"><span className={`dashboard-market-change ${up ? "positive" : "negative"}`}>{up ? "+" : ""}{p.change24h.toFixed(2)}%</span></td>
                   {!mob && <td data-label="Trend"><MarketSparkline data={charts[c.symbol] || []} positive={up} /></td>}
-                  <td data-label="Watch" onClick={(e) => e.stopPropagation()}><button type="button" className={`dashboard-watch-button ${watched ? "is-watched" : ""}`} aria-label={`${watched ? "Remove" : "Add"} ${c.symbol} ${watched ? "from" : "to"} watchlist`} onClick={() => toggleWatch(c.symbol)}><ObservatoryIcons.Star size={15} fill={watched ? "currentColor" : "none"} /></button></td>
+                  <td data-label="Watch" onClick={(e) => e.stopPropagation()}><button type="button" className={`dashboard-watch-button ${watched ? "is-watched" : ""}`} aria-label={`${watched ? "Remove" : "Add"} ${c.symbol} ${watched ? "from" : "to"} watchlist`} onClick={() => toggleWatch(c.symbol)}>{watched ? <ObservatoryIcons.Check size={15} /> : <ObservatoryIcons.Plus size={15} />}</button></td>
                 </tr>;
               })}
             </tbody>
