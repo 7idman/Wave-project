@@ -5,6 +5,7 @@ import "./styles/tokens.css";
 import "./styles/observatory.css";
 import "./styles/responsive-recovery.css";
 import "./styles/editorial-system.css";
+import "./styles/ambient-background.css";
 import { LandingPage } from "./components/LandingPage";
 import { AuthViews } from "./components/AuthViews";
 import { LegalDocumentView } from "./components/LegalDocumentView";
