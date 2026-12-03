@@ -2,7 +2,6 @@
    Repairs authenticated-shell selector drift and hardens every surface at narrow widths.
    Kept separate from the established design system for safe iteration. */
 
-:root { color-scheme: light dark; }
 html, body, #root { width: 100%; min-width: 320px; min-height: 100%; }
 html, body { overflow-x: clip; }
 body { max-width: 100%; }
