@@ -164,29 +164,6 @@ export function AuthViews(p: AuthViewsProps) {
             Manage your crypto and U.S. stock positions, set recurring investments, and keep your account protected.
           </p>
 
-              <div style={{ fontSize: "0.78rem", color: "var(--ledger-muted)" }}>Assets represented</div>
-            </div>
-            <div className="auth-aside-cell">
-              <div className="mono" style={{ fontSize: "1.25rem", fontWeight: 600 }}>
-                99.99%
-              </div>
-              <div style={{ fontSize: "0.78rem", color: "var(--ledger-muted)" }}>Platform uptime</div>
-            </div>
-            <div className="auth-aside-cell">
-              <div className="mono" style={{ fontSize: "1.25rem", fontWeight: 600 }}>
-                150+
-              </div>
-              <div style={{ fontSize: "0.78rem", color: "var(--ledger-muted)" }}>Markets available</div>
-            </div>
-            <div className="auth-aside-cell">
-              <div className="mono" style={{ fontSize: "1.25rem", fontWeight: 600 }}>
-                4.9/5
-              </div>
-              <div style={{ fontSize: "0.78rem", color: "var(--ledger-muted)" }}>Member experience</div>
-            </div>
-          </div>
-        </div>
-
         <p style={{ position: "relative", zIndex: 2, fontSize: "0.8rem", color: "var(--ledger-muted)", marginTop: 28 }}>
           Protected by TOTP two-factor verification, Cloudflare Turnstile screening, and per-session device revocation.
         </p>
