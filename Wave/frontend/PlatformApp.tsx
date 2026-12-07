@@ -364,11 +364,13 @@ export default function App(){
   useEffect(()=>{try{localStorage.setItem("wave_prefs",JSON.stringify(appSettings));}catch{}},[appSettings]);
   useEffect(()=>{
     const root=document.documentElement;
-    root.dataset.theme=appSettings.theme.toLowerCase();
+    // CSS themes are explicit light/dark values. Resolve System before writing
+    // the attribute so every authenticated route receives the same palette.
+    root.dataset.theme=resolvedTheme.toLowerCase();
     root.dir=appSettings.language==="Arabic"?"rtl":"ltr";
     const langMap:Record<string,string>={English:"en",French:"fr",Spanish:"es",German:"de",Portuguese:"pt",Italian:"it",Dutch:"nl",Russian:"ru",Ukrainian:"uk",Turkish:"tr",Arabic:"ar",Swahili:"sw",Yoruba:"yo",Hausa:"ha",Igbo:"ig",Hindi:"hi",Bengali:"bn",Japanese:"ja",Korean:"ko",Chinese:"zh"};
     root.lang=langMap[appSettings.language]||"en";
-  },[appSettings.theme,appSettings.language]);
+  },[resolvedTheme,appSettings.language]);
   useEffect(()=>{try{localStorage.setItem("wave_watchlist",JSON.stringify(watchlist));}catch{}},[watchlist]);
 
   // Modal state
