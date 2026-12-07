@@ -1,18 +1,18 @@
 /* Authenticated workspace only. Landing, authentication and dashboard are
    deliberately excluded so their approved layouts remain unchanged. */
 .product-main.workspace-page-active {
-  --workspace-ink: #111a14;
-  --workspace-muted: #69766d;
-  --workspace-line: rgba(20, 42, 28, .09);
-  --workspace-green: #176b45;
-  background: #f7f9f7;
+  --workspace-ink: var(--ink);
+  --workspace-muted: var(--ink-2);
+  --workspace-line: var(--border);
+  --workspace-accent: var(--ink);
+  background: #ffffff;
   color: var(--workspace-ink);
 }
 :root[data-theme="dark"] .product-main.workspace-page-active {
-  --workspace-ink: #edf4ef;
-  --workspace-muted: #9ba99f;
-  --workspace-line: rgba(231, 242, 234, .10);
-  background: #0e1511;
+  --workspace-ink: var(--ink);
+  --workspace-muted: var(--ink-2);
+  --workspace-line: var(--border);
+  background: #090909;
   color: var(--workspace-ink);
 }
 .product-main.workspace-page-active > .page-wrap,
@@ -40,7 +40,7 @@
   min-width: 0;
   border: 1px solid var(--workspace-line);
   border-radius: 17px;
-  box-shadow: 0 2px 3px rgba(18, 35, 24, .018), 0 12px 30px rgba(18, 35, 24, .035);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, .018), 0 12px 30px rgba(0, 0, 0, .035);
 }
 :root[data-theme="dark"] .product-main.workspace-page-active .plate,
 :root[data-theme="dark"] .product-main.workspace-page-active .gcard,
@@ -64,8 +64,8 @@
 .product-main.workspace-page-active .plate-tag {
   border-radius: 999px;
   padding: 5px 9px;
-  background: rgba(23,107,69,.075);
-  color: var(--workspace-green);
+  background: color-mix(in srgb, var(--workspace-accent) 8%, transparent);
+  color: var(--workspace-accent);
   font-size: .68rem;
   font-weight: 700;
 }
@@ -161,7 +161,7 @@
   cursor: pointer;
 }
 .product-main.workspace-page-active .wave-table tbody tr[data-clickable="true"]:hover {
-  background: rgba(23,107,69,.035);
+  background: color-mix(in srgb, var(--workspace-accent) 4%, transparent);
 }
 .product-main.workspace-page-active .status-pill {
   border-radius: 999px;
@@ -181,9 +181,9 @@
   letter-spacing: -.045em;
 }
 .product-main.workspace-page-active .admin-banner {
-  border: 1px solid rgba(23,107,69,.14);
+  border: 1px solid color-mix(in srgb, var(--workspace-accent) 14%, transparent);
   border-radius: 12px;
-  background: rgba(23,107,69,.055);
+  background: color-mix(in srgb, var(--workspace-accent) 6%, transparent);
   padding: 13px 16px;
   margin: 0 0 16px;
   color: var(--workspace-ink);
@@ -205,9 +205,9 @@
   padding: 7px 12px;
 }
 .product-main.workspace-page-active .admin-tabs .chip.active {
-  border-color: rgba(23,107,69,.28);
-  background: rgba(23,107,69,.09);
-  color: var(--workspace-green);
+  border-color: color-mix(in srgb, var(--workspace-accent) 24%, transparent);
+  background: color-mix(in srgb, var(--workspace-accent) 9%, transparent);
+  color: var(--workspace-accent);
 }
 .product-main.workspace-page-active .admin-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -958,14 +958,14 @@ button, input, select, textarea { max-width: 100%; }
    Applied at the document level so every route shares the same atmosphere.
    Decorative only: no JS, no pointer capture, no layout or business-logic impact.
    -------------------------------------------------------------------------- */
-  html { background: var(--bg, #f7f9f7); }
+  html { background: var(--bg, #ffffff); }
   body {
     position: relative;
     isolation: isolate;
     background:
-      radial-gradient(ellipse at 12% 8%, rgba(28, 112, 72, .075), transparent 34%),
-      radial-gradient(ellipse at 88% 22%, rgba(28, 112, 72, .055), transparent 30%),
-      var(--bg, #f7f9f7);
+      radial-gradient(ellipse at 12% 8%, rgba(127, 127, 127, .035), transparent 34%),
+      radial-gradient(ellipse at 88% 22%, rgba(127, 127, 127, .025), transparent 30%),
+      var(--bg, #ffffff);
   }
   body::before {
     content: "";
@@ -975,9 +975,9 @@ button, input, select, textarea { max-width: 100%; }
     pointer-events: none;
     opacity: .52;
     background:
-      radial-gradient(ellipse at 18% 28%, rgba(35, 132, 83, .11), transparent 28%),
-      radial-gradient(ellipse at 78% 18%, rgba(35, 132, 83, .08), transparent 26%),
-      radial-gradient(ellipse at 62% 82%, rgba(35, 132, 83, .07), transparent 30%);
+      radial-gradient(ellipse at 18% 28%, rgba(127, 127, 127, .045), transparent 28%),
+      radial-gradient(ellipse at 78% 18%, rgba(127, 127, 127, .035), transparent 26%),
+      radial-gradient(ellipse at 62% 82%, rgba(127, 127, 127, .03), transparent 30%);
     background-size: 140% 140%;
     animation: wave-ambient-drift  30s ease-in-out infinite alternate;
     will-change: background-position, transform;
@@ -988,12 +988,12 @@ button, input, select, textarea { max-width: 100%; }
     100% { background-position: 100% 70%; transform: translate3d(-.5%, 1.5%, 0) scale(1.015); }
   }
 
-  /* Soft, slow-moving green light pools inside shared content surfaces. */
+  /* Slow, low-contrast neutral light pools behind selected shared surfaces. */
   :where(.product-main,.landing-shell,.auth-shell,.admin-panel)
     :where(.plate,.plate-raised,.gcard,.kpi-plate,.admin-card,.panel,.bento-tile,.auth-card,.auth-panel) {
     background-image:
-      radial-gradient(ellipse at 8% 0%, rgba(36, 130, 82, .075), transparent 48%),
-      radial-gradient(ellipse at 100% 100%, rgba(36, 130, 82, .045), transparent 42%);
+      radial-gradient(ellipse at 8% 0%, rgba(127, 127, 127, .035), transparent 48%),
+      radial-gradient(ellipse at 100% 100%, rgba(127, 127, 127, .025), transparent 42%);
     background-size: 150% 150%, 130% 130%;
     background-position: 0% 0%, 100% 100%;
     animation: wave-card-atmosphere 22s ease-in-out infinite alternate;
@@ -1003,14 +1003,14 @@ button, input, select, textarea { max-width: 100%; }
     100% { background-position: 100% 65%, 0% 35%; }
   }
 
-  /* Dark mode gets a restrained emerald glow, never a bright neon wash. */
+  /* Dark mode uses the same neutral atmosphere at lower intensity. */
   #root { position: relative; z-index: 1; min-height: 100vh; }
 
   [data-theme="dark"] body,
   .theme-dark body {
     background:
-      radial-gradient(ellipse at 14% 8%, rgba(42, 150, 94, .10), transparent 34%),
-      radial-gradient(ellipse at 88% 24%, rgba(42, 150, 94, .07), transparent 30%),
+      radial-gradient(ellipse at 14% 8%, rgba(255, 255, 255, .035), transparent 34%),
+      radial-gradient(ellipse at 88% 24%, rgba(255, 255, 255, .025), transparent 30%),
       var(--bg, #101713);
   }
   [data-theme="dark"] body::before,
@@ -1092,31 +1092,31 @@ button, input, select, textarea { max-width: 100%; }
    ------------------------------------------------------------------------- */
 
 .product-main {
-  --work-bg: #0a1016;
-  --work-surface: #101922;
-  --work-raised: #15212b;
-  --work-ink: #eef5f7;
-  --work-muted: #8b9aa6;
-  --work-line: rgba(194, 215, 226, .12);
-  --work-line-strong: rgba(194, 215, 226, .22);
-  --work-accent: #36d9b0;
-  --work-cyan: #38c9ed;
-  --work-violet: #9790f4;
+  --work-bg: #090909;
+  --work-surface: #151515;
+  --work-raised: #1c1c1c;
+  --work-ink: #f5f5f5;
+  --work-muted: #909090;
+  --work-line: rgba(255, 255, 255, .12);
+  --work-line-strong: rgba(255, 255, 255, .22);
+  --work-accent: var(--work-ink);
+  --work-cyan: var(--work-muted);
+  --work-violet: var(--work-line-strong);
   background: var(--work-bg);
   color: var(--work-ink);
   min-height: 100svh;
 }
 .theme-light .product-main {
-  --work-bg: #f4f7f6;
+  --work-bg: #ffffff;
   --work-surface: #ffffff;
-  --work-raised: #edf3f1;
-  --work-ink: #14211f;
-  --work-muted: #687a76;
-  --work-line: rgba(20, 48, 42, .12);
-  --work-line-strong: rgba(20, 48, 42, .22);
-  --work-accent: #087e62;
-  --work-cyan: #087f9c;
-  --work-violet: #6555bb;
+  --work-raised: #f5f5f5;
+  --work-ink: #111111;
+  --work-muted: #555555;
+  --work-line: rgba(17, 17, 17, .12);
+  --work-line-strong: rgba(17, 17, 17, .2);
+  --work-accent: var(--work-ink);
+  --work-cyan: var(--work-muted);
+  --work-violet: var(--work-line-strong);
   background: var(--work-bg);
   color: var(--work-ink);
 }
@@ -1138,23 +1138,23 @@ button, input, select, textarea { max-width: 100%; }
 
 /* Workspace navigation: a quiet instrument rail, not a floating app panel. */
 .product-sidebar {
-  background: #0c141b;
-  border-color: rgba(194,215,226,.1);
+  background: #111111;
+  border-color: rgba(255,255,255,.1);
   box-shadow: none;
 }
 .theme-light .product-sidebar {
-  background: #edf3f1;
-  border-color: rgba(20,48,42,.12);
+  background: #f5f5f5;
+  border-color: rgba(17,17,17,.12);
 }
 .product-sidebar .sitem { border-radius: 9px; }
 .product-sidebar .sitem.active {
   color: var(--work-accent);
-  background: rgba(54,217,176,.09);
-  border-color: rgba(54,217,176,.16);
+  background: color-mix(in srgb, var(--work-accent) 8%, transparent);
+  border-color: color-mix(in srgb, var(--work-accent) 16%, transparent);
 }
 .theme-light .product-sidebar .sitem.active {
-  background: rgba(8,126,98,.08);
-  border-color: rgba(8,126,98,.18);
+  background: color-mix(in srgb, var(--work-accent) 8%, transparent);
+  border-color: color-mix(in srgb, var(--work-accent) 18%, transparent);
 }
 .product-main .topbar.product-topbar {
   background: color-mix(in srgb, var(--work-bg) 90%, transparent);
@@ -1200,8 +1200,8 @@ button, input, select, textarea { max-width: 100%; }
 }
 .product-main .plate-tag {
   color: var(--work-accent);
-  background: rgba(54,217,176,.09);
-  border: 1px solid rgba(54,217,176,.14);
+  background: color-mix(in srgb, var(--work-accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--work-accent) 14%, transparent);
   border-radius: 999px;
 }
 
@@ -1311,7 +1311,7 @@ button, input, select, textarea { max-width: 100%; }
   color: var(--work-ink);
   border-bottom: 1px solid var(--work-line);
 }
-.workspace-dashboard-page .wave-table tbody tr:hover { background: rgba(54,217,176,.035); }
+.workspace-dashboard-page .wave-table tbody tr:hover { background: color-mix(in srgb, var(--work-accent) 4%, transparent); }
 
 /* All secondary workspace pages share one open editorial grammar. */
 .product-main.workspace-page-active .workspace-page > .plate,
@@ -1399,7 +1399,7 @@ button, input, select, textarea { max-width: 100%; }
   margin: 0;
 }
 .product-main.workspace-page-active .workspace-referrals-page > .plate:first-child {
-  background: linear-gradient(145deg, rgba(54,217,176,.10), rgba(56,201,237,.035));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--work-accent) 10%, transparent), color-mix(in srgb, var(--work-muted) 4%, transparent));
   border: 1px solid var(--work-line);
   border-radius: 18px;
   padding: clamp(20px,3vw,34px);
@@ -1523,16 +1523,16 @@ button, input, select, textarea { max-width: 100%; }
 
 /* Token inheritance for the fixed sidebar rail and open ledger-style pages. */
 .app.dashboard-shell {
-  --work-accent: #36d9b0;
-  --work-cyan: #38c9ed;
-  --work-line: rgba(194,215,226,.12);
-  --work-muted: #8b9aa6;
+  --work-accent: var(--ink);
+  --work-cyan: var(--ink-2);
+  --work-line: var(--border);
+  --work-muted: var(--ink-3);
 }
 .app.dashboard-shell.theme-light {
-  --work-accent: #087e62;
-  --work-cyan: #087f9c;
-  --work-line: rgba(20,48,42,.12);
-  --work-muted: #687a76;
+  --work-accent: var(--ink);
+  --work-cyan: var(--ink-2);
+  --work-line: var(--border);
+  --work-muted: var(--ink-3);
 }
 .workspace-dashboard-page > .dashboard-market-strip { padding: 0 0 14px !important; }
 .product-main.workspace-page-active .workspace-history-page {

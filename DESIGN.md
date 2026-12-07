@@ -4,7 +4,7 @@ Wave is a multi-asset investing product for people who want to manage cryptocurr
 
 ## Art direction: The Editorial Market Desk
 
-A precise, contemporary financial workspace: calm paper surfaces, dark ink, disciplined green accents, clear market data, strong typography, and intentional negative space. The marketing site should explain the product in plain language. The authenticated app should make balances, positions, orders, and account actions easy to scan.
+A precise, contemporary financial workspace: calm white or charcoal surfaces, near-black or white ink, restrained monochrome controls, clear market data, strong typography, and intentional negative space. The marketing site should explain the product in plain language. The authenticated app should make balances, positions, orders, and account actions easy to scan.
 
 The visual reference set is:
 - [Kings Car Rentals](https://kingscarrental.com/) — direct booking hierarchy, useful catalogue information, and one obvious next action. Borrow the clarity, not the car-rental styling.
@@ -18,19 +18,22 @@ The visual reference set is:
 ## Foundations
 
 ### Colour
-- Canvas: #FFFFFF
-- Recessed surface: #F5F7F5
-- Surface: #FFFFFF
-- Primary ink: #101713
-- Secondary ink: #56615A
-- Hairline: rgba(16, 23, 19, 0.12)
-- Wave green: #176B45
-- Positive: #16734D
-- Negative: #C64B42
-- Dark canvas: #101713
-- Dark surface: #18211C
+- Light canvas: #FFFFFF
+- Light recessed surface: #F4F4F4
+- Light surface: #FFFFFF
+- Light primary ink: #111111
+- Light secondary ink: #4B4B4B
+- Light hairline: rgba(17, 17, 17, 0.10)
+- Dark canvas: #090909
+- Dark recessed surface: #111111
+- Dark surface: #151515
+- Dark primary ink: #F5F5F5
+- Dark secondary ink: #C5C5C5
+- Dark hairline: rgba(255, 255, 255, 0.10)
+- Brand accent: monochrome ink/surface inversion
+- Positive and negative market movement: semantic status colours only
 
-Green is the only brand accent. Market movement uses semantic positive and negative colours. Avoid decorative violet/cyan spectrum, loud gradient washes, and neon effects. Subtle emerald ambient lighting is permitted only as a low-contrast background layer.
+Wave uses a monochrome identity. Primary actions invert against the active theme (near-black on white; white on charcoal). No green, cyan, violet, or coloured ambient lighting as brand treatments; ambient movement stays neutral and low contrast. Market status colours are reserved for financial meaning and must never become decorative brand accents.
 
 ### Typography
 - Poppins is the interface and display family already bundled with the product.
@@ -50,7 +53,7 @@ Green is the only brand accent. Market movement uses semantic positive and negat
 - Admin: information-dense but legible, with consistent table, filter, form, and action patterns.
 
 ### Interaction
-- Motion should remain restrained and purposeful. Use short transitions for state changes, dialogs, and navigation, plus very slow, low-contrast emerald ambient movement behind the global page canvas and selected shared card surfaces.
+- Motion should remain restrained and purposeful. Use short transitions for state changes, dialogs, and navigation, plus very slow, low-contrast neutral ambient movement behind the global page canvas and selected shared surfaces.
 - Ambient layers must sit behind content, never intercept input, and remain subtle in both light and dark themes. Respect `prefers-reduced-motion` and avoid continuous motion on every individual component.
 - Hover states should be quiet, tactile, and consistent. No cursor tilt, automatic floating objects, or reveal animation on every card.
 - Visible focus, keyboard access, reduced-motion support, meaningful loading/empty/error states, and touch targets of at least 44px.
