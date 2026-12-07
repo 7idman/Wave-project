@@ -1519,3 +1519,34 @@ button, input, select, textarea { max-width: 100%; }
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Token inheritance for the fixed sidebar rail and open ledger-style pages. */
+.app.dashboard-shell {
+  --work-accent: #36d9b0;
+  --work-cyan: #38c9ed;
+  --work-line: rgba(194,215,226,.12);
+  --work-muted: #8b9aa6;
+}
+.app.dashboard-shell.theme-light {
+  --work-accent: #087e62;
+  --work-cyan: #087f9c;
+  --work-line: rgba(20,48,42,.12);
+  --work-muted: #687a76;
+}
+.workspace-dashboard-page > .dashboard-market-strip { padding: 0 0 14px !important; }
+.product-main.workspace-page-active .workspace-history-page {
+  border-top: 1px solid var(--work-line);
+  border-bottom: 1px solid var(--work-line);
+  padding: 0 0 18px;
+}
+.product-main.workspace-page-active .workspace-notifications-page .plate,
+.product-main.workspace-page-active .workspace-portfolio-page .plate {
+  border-top: 1px solid var(--work-line);
+  border-bottom: 1px solid var(--work-line);
+  padding: 0 0 18px;
+}
+.product-main.workspace-page-active .workspace-notifications-page .plate-header,
+.product-main.workspace-page-active .workspace-portfolio-page .plate-header {
+  margin: 0;
+}
