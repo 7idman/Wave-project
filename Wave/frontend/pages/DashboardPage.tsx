@@ -86,7 +86,7 @@ export function DashboardPage({
     <div className="workspace-dashboard-page">
       {/* Live Market Ticker Strip */}
       <div
-        className="plate"
+        className="plate dashboard-market-strip"
         style={{
           padding: "10px 14px",
           display: "flex",
