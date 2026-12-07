@@ -763,3 +763,210 @@ body {
   outline-color: #176b45;
 }
 a:not(.btn):not(.header-cta-pill) { text-underline-offset: 3px; }
+
+
+/* Landing page responsive contract — fluid on real desktop widths, not only 1440px. */
+.landing-shell,
+.landing-shell main,
+.landing-shell section,
+.landing-shell header,
+.landing-shell footer,
+.landing-shell :where(div,article,aside,nav) {
+  min-width: 0;
+}
+.landing-shell {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.spatial-header-wrap {
+  width: 100%;
+  padding-inline: clamp(12px,2.2vw,32px);
+}
+.spatial-pill-nav {
+  width: min(100%,1440px);
+}
+.spatial-hero-inner,
+.spatial-section,
+.landing-footer-inner {
+  width: min(100%,1440px);
+}
+.hero-statement-bar {
+  grid-template-columns: minmax(0,1.15fr) minmax(260px,.85fr);
+}
+.hero-bento-trio {
+  grid-template-columns: minmax(0,1.12fr) minmax(300px,.88fr);
+}
+.hero-bento-trio > *,
+.figma-bento-grid > *,
+.spotlight-rail > *,
+.closing-split-grid > * {
+  min-width: 0;
+}
+.hero-display-title {
+  font-size: clamp(2.9rem,5.8vw,6.2rem);
+}
+.figma-bento-grid {
+  grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr);
+}
+@media (min-width: 1600px) {
+  .spatial-hero-stage {
+    padding-block: clamp(84px,6vw,116px) 76px;
+  }
+  .hero-display-title {
+    font-size: clamp(5.4rem,5.3vw,7.2rem);
+  }
+  .spatial-section {
+    padding-block: clamp(88px,7vw,128px);
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .spatial-hero-inner,
+  .spatial-section {
+    padding-inline: clamp(22px,3vw,38px);
+  }
+  .hero-statement-bar {
+    grid-template-columns: minmax(0,1fr) minmax(250px,.82fr);
+    gap: clamp(24px,4vw,54px);
+  }
+  .hero-bento-trio {
+    grid-template-columns: minmax(0,1fr) minmax(280px,.9fr);
+    gap: 12px;
+  }
+  .bento-waveform {
+    min-height: 320px;
+  }
+  .landing-nav-links {
+    gap: clamp(12px,1.5vw,22px);
+  }
+  .landing-nav-link {
+    font-size: .78rem;
+  }
+  .landing-header-actions {
+    gap: 6px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .spatial-header-wrap {
+    padding-inline: 14px;
+  }
+  .spatial-pill-nav {
+    border-radius: 16px;
+  }
+  .hero-statement-bar {
+    grid-template-columns: minmax(0,1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .hero-display-title {
+    max-width: 13ch;
+    font-size: clamp(3.2rem,7vw,5rem);
+  }
+  .hero-statement-aside {
+    max-width: 620px;
+  }
+  .hero-bento-trio {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  }
+  .bento-waveform {
+    min-height: 300px;
+  }
+  .spatial-section {
+    padding-inline: 24px;
+  }
+}
+@media (max-width: 767px) {
+  .spatial-header-wrap {
+    padding: 8px 10px 0;
+  }
+  .spatial-pill-nav {
+    gap: 8px;
+    padding: 7px 9px 7px 12px;
+    border-radius: 14px;
+  }
+  .brand-lockup {
+    gap: 7px;
+  }
+  .brand-wordmark {
+    font-size: .88rem;
+  }
+  .landing-header-actions {
+    gap: 6px;
+  }
+  .header-cta-pill {
+    min-height: 38px;
+    padding-inline: 10px;
+    font-size: .74rem;
+    white-space: nowrap;
+  }
+  .spatial-hero-stage {
+    padding-block: 44px 38px;
+  }
+  .spatial-hero-inner {
+    padding-inline: 16px;
+  }
+  .hero-display-title {
+    max-width: 12ch;
+    font-size: clamp(2.7rem,11vw,4.3rem);
+    line-height: .98;
+    letter-spacing: -.07em;
+  }
+  .hero-bento-trio {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .hero-bento-trio > * {
+    width: 100%;
+  }
+  .bento-waveform {
+    min-height: 260px;
+  }
+  .spatial-section {
+    width: 100%;
+    padding: 52px 16px;
+  }
+  .section-head-row {
+    align-items: flex-start;
+  }
+  .section-title-display {
+    overflow-wrap: anywhere;
+  }
+  .ticker-track-viewport {
+    max-width: 100%;
+  }
+  .ticker-track-inner {
+    max-width: none;
+  }
+  .landing-footer-inner {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 380px) {
+  .brand-wordmark {
+    display: none;
+  }
+  .header-cta-pill {
+    padding-inline: 8px;
+    font-size: .7rem;
+  }
+  .hero-display-title {
+    font-size: clamp(2.45rem,10.8vw,3.1rem);
+  }
+  .hero-cta-cluster {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+  }
+  .hero-cta-cluster > * {
+    width: 100%;
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-shell *,
+  .landing-shell *::before,
+  .landing-shell *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
