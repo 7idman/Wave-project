@@ -1150,7 +1150,7 @@ button, input, select, textarea { max-width: 100%; }
 .product-sidebar .sitem.active {
   color: var(--work-accent);
   background: color-mix(in srgb, var(--work-accent) 8%, transparent);
-  border-color: rgba(54,217,176,.16);
+  border-color: color-mix(in srgb, var(--work-accent) 16%, transparent);
 }
 .theme-light .product-sidebar .sitem.active {
   background: color-mix(in srgb, var(--work-accent) 8%, transparent);
@@ -1399,7 +1399,7 @@ button, input, select, textarea { max-width: 100%; }
   margin: 0;
 }
 .product-main.workspace-page-active .workspace-referrals-page > .plate:first-child {
-  background: linear-gradient(145deg, rgba(54,217,176,.10), color-mix(in srgb, var(--work-muted) 4%, transparent));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--work-accent) 10%, transparent), color-mix(in srgb, var(--work-muted) 4%, transparent));
   border: 1px solid var(--work-line);
   border-radius: 18px;
   padding: clamp(20px,3vw,34px);
