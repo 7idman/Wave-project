@@ -1550,3 +1550,29 @@ button, input, select, textarea { max-width: 100%; }
 .product-main.workspace-page-active .workspace-portfolio-page .plate-header {
   margin: 0;
 }
+
+
+/* Every authenticated tool page gets a clear section boundary without
+   reverting to a grid of floating generic cards. */
+.product-main.workspace-page-active :where(.plate,.gcard,.stock-card,.holding-plate) {
+  border-top: 1px solid var(--work-line);
+  border-bottom: 1px solid var(--work-line);
+  padding-block: 16px;
+}
+.product-main.workspace-page-active :where(.plate + .plate,.gcard + .gcard) {
+  margin-top: 18px;
+}
+.product-main.workspace-page-active .admin-table-wrap,
+.product-main.workspace-page-active .table-wrapper {
+  border: 1px solid var(--work-line);
+  border-radius: 10px;
+  background: var(--work-surface);
+}
+.product-main.workspace-page-active .admin-table-wrap { padding: 0; }
+.product-main.workspace-page-active .table-wrapper { overflow-x: auto; }
+.product-main.workspace-page-active .admin-table { background: transparent; }
+.product-main.workspace-page-active .product-page {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px,2.4vw,30px);
+}
