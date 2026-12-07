@@ -1,5 +1,5 @@
 /**
- * Preserved Wave geometric brand logo and unified Lucide line icons.
+ * Wave's custom brand mark and unified Lucide line icons.
  */
 import { useId, type SVGProps } from "react";
 import {
