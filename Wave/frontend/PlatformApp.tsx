@@ -3,9 +3,10 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "rec
 import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/observatory.css";
-import "./styles/responsive-recovery.css";
 import "./styles/editorial-system.css";
 import "./styles/authenticated-workspace.css";
+// Load responsive recovery last so desktop/mobile breakpoint rules win the cascade.
+import "./styles/responsive-recovery.css";
 import { LandingPage } from "./components/LandingPage";
 import { AuthViews } from "./components/AuthViews";
 import { LegalDocumentView } from "./components/LegalDocumentView";
