@@ -471,3 +471,61 @@ button, input, select, textarea { max-width: 100%; }
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Final cascade guard: the sidebar is fixed, so the content canvas must
+   subtract its width instead of becoming 100% wide plus a left margin. */
+.app.dashboard-shell { position: relative; width: 100%; min-width: 0; }
+.product-main {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: 0;
+}
+.product-main > * { box-sizing: border-box; min-width: 0; }
+.product-main .page-wrap,
+.product-main .page-wrap.product-page,
+.product-main .content { width: 100%; min-width: 0; max-width: 100%; }
+.product-main :where(.grid-main-aside,.grid-2-col,.grid-3-col,.tgrid,.coin-detail-grid,.settings-grid,.admin-grid) > * {
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .product-main {
+    width: calc(100% - 256px);
+    margin-inline-start: 256px;
+  }
+  .product-main.sb-collapsed {
+    width: calc(100% - 76px);
+    margin-inline-start: 76px;
+  }
+  .product-main > :not(.topbar):not(.mtop) {
+    width: min(calc(100% - 40px), 1500px);
+    max-width: 1500px;
+    margin-inline: auto;
+  }
+  .product-main .topbar.product-topbar {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .product-main { width: 100%; margin-inline-start: 0; }
+  .product-main > :not(.topbar):not(.mtop) { width: auto; max-width: 100%; }
+}
+@media (max-width: 767px) {
+  .product-main { width: 100%; margin-inline-start: 0; }
+  .product-main .kpi-grid-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .product-main .grid-main-aside,
+  .product-main .grid-2-col,
+  .product-main .grid-3-col,
+  .product-main .tgrid,
+  .product-main .coin-detail-grid,
+  .product-main .settings-grid,
+  .product-main .admin-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 380px) {
+  .product-main .kpi-grid-4 { grid-template-columns: minmax(0,1fr); }
+  .product-main .product-mobile-topbar { gap: 8px; }
+  .product-main .mobile-topbar-actions { gap: 6px; }
+}
