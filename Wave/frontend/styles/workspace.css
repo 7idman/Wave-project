@@ -1523,16 +1523,16 @@ button, input, select, textarea { max-width: 100%; }
 
 /* Token inheritance for the fixed sidebar rail and open ledger-style pages. */
 .app.dashboard-shell {
-  --work-accent: var(--work-ink);
-  --work-cyan: var(--work-muted);
-  --work-line: rgba(255,255,255,.12);
-  --work-muted: #909090;
+  --work-accent: var(--ink);
+  --work-cyan: var(--ink-2);
+  --work-line: var(--border);
+  --work-muted: var(--ink-3);
 }
 .app.dashboard-shell.theme-light {
-  --work-accent: var(--work-ink);
-  --work-cyan: var(--work-muted);
-  --work-line: rgba(17,17,17,.12);
-  --work-muted: #555555;
+  --work-accent: var(--ink);
+  --work-cyan: var(--ink-2);
+  --work-line: var(--border);
+  --work-muted: var(--ink-3);
 }
 .workspace-dashboard-page > .dashboard-market-strip { padding: 0 0 14px !important; }
 .product-main.workspace-page-active .workspace-history-page {
