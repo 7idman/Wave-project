@@ -5,8 +5,8 @@ import "./styles/tokens.css";
 import "./styles/observatory.css";
 import "./styles/editorial-system.css";
 import "./styles/workspace.css";
-import { LandingPage } from "./components/LandingPage";
-import { AuthViews } from "./components/AuthViews";
+const LandingPage = lazy(() => import("./components/LandingPage").then((module) => ({ default: module.LandingPage })));
+const AuthViews = lazy(() => import("./components/AuthViews").then((module) => ({ default: module.AuthViews })));
 import { LegalDocumentView } from "./components/LegalDocumentView";
 import { ObservatoryIcons } from "./components/ObservatoryIcons";
 import { api } from "./api/client";
@@ -1530,6 +1530,7 @@ export default function App(){
   if(!user) return(
     <>
       {unauthRoute==="landing"?(
+        <Suspense fallback={<div className="route-loading" role="status" aria-label="Loading Wave"/>}>
         <LandingPage
           prices={prices}
           priceDir={priceDir}
@@ -1544,7 +1545,9 @@ export default function App(){
           onCycleTheme={cycleTheme}
           onNavigateAuth={(route,prefill)=>navigateUnauth(route,prefill)}
         />
+        </Suspense>
       ):(
+        <Suspense fallback={<div className="route-loading" role="status" aria-label="Loading secure account"/>}>
         <AuthViews
           routeView={unauthRoute}
           onChangeRoute={(next)=>navigateUnauth(next)}
@@ -1634,6 +1637,7 @@ export default function App(){
           regTurnstileKey={regTurnstileKey}
           onSubmitRegister={doRegister}
         />
+        </Suspense>
       )}
       {toast&&(
         <div role="status" aria-live="polite" className="wave-toast">
