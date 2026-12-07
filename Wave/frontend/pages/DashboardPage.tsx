@@ -83,7 +83,7 @@ export function DashboardPage({
   const displayedCoins = showWatchlist ? coinList.filter((c) => watchlist.includes(c.symbol)) : coinList;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="workspace-dashboard-page">
       {/* Live Market Ticker Strip */}
       <div
         className="plate"
