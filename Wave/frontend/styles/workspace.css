@@ -1716,3 +1716,115 @@ button, input, select, textarea { max-width: 100%; }
     font-size: clamp(1rem,5vw,1.28rem);
   }
 }
+
+
+/* Premium surface language shared by dashboard and inner workspace routes. */
+.product-main .workspace-dashboard-page .kpi-grid-4,
+.product-main.workspace-page-active .kpi-grid-4 {
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.product-main .workspace-dashboard-page .kpi-plate,
+.product-main.workspace-page-active .kpi-plate {
+  min-height: 116px;
+  padding: 16px 18px 16px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.product-main .workspace-dashboard-page .kpi-plate:hover,
+.product-main.workspace-page-active .kpi-plate:hover {
+  transform: none;
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+.product-main .workspace-dashboard-page .kpi-label,
+.product-main.workspace-page-active .kpi-label {
+  color: var(--ink-3);
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  font-size: .68rem;
+}
+.product-main .workspace-dashboard-page .kpi-value,
+.product-main.workspace-page-active .kpi-value {
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums;
+}
+.product-main .workspace-dashboard-page .plate,
+.product-main.workspace-page-active .plate {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: none;
+}
+.product-main .workspace-dashboard-page .plate-header,
+.product-main.workspace-page-active .plate-header {
+  min-height: 54px;
+  border-bottom: 1px solid var(--border);
+}
+.product-main .workspace-dashboard-page .plate-title,
+.product-main.workspace-page-active .plate-title {
+  font-size: .9rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.product-main .workspace-dashboard-page .plate-tag,
+.product-main.workspace-page-active .plate-tag {
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg-recessed);
+  color: var(--ink-2);
+  font-size: .67rem;
+}
+.product-main .workspace-dashboard-page .wave-table th,
+.product-main.workspace-page-active .wave-table th {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+}
+.product-main .workspace-dashboard-page .wave-table td,
+.product-main.workspace-page-active .wave-table td {
+  border-bottom: 1px solid var(--border);
+}
+.product-main .workspace-dashboard-page .wave-table tbody tr:last-child > *,
+.product-main.workspace-page-active .wave-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.product-main .workspace-dashboard-page .wave-table tbody tr:hover,
+.product-main.workspace-page-active .wave-table tbody tr:hover {
+  background: var(--surface-hover);
+}
+.product-main .workspace-dashboard-page .stock-card,
+.product-main.workspace-page-active .stock-card {
+  border-radius: 13px;
+  box-shadow: none;
+}
+@media (min-width: 768px) {
+  .product-main .workspace-dashboard-page .kpi-grid-4,
+  .product-main.workspace-page-active .kpi-grid-4 {
+    grid-template-columns: repeat(4,minmax(0,1fr));
+  }
+  .product-main .workspace-dashboard-page .kpi-plate:not(:last-child),
+  .product-main.workspace-page-active .kpi-plate:not(:last-child) {
+    margin-inline-end: 18px;
+  }
+}
+@media (max-width: 767px) {
+  .product-main .workspace-dashboard-page .kpi-grid-4,
+  .product-main.workspace-page-active .kpi-grid-4 {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    column-gap: 14px;
+  }
+  .product-main .workspace-dashboard-page .kpi-plate,
+  .product-main.workspace-page-active .kpi-plate {
+    min-height: 96px;
+    padding: 12px 0;
+    margin: 0;
+  }
+}
