@@ -165,7 +165,7 @@ export function Turnstile({ onVerify, onError, onLoad }: TurnstileProps) {
       <div
         ref={containerRef}
         className="turnstile-mount"
-        style={{ minHeight: 65, visibility: ready ? "visible" : "hidden" }}
+        style={{ minHeight: 65, visibility: "visible" }}
       />
     </div>
   );
