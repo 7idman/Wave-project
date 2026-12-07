@@ -1,7 +1,7 @@
 /**
  * Preserved Wave geometric brand logo and unified Lucide line icons.
  */
-import { type SVGProps } from "react";
+import { useId, type SVGProps } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -70,19 +70,39 @@ export function WaveLogo({
   className = "",
   ...rest
 }: SVGProps<SVGSVGElement> & { size?: number }) {
+  const gradientId = useId();
+
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 32 32"
+      viewBox="0 0 36 36"
       fill="none"
-      aria-hidden="true"
+      role="img"
+      aria-label="Wave"
       className={`wave-logo-mark ${className}`.trim()}
       {...rest}
     >
+      <defs>
+        <linearGradient id={gradientId} x1="4" y1="3" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#536DFF" />
+          <stop offset="1" stopColor="#20B9D6" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="33" height="33" rx="10.5" fill={`url(#${gradientId})`} />
       <path
-        d="M4.8 8.2c.7-.35 1.55-.06 1.9.64l4.12 8.22 3.52-7.3c.46-.96 1.82-.98 2.3-.04l3.64 7.16 4.04-8.06a1.43 1.43 0 0 1 2.56 1.28l-5.32 10.62c-.52 1.04-2.01 1.04-2.54 0l-3.64-7.16-3.54 7.34c-.5 1.03-1.97 1.05-2.5.02L4.16 10.12a1.43 1.43 0 0 1 .64-1.92Z"
-        fill="var(--ink)"
+        d="M7.1 13.1C9.5 13.1 9.9 22.9 12.6 22.9C15.2 22.9 15.5 13.1 18.1 13.1C20.7 13.1 21 22.9 23.6 22.9C26.1 22.9 26.5 13.1 29 13.1"
+        stroke="#FFFFFF"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M7.2 9.2H12.4"
+        stroke="#FFFFFF"
+        strokeOpacity=".5"
+        strokeWidth="1.7"
+        strokeLinecap="round"
       />
     </svg>
   );
