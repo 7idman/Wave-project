@@ -806,8 +806,8 @@
     opacity: 0;
     background: radial-gradient(
       420px circle at var(--tilt-mx, 50%) var(--tilt-my, 50%),
-      rgba(56, 201, 237, 0.16),
-      rgba(54, 217, 176, 0.06) 44%,
+      rgba(127, 127, 127, 0.12),
+      rgba(127, 127, 127, 0.04) 44%,
       transparent 72%
     );
     transition: opacity 220ms var(--ease-observatory);
@@ -1106,7 +1106,7 @@
     inline-size: 210px;
     block-size: 210px;
     border-radius: 50%;
-    border: 1px dashed rgba(56, 201, 237, 0.28);
+    border: 1px dashed rgba(127, 127, 127, 0.18);
     pointer-events: none;
     transform: perspective(600px) rotateX(64deg) rotateZ(0deg);
   }
@@ -1800,7 +1800,7 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: rgba(56, 201, 237, 0.1);
+    background: rgba(127, 127, 127, 0.06);
     border: 1px solid var(--border-strong);
   }
 
