@@ -26,8 +26,8 @@ type StockRefreshJob={id:number;source:"scheduled"|"admin";status:"pending"|"pro
 function AdminAvatar({name,avatarUrl}:{name:string;avatarUrl?:string}){
   const initials=(name||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
   return avatarUrl
-    ? <img src={avatarUrl} alt="" style={{width:32,height:32,borderRadius:"50%",objectFit:"cover",flexShrink:0}}/>
-    : <div style={{width:32,height:32,borderRadius:"50%",background:"var(--accent-soft)",color:"var(--accent-text)",border:"1px solid var(--border-strong)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,flexShrink:0}}>{initials}</div>;
+    ? <span className="avatar-frame" style={{width:32,height:32}}><img className="avatar-img" src={avatarUrl} alt=""/></span>
+    : <span className="avatar-frame" style={{width:32,height:32,fontSize:11}}>{initials}</span>;
 }
 const PERMS=["access_admin","manage_requests","manage_roles","manage_members","manage_announcements","ban_users"];
 const blankPerms=()=>Object.fromEntries(PERMS.map(p=>[p,false])) as Record<string,boolean>;

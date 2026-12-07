@@ -91,6 +91,7 @@ export function DashboardPage({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          flexWrap: mob ? "wrap" : "nowrap",
           gap: 12,
         }}
       >
@@ -99,15 +100,17 @@ export function DashboardPage({
             <TradingViewTicker colorTheme={theme === "Light" ? "light" : "dark"} />
           </ErrorBoundary>
         </div>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={() => nav("stocks")}
-        >
-          <ObservatoryIcons.BarChart3 size={14} aria-hidden="true" />
-          <span>Explore Stocks</span>
-          <ObservatoryIcons.ArrowRight size={14} aria-hidden="true" />
-        </button>
+        <div style={{ borderInlineStart: mob ? "none" : "1px solid var(--border)", paddingInlineStart: mob ? 0 : 12, flexShrink: 0 }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => nav("stocks")}
+          >
+            <ObservatoryIcons.BarChart3 size={14} aria-hidden="true" />
+            <span>Explore Stocks</span>
+            <ObservatoryIcons.ArrowRight size={14} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {/* Ruled KPI Strip */}

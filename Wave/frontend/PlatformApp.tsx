@@ -1468,9 +1468,11 @@ export default function App(){
   },[user]);
 
   const AvatarDisplay=({size=40,fontSize=15}:{size?:number;fontSize?:number})=>(
-    user?.avatarUrl
-      ?<img src={user.avatarUrl} style={{width:size,height:size,borderRadius:"50%",objectFit:"cover"}}/>
-      :<div className="av" style={{width:size,height:size,fontSize}}>{user?.initials}</div>
+    <span className="avatar-frame" style={{width:size,height:size,minWidth:size,minHeight:size,fontSize}}>
+      {user?.avatarUrl
+        ?<img className="avatar-img" src={user.avatarUrl} alt=""/>
+        :user?.initials}
+    </span>
   );
 
   /* Profile circle + dropdown — sits beside the balance chip in both topbars */
@@ -1483,7 +1485,7 @@ export default function App(){
       return()=>document.removeEventListener("mousedown",h);
     },[]);
     return <div ref={profileRef} className="product-profile">
-      <button type="button" className="product-profile-trigger" onClick={()=>setProfileOpen(o=>!o)} title={user?.name} aria-label="Profile menu" aria-expanded={profileOpen}>
+      <button type="button" className="product-profile-trigger" style={{width:size+2,height:size+2}} onClick={()=>setProfileOpen(o=>!o)} title={user?.name} aria-label="Profile menu" aria-expanded={profileOpen}>
         <AvatarDisplay size={size} fontSize={fontSize}/>
       </button>
       {profileOpen&&(
@@ -1527,6 +1529,7 @@ export default function App(){
     setAppSettings((p) => ({ ...p, theme: next }));
     toast2(`Theme switched to ${next}`);
   };
+  const WorkspaceThemeIcon = appSettings.theme === "Light" ? ObservatoryIcons.Sun : appSettings.theme === "Dark" ? ObservatoryIcons.Moon : ObservatoryIcons.Monitor;
 
   if(!user) return(
     <>
@@ -1659,11 +1662,10 @@ export default function App(){
       {/* Modals */}
       <Modal open={editOpen} onClose={()=>setEditOpen(false)} title="Edit Profile">
         <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:20}}>
-          <button type="button" onClick={()=>avatarInput.current?.click()} aria-label="Change profile avatar" style={{width:76,height:76,borderRadius:"50%",border:"2px solid var(--border-strong)",overflow:"hidden",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",background:"var(--accent-soft)",color:"var(--accent-text)",position:"relative"}}>
+          <button type="button" onClick={()=>avatarInput.current?.click()} aria-label="Change profile avatar" className="avatar-frame" style={{width:76,height:76,minWidth:76,minHeight:76,border:"2px solid var(--border-strong)",fontSize:22}}>
             {avatarPreview||user?.avatarUrl
-              ?<img src={avatarPreview||user?.avatarUrl} style={{width:"100%",height:"100%",objectFit:"cover"}} alt="Profile avatar"/>
-              :<span className="mono" style={{fontWeight:700,fontSize:22}}>{user?.initials}</span>
-            }
+              ?<img className="avatar-img" src={avatarPreview||user?.avatarUrl} alt="Profile avatar"/>
+              :user?.initials}
           </button>
           <div style={{display:"flex",flexDirection:"column",gap:6,alignItems:"flex-start"}}>
             <button type="button" className="btn btn-secondary btn-sm" onClick={()=>avatarInput.current?.click()}>
@@ -1867,38 +1869,40 @@ export default function App(){
             </button>
           )}
         </div>
-        <div className="ssec">Main</div>
-        {NAV.map(n=>(
-          <button type="button" key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
-            <span className="sicon"><AppIcon name={n.icon} size={17}/></span><span className="slabel">{n.label}</span>
+        <div className="sidebar-nav-scroll">
+          <div className="ssec">Main</div>
+          {NAV.map(n=>(
+            <button type="button" key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
+              <span className="sicon"><AppIcon name={n.icon} size={17}/></span><span className="slabel">{n.label}</span>
+            </button>
+          ))}
+          <div className="ssec">Wealth Services</div>
+          {SERVICE_NAV.map(n=>(
+            <button type="button" key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
+              <span className="sicon"><AppIcon name={n.icon} size={17}/></span><span className="slabel">{n.label}</span>
+            </button>
+          ))}
+          {isAdmin&&<>
+            <div className="ssec">Admin</div>
+            <button type="button" className={`sitem ${page==="admin"?"active":""}`} onClick={()=>nav("admin")} aria-current={page==="admin"?"page":undefined} aria-label="Admin Center" title={sbCollapsed?"Admin Center":undefined}>
+              <span className="sicon"><AppIcon name="plus" size={17}/></span><span className="slabel">Admin Center</span>
+            </button>
+          </>}
+          <div className="ssec">Account</div>
+          <button type="button" className={`sitem ${page==="settings"?"active":""}`} onClick={()=>nav("settings")} aria-current={page==="settings"?"page":undefined} aria-label="Settings" title={sbCollapsed?"Settings":undefined}>
+            <span className="sicon"><AppIcon name="settings" size={17}/></span><span className="slabel">Settings</span>
           </button>
-        ))}
-        <div className="ssec">Wealth Services</div>
-        {SERVICE_NAV.map(n=>(
-          <button type="button" key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
-            <span className="sicon"><AppIcon name={n.icon} size={17}/></span><span className="slabel">{n.label}</span>
+          <button type="button" className={`sitem ${page==="notifications"?"active":""}`} onClick={()=>nav("notifications")} aria-current={page==="notifications"?"page":undefined} style={{position:"relative"}} aria-label="Notifications" title={sbCollapsed?"Notifications":undefined}>
+            <span className="sicon">
+              <ObservatoryIcons.Bell size={17} aria-hidden="true"/>
+            </span>
+            <span className="slabel">Notifications</span>
+            {(siteUpdates.length>0||activities.length>0)&&<span className="unread-dot" aria-label="Recent updates available"/>}
           </button>
-        ))}
-        {isAdmin&&<>
-          <div className="ssec">Admin</div>
-          <button type="button" className={`sitem ${page==="admin"?"active":""}`} onClick={()=>nav("admin")} aria-current={page==="admin"?"page":undefined} aria-label="Admin Center" title={sbCollapsed?"Admin Center":undefined}>
-            <span className="sicon"><AppIcon name="plus" size={17}/></span><span className="slabel">Admin Center</span>
-          </button>
-        </>}
-        <div className="ssec">Account</div>
-        <button type="button" className={`sitem ${page==="settings"?"active":""}`} onClick={()=>nav("settings")} aria-current={page==="settings"?"page":undefined} aria-label="Settings" title={sbCollapsed?"Settings":undefined}>
-          <span className="sicon"><AppIcon name="settings" size={17}/></span><span className="slabel">Settings</span>
-        </button>
-        <button type="button" className={`sitem ${page==="notifications"?"active":""}`} onClick={()=>nav("notifications")} aria-current={page==="notifications"?"page":undefined} style={{position:"relative"}} aria-label="Notifications" title={sbCollapsed?"Notifications":undefined}>
-          <span className="sicon">
-            <ObservatoryIcons.Bell size={17} aria-hidden="true"/>
-          </span>
-          <span className="slabel">Notifications</span>
-          {(siteUpdates.length>0||activities.length>0)&&<span className="unread-dot" aria-label="Recent updates available"/>}
-        </button>
+        </div>
         <div className="sbot">
           <div className="suser">
-            <button type="button" onClick={()=>nav("settings")} style={{display:"flex",alignItems:"center",gap:10,flex:1,minWidth:0,textAlign:"start"}} aria-label="Open profile settings">
+            <button type="button" className="suser-trigger" onClick={()=>nav("settings")} aria-label="Open profile settings" title={sbCollapsed?user.name:undefined}>
               <AvatarDisplay size={32} fontSize={12}/>
               <div className="slabel" style={{flex:1,minWidth:0}}><div className="suname">{user.name}</div><div className="suemail">{user.email}</div></div>
             </button>
@@ -1925,6 +1929,9 @@ export default function App(){
             <WaveLogo size={22}/><div className="mlogo">Wave</div>
           </div>
           <div className="mobile-topbar-actions">
+            <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
+              <WorkspaceThemeIcon size={15} aria-hidden="true"/>
+            </button>
             <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={`Total balance: ${cur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${cur(port.totalValue)}. Add funds.`}><span>Balance</span><strong>{compactCur(port.totalValue)}</strong></button>
             <ProfileMenu size={30} fontSize={12}/>
           </div>
@@ -1970,6 +1977,9 @@ export default function App(){
             </div>
           </div>
           <div className="product-topbar-actions">
+            <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
+              <WorkspaceThemeIcon size={16} aria-hidden="true"/>
+            </button>
             <button type="button" className="tchip balance-chip dashboard-total-balance" onClick={goToDeposit} title="Add funds or view your cash balance">
               <span className="text-secondary">Total balance</span><strong>{cur(port.totalValue)}</strong>
             </button>
@@ -2694,9 +2704,7 @@ export default function App(){
                 </div>
                 <div className="kpi-label" style={{marginBottom:6}}>Account</div>
                 <div style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0 14px"}}>
-                  <div style={{width:36,height:36,borderRadius:"50%",background:"var(--accent-soft)",border:"1px solid var(--border-strong)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:13,color:"var(--accent-text)",overflow:"hidden",flexShrink:0}}>
-                    {user?.avatarUrl?<img src={user.avatarUrl} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:user?.initials}
-                  </div>
+                  <AvatarDisplay size={36} fontSize={13}/>
                   <div><div style={{fontWeight:600,color:"var(--ink)"}}>{user?.name}</div><div className="text-secondary" style={{fontSize:12}}>{user?.email}</div></div>
                 </div>
                 {[["Request ID",`#${depositReceipt.requestId}`],["Submitted",new Date(depositReceipt.timestamp).toLocaleString()],["Amount",cur(depositReceipt.amount)]].map(([k,v])=>(
@@ -2988,7 +2996,7 @@ export default function App(){
             {/* Profile banner */}
             <div className="surface-panel">
               <div className="settings-profile-head">
-                <button type="button" onClick={()=>{setEditName(user.name);setAvatarPreview(null);setEditOpen(true);}} aria-label="Edit profile avatar" style={{borderRadius:"50%",border:"2px solid var(--border-strong)",lineHeight:0}}>
+                <button type="button" onClick={()=>{setEditName(user.name);setAvatarPreview(null);setEditOpen(true);}} aria-label="Edit profile avatar" style={{padding:0,borderRadius:"50%",border:"2px solid var(--border-strong)",lineHeight:0,flexShrink:0}}>
                   <AvatarDisplay size={68} fontSize={24}/>
                 </button>
                 <div style={{flex:1}}>

@@ -64,6 +64,7 @@
   button {
     background: none;
     border: 0;
+    padding: 0;
     cursor: pointer;
     touch-action: manipulation;
   }
@@ -521,6 +522,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: 20px;
+    box-shadow: var(--shadow-xs);
     min-inline-size: 0;
   }
 
@@ -528,6 +530,7 @@
     background-color: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
     overflow: hidden;
     min-inline-size: 0;
   }
@@ -1007,7 +1010,40 @@
     line-height: 1.5;
   }
 
-  /* ── Asset Badges & Brand Mark ───────────────────────────────────────── */
+  /* ── Asset Badges, Circular Avatars & Brand Mark ───────────────────── */
+  .avatar-frame {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    overflow: hidden;
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
+    font-family: var(--font-sans);
+    font-weight: 600;
+    outline: 1px solid rgba(21, 21, 21, 0.08);
+    outline-offset: -1px;
+    user-select: none;
+  }
+
+  :root[data-theme="dark"] .avatar-frame {
+    outline-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .avatar-img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    min-inline-size: 100%;
+    min-block-size: 100%;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 50%;
+  }
+
   .stock-logo,
   .coin-icon-circle {
     display: inline-flex;
