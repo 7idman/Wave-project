@@ -1576,3 +1576,143 @@ button, input, select, textarea { max-width: 100%; }
   flex-direction: column;
   gap: clamp(18px,2.4vw,30px);
 }
+
+
+/* --------------------------------------------------------------------------
+   Authenticated workspace refinement
+   Shared route contract: every secondary page inherits the active theme,
+   a fluid content width, and responsive layout constraints.
+   -------------------------------------------------------------------------- */
+.product-main.workspace-page-active {
+  background: var(--bg);
+  color: var(--ink);
+  color-scheme: inherit;
+  padding-block: clamp(18px, 2.2vw, 32px) 48px;
+}
+.product-main.workspace-page-active > * {
+  min-width: 0;
+}
+.product-main.workspace-page-active > .workspace-page,
+.product-main.workspace-page-active > .workspace-admin-page,
+.product-main.workspace-page-active > .workspace-settings-page,
+.product-main.workspace-page-active > .page-wrap {
+  width: min(100%, 1480px);
+  margin-inline: auto;
+}
+.product-main.workspace-page-active :where(.plate,.gcard,.kpi-plate,.stock-card,.holding-plate,.coin-detail-head) {
+  color: var(--ink);
+  background-color: var(--surface);
+  border-color: var(--border);
+}
+/* Quieter Apple/Google-like surfaces: hierarchy comes from spacing and type,
+   not a stack of identical floating cards. */
+.product-main.workspace-page-active > .workspace-page > .plate,
+.product-main.workspace-page-active > .page-wrap > .plate,
+.product-main.workspace-page-active .workspace-settings-page > .plate,
+.product-main.workspace-page-active .workspace-notifications-page > .plate {
+  box-shadow: none;
+}
+.product-main.workspace-page-active .plate-header {
+  background: transparent;
+}
+.product-main.workspace-page-active :where(h1,h2,h3,.ttl,.stitle) {
+  color: var(--ink);
+  text-wrap: balance;
+}
+.product-main.workspace-page-active :where(p,.muted,.admin-note,.kpi-label) {
+  color: var(--ink-2);
+}
+.product-main.workspace-page-active :where(input,select,textarea,.inp,.sel) {
+  color: var(--ink);
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+}
+.product-main.workspace-page-active :where(input,select,textarea,.inp,.sel)::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.product-main.workspace-page-active :where(.grid-main-aside,.grid-2-col,.grid-3-col,.tgrid,.admin-grid,.settings-grid,.admin-form-grid) {
+  min-width: 0;
+}
+.product-main.workspace-page-active :where(.grid-main-aside,.tgrid) > *,
+.product-main.workspace-page-active :where(.grid-2-col,.grid-3-col,.admin-grid,.settings-grid,.admin-form-grid) > * {
+  min-width: 0;
+}
+.product-main.workspace-page-active :where(.table-wrapper,.admin-table-wrap,.txwrap,.table-wrap) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.product-main.workspace-page-active :where(.chart-wrap,.recharts-responsive-container,.recharts-wrapper) {
+  min-width: 0;
+  max-width: 100%;
+}
+.product-main.workspace-page-active :where(img,svg,canvas,video) {
+  max-width: 100%;
+}
+.product-main.workspace-page-active :where(button,a,input,select,textarea) {
+  touch-action: manipulation;
+}
+@media (max-width: 1100px) {
+  .product-main.workspace-page-active {
+    padding-inline: 20px;
+  }
+  .product-main.workspace-page-active :where(.grid-main-aside,.tgrid) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .product-main.workspace-page-active :where(.grid-3-col,.admin-grid) {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@media (max-width: 767px) {
+  .product-main.workspace-page-active {
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom,0px));
+  }
+  .product-main.workspace-page-active > .workspace-page,
+  .product-main.workspace-page-active > .workspace-admin-page,
+  .product-main.workspace-page-active > .workspace-settings-page,
+  .product-main.workspace-page-active > .page-wrap {
+    width: 100%;
+    margin: 0;
+  }
+  .product-main.workspace-page-active :where(.grid-2-col,.grid-3-col,.admin-grid,.settings-grid,.admin-form-grid) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .product-main.workspace-page-active :where(.plate,.gcard) {
+    max-width: 100%;
+  }
+  .product-main.workspace-page-active .admin-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .product-main.workspace-page-active :where(.plate-header,.stocks-page-heading,.coin-detail-head,.admin-banner) {
+    flex-wrap: wrap;
+  }
+  .product-main.workspace-page-active :where(.admin-tabs,.filter-row,.toolbar-row) {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+  .product-main.workspace-page-active :where(.admin-table,.wave-table) {
+    min-width: 620px;
+  }
+  .product-main.workspace-page-active .wave-table-responsive {
+    min-width: 0;
+  }
+}
+@media (max-width: 420px) {
+  .product-main.workspace-page-active {
+    padding-inline: 11px;
+  }
+  .product-main.workspace-page-active :where(.kpi-grid-4,.grid-3-col,.admin-grid) {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 9px;
+  }
+  .product-main.workspace-page-active .kpi-plate {
+    padding: 12px;
+  }
+  .product-main.workspace-page-active .kpi-value {
+    font-size: clamp(1rem,5vw,1.28rem);
+  }
+}
