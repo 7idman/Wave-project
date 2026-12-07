@@ -3361,3 +3361,10 @@
     box-shadow: none !important;
   }
 }
+
+
+/* A quiet, stable route boundary while on-demand page chunks are fetched. */
+.route-loading {
+  min-height: 100dvh;
+  background: var(--bg);
+}
