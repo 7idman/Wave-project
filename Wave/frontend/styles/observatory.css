@@ -3316,3 +3316,48 @@
     }
   }
 }
+
+
+/* Mobile loading: immediate, quiet and native-feeling. No animated skeletons. */
+@media (max-width: 767px) {
+  .app.app-loading {
+    min-height: 100svh;
+    min-height: 100dvh;
+    padding: max(20px, env(safe-area-inset-top,0px)) 20px max(20px, env(safe-area-inset-bottom,0px));
+    background: var(--bg);
+  }
+  .app.app-loading .loading-shell {
+    width: min(100%, 320px);
+    padding: 0;
+    gap: 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .app.app-loading .loading-wordmark {
+    gap: 5px;
+    font-size: 1.18rem;
+    letter-spacing: -.045em;
+    font-weight: 650;
+  }
+  .app.app-loading .loading-preview {
+    display: none !important;
+  }
+  .app.app-loading .loading-copy {
+    justify-content: center;
+    margin: 0;
+    color: var(--ink-2);
+    font-size: .82rem;
+    line-height: 1.4;
+  }
+  .app.app-loading .loading-status-dot {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 6px;
+    border-radius: 50%;
+    background: var(--signal-teal);
+    animation: none !important;
+    box-shadow: none !important;
+  }
+}
