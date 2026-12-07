@@ -68,20 +68,20 @@ export function NotificationsPage({
   };
 
   return (
-    <div className="workspace-page workspace-notifications-page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="workspace-content-frame workspace-notifications-page">
       <div className="grid-2-col">
         {/* Alert Channels */}
-        <div className="plate">
-          <div className="plate-header">
-            <h2 className="plate-title">Alert Channels</h2>
+        <div className="surface-panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Alert Channels</h2>
             <ObservatoryIcons.Bell size={16} aria-hidden="true" />
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div>
+            <div className="setting-row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>Security & Sign-In Alerts</div>
-                <div className="muted" style={{ fontSize: 12 }}>
+                <div className="setting-label">Security &amp; Sign-In Alerts</div>
+                <div className="setting-desc">
                   Email notice on unrecognized sessions and IP shifts
                 </div>
               </div>
@@ -92,10 +92,10 @@ export function NotificationsPage({
               />
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <div className="setting-row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>Order & Execution Receipts</div>
-                <div className="muted" style={{ fontSize: 12 }}>
+                <div className="setting-label">Order &amp; Execution Receipts</div>
+                <div className="setting-desc">
                   Confirmations when spot, auto-invest, or transfer fills clear
                 </div>
               </div>
@@ -106,10 +106,10 @@ export function NotificationsPage({
               />
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <div className="setting-row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>Balance & Custody Push</div>
-                <div className="muted" style={{ fontSize: 12 }}>
+                <div className="setting-label">Balance &amp; Custody Push</div>
+                <div className="setting-desc">
                   Browser push notices for deposits and withdrawals
                 </div>
               </div>
@@ -124,10 +124,10 @@ export function NotificationsPage({
             </div>
 
             {isAdmin && (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <div className="setting-row">
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>Admin Queue Push</div>
-                  <div className="muted" style={{ fontSize: 12 }}>
+                  <div className="setting-label">Admin Queue Push</div>
+                  <div className="setting-desc">
                     Real-time alert when member verification or funding awaits review
                   </div>
                 </div>
@@ -142,7 +142,7 @@ export function NotificationsPage({
               </div>
             )}
 
-            <div style={{ paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+            <div style={{ paddingTop: 14, borderTop: "1px solid var(--border)" }}>
               <button type="button" className="btn btn-primary btn-sm" onClick={onManagePriceAlerts}>
                 <ObservatoryIcons.SlidersHorizontal size={14} aria-hidden="true" />
                 <span>Manage Target Price Alerts</span>
@@ -152,10 +152,10 @@ export function NotificationsPage({
         </div>
 
         {/* Platform Bulletins */}
-        <div className="plate">
-          <div className="plate-header">
-            <h2 className="plate-title">Platform Advisories</h2>
-            <span className="plate-tag">{siteUpdates.length} Posted</span>
+        <div className="surface-panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Platform Advisories</h2>
+            <span className="meta-tag">{siteUpdates.length} Posted</span>
           </div>
           {notificationLoading ? (
             <PanelLoading rows={3} label="Loading platform updates" />
@@ -166,16 +166,16 @@ export function NotificationsPage({
               description="System release notes and maintenance bulletins appear here."
             />
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div>
               {siteUpdates.map((u) => (
-                <div key={u.id} style={{ paddingBottom: 10, borderBottom: "1px solid var(--border)" }}>
+                <div key={u.id} className="activity-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                    <strong style={{ fontSize: 14 }}>{u.title}</strong>
-                    <span className="muted mono" style={{ fontSize: 11 }}>
+                    <strong style={{ fontSize: 14, color: "var(--ink)" }}>{u.title}</strong>
+                    <span className="text-secondary mono" style={{ fontSize: 12 }}>
                       {new Date(u.created_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+                  <p className="text-secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>
                     {u.body}
                   </p>
                 </div>
@@ -185,11 +185,11 @@ export function NotificationsPage({
         </div>
       </div>
 
-      {/* Recent Account Activity — Fixed missing empty state */}
-      <div className="plate">
-        <div className="plate-header">
-          <h2 className="plate-title">Recent Account Events</h2>
-          <span className="plate-tag">{activities.length} Events</span>
+      {/* Recent Account Activity */}
+      <div className="surface-panel">
+        <div className="panel-header">
+          <h2 className="panel-title">Recent Account Events</h2>
+          <span className="meta-tag">{activities.length} Events</span>
         </div>
         {notificationLoading ? (
           <PanelLoading rows={3} label="Loading recent account activity" />
@@ -200,30 +200,20 @@ export function NotificationsPage({
             description="Your orders, deposits, profile edits, and alert triggers will appear in chronological order."
           />
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div>
             {activities.map((a) => (
-              <div
-                key={a.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  padding: "10px 0",
-                  borderBottom: "1px solid var(--border)",
-                }}
-              >
+              <div key={a.id} className="activity-row">
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <ActivityGlyph type={a.type} />
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>{a.label}</div>
-                    <div className="muted mono" style={{ fontSize: 11 }}>
+                    <div style={{ fontWeight: 600, fontSize: 14, color: "var(--ink)" }}>{a.label}</div>
+                    <div className="text-secondary mono" style={{ fontSize: 12 }}>
                       {new Date(a.created_at).toLocaleString()}
                     </div>
                   </div>
                 </div>
                 {a.amount ? (
-                  <span className="mono" style={{ fontWeight: 600 }}>
+                  <span className="mono" style={{ fontWeight: 600, color: "var(--ink)" }}>
                     ${Number(a.amount).toLocaleString()}
                   </span>
                 ) : null}
@@ -234,9 +224,9 @@ export function NotificationsPage({
       </div>
 
       {/* Active Sessions */}
-      <div className="plate" style={{ padding: 0, overflow: "hidden" }}>
-        <div className="plate-header" style={{ padding: "16px 20px", margin: 0 }}>
-          <h2 className="plate-title">Active Devices &amp; Sessions</h2>
+      <div className="surface-panel-flush">
+        <div className="panel-header">
+          <h2 className="panel-title">Active Devices &amp; Sessions</h2>
           <button type="button" className="btn btn-danger-ghost btn-sm" onClick={onLogout}>
             Sign Out This Device
           </button>
@@ -246,7 +236,7 @@ export function NotificationsPage({
             <EmptyState compact title="No active sessions found" description="Sign in again to register this device." />
           </div>
         ) : (
-          <div className="table-wrapper" style={{ border: 0 }}>
+          <div className="table-wrapper" tabIndex={0} role="region" aria-label="Authenticated device sessions">
             <table className="wave-table wave-table-responsive">
               <caption>Authenticated device sessions</caption>
               <thead>
@@ -264,14 +254,14 @@ export function NotificationsPage({
                       <span style={{ fontWeight: 600 }}>{s.device}</span>{" "}
                       {s.current && <span className="status-pill status-pill-ok">Current</span>}
                     </th>
-                    <td data-label="Signed In" className="mono" style={{ fontSize: 12 }}>
+                    <td data-label="Signed In" className="text-secondary mono" style={{ fontSize: 12 }}>
                       {new Date(s.login_at).toLocaleString()}
                     </td>
                     <td data-label="Trust">
                       {s.trusted ? (
                         <span className="status-pill status-pill-ok">Trusted</span>
                       ) : (
-                        <span className="status-pill">Standard</span>
+                        <span className="meta-tag">Standard</span>
                       )}
                     </td>
                     <td data-label="Actions">

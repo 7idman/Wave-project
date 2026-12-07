@@ -35,7 +35,7 @@ export function AnimatedStat({ value, format }: { value: number; format: (n: num
       return;
     }
 
-    const duration = 360;
+    const duration = 320;
     const t0 = performance.now();
     const tick = (now: number) => {
       const progress = Math.min(1, (now - t0) / duration);
@@ -131,20 +131,20 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
           >
             <defs>
               <linearGradient id={`balGrad-${gradId}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--signal-teal)" stopOpacity={0.28} />
-                <stop offset="100%" stopColor="var(--signal-teal)" stopOpacity={0.01} />
+                <stop offset="0%" stopColor="var(--chart-primary)" stopOpacity={0.18} />
+                <stop offset="100%" stopColor="var(--chart-primary)" stopOpacity={0.01} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--caliper-grid)" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="date"
-              tick={{ fill: "var(--ink-3)", fontSize: 11, fontFamily: "var(--font-mono)" }}
+              tick={{ fill: "var(--chart-axis)", fontSize: 11, fontFamily: "var(--font-mono)" }}
               axisLine={{ stroke: "var(--border)" }}
               tickLine={false}
               minTickGap={24}
             />
             <YAxis
-              tick={{ fill: "var(--ink-3)", fontSize: 11, fontFamily: "var(--font-mono)" }}
+              tick={{ fill: "var(--chart-axis)", fontSize: 11, fontFamily: "var(--font-mono)" }}
               axisLine={false}
               tickLine={false}
               width={64}
@@ -157,9 +157,10 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
                 return (
                   <div
                     style={{
-                      background: "var(--surface-raised)",
+                      background: "var(--surface)",
                       border: "1px solid var(--border-strong)",
                       borderRadius: "var(--radius-sm)",
+                      boxShadow: "var(--shadow-sm)",
                       padding: "8px 12px",
                       fontSize: 12,
                       color: "var(--ink)",
@@ -178,7 +179,7 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
             <Area
               type="monotone"
               dataKey="balance"
-              stroke="var(--signal-teal)"
+              stroke="var(--chart-primary)"
               strokeWidth={2}
               fill={`url(#balGrad-${gradId})`}
               isAnimationActive={false}
@@ -193,26 +194,26 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
 export function TerminalChart({ data, symbol }: { data: ChartPt[]; symbol: string }) {
   const chartId = useId().replace(/:/g, "");
   const isPositive = data.length < 2 || data[data.length - 1].v >= data[0].v;
-  const strokeColor = isPositive ? "var(--signal-teal)" : "var(--signal-vermilion)";
+  const strokeColor = isPositive ? "var(--success)" : "var(--error)";
 
   return (
-    <div style={{ inlineSize: "100%", blockSize: 280 }} aria-label={`${symbol} historical chart`}>
+    <div style={{ inlineSize: "100%", blockSize: 270 }} aria-label={`${symbol} historical chart`}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id={`termGrad-${chartId}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={strokeColor} stopOpacity={0.24} />
+              <stop offset="0%" stopColor={strokeColor} stopOpacity={0.16} />
               <stop offset="100%" stopColor={strokeColor} stopOpacity={0.01} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--caliper-grid)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="t" hide />
           <YAxis
             domain={["auto", "auto"]}
             width={68}
             axisLine={false}
             tickLine={false}
-            tick={{ fill: "var(--ink-3)", fontSize: 11, fontFamily: "var(--font-mono)" }}
+            tick={{ fill: "var(--chart-axis)", fontSize: 11, fontFamily: "var(--font-mono)" }}
             tickFormatter={(v) =>
               v >= 1000 ? `$${Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 })}` : `$${Number(v).toFixed(2)}`
             }
@@ -222,7 +223,7 @@ export function TerminalChart({ data, symbol }: { data: ChartPt[]; symbol: strin
             type="monotone"
             dataKey="v"
             stroke={strokeColor}
-            strokeWidth={2.2}
+            strokeWidth={2}
             fill={`url(#termGrad-${chartId})`}
             isAnimationActive={false}
           />
@@ -233,7 +234,7 @@ export function TerminalChart({ data, symbol }: { data: ChartPt[]; symbol: strin
 }
 
 export function MarketSparkline({ data, positive }: { data: ChartPt[]; positive: boolean }) {
-  const strokeColor = positive ? "var(--signal-teal)" : "var(--signal-vermilion)";
+  const strokeColor = positive ? "var(--success)" : "var(--error)";
   return (
     <div style={{ inlineSize: 96, blockSize: 34 }}>
       <ResponsiveContainer width="100%" height="100%">

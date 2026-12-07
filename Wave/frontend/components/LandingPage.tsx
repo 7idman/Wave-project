@@ -6,7 +6,6 @@ import { CoinIcon } from "./PlatformPrimitives";
 import { StockLogo } from "./StockLogo";
 import { HydrographicPlot } from "./HydrographicPlot";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
-import { Tilt3DSurface } from "./Tilt3DSurface";
 
 const FEATURED_STOCKS = [
   { symbol: "NVDA", name: "NVIDIA Corp." },
@@ -41,8 +40,6 @@ interface LandingPageProps {
   ) => void;
 }
 
-
-
 const LANDING_FAQS = [
   {
     q: "How does Wave hold digital assets and U.S. equities on one ledger?",
@@ -59,6 +56,27 @@ const LANDING_FAQS = [
   {
     q: "Which languages and local display currencies are supported?",
     a: "You can switch across 20 languages (including full right-to-left Arabic layout) and 5 display currencies (USD, EUR, GBP, NGN, BTC) from both the navigation drawer and account settings.",
+  },
+];
+
+const MEMBER_QUOTES = [
+  {
+    quote:
+      "Having settled cash, crypto spot positions, and U.S. equity tracking in a single clean ledger cut out three separate tabs from my weekly routine.",
+    author: "Avery M.",
+    role: "Multi-asset investor",
+  },
+  {
+    quote:
+      "Pre-trade fee previews and exact order totals mean there is never any guesswork before confirming a buy, sell, or withdrawal.",
+    author: "Jordan L.",
+    role: "Active trader",
+  },
+  {
+    quote:
+      "Weekly Auto-Invest plans run consistently in the background, and session management makes checking active devices effortless.",
+    author: "Samira K.",
+    role: "Long-term builder",
   },
 ];
 
@@ -113,6 +131,7 @@ export function LandingPage({
   const [tickerPaused, setTickerPaused] = useState(false);
   const [weeklyAmount, setWeeklyAmount] = useState(250);
   const [simPreset, setSimPreset] = useState<keyof typeof SIMULATOR_PRESETS>("balanced");
+
   const coinList = Object.values(COINS);
   const modeAssets = calcMode === "crypto" ? coinList : FEATURED_STOCKS;
   const activeCalcSymbol = modeAssets.some((a) => a.symbol === calcAsset)
@@ -190,9 +209,8 @@ export function LandingPage({
         Skip to main content
       </a>
 
-      {/* Floating Pill Dock Header — Clean Mobile-First Collapse */}
-      <header className="spatial-header-wrap">
-        <div className="spatial-pill-nav">
+      <header className="landing-header">
+        <div className="landing-header-inner">
           <a
             href="#top"
             className="brand-lockup"
@@ -201,18 +219,18 @@ export function LandingPage({
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           >
-            <WaveLogo size={28} />
-            <span className="brand-wordmark">WAVE</span>
+            <WaveLogo size={26} />
+            <span className="brand-wordmark">Wave</span>
           </a>
 
           <nav aria-label="Primary" className="landing-nav-links">
-            <a href="#bento" className="landing-nav-link">
+            <a href="#capabilities" className="landing-nav-link">
               How it works
             </a>
             <a href="#markets" className="landing-nav-link">
               Markets
             </a>
-            <a href="#bento" className="landing-nav-link">
+            <a href="#capabilities" className="landing-nav-link">
               Security
             </a>
             <a href="#faq" className="landing-nav-link">
@@ -228,7 +246,7 @@ export function LandingPage({
               aria-label={`Theme: ${theme}. Activate to switch theme.`}
               title={`Theme: ${theme}`}
             >
-              <ThemeIcon size={15} aria-hidden="true" />
+              <ThemeIcon size={14} aria-hidden="true" />
               <span className="theme-btn-text">{theme}</span>
             </button>
 
@@ -238,7 +256,7 @@ export function LandingPage({
               </label>
               <select
                 id="landing-lang"
-                className="util-pill-select"
+                className="util-select"
                 value={language}
                 onChange={(e) => onChangeLanguage(e.target.value)}
               >
@@ -254,7 +272,7 @@ export function LandingPage({
               </label>
               <select
                 id="landing-curr"
-                className="util-pill-select"
+                className="util-select"
                 value={currencyCode}
                 onChange={(e) => onChangeCurrency(e.target.value)}
               >
@@ -275,7 +293,7 @@ export function LandingPage({
             </button>
             <button
               type="button"
-              className="btn btn-primary btn-sm header-cta-pill"
+              className="btn btn-primary btn-sm"
               onClick={() => onNavigateAuth("signup")}
             >
               Open Account
@@ -289,9 +307,9 @@ export function LandingPage({
               onClick={() => setMobileMenuOpen((v) => !v)}
             >
               {mobileMenuOpen ? (
-                <ObservatoryIcons.X size={18} aria-hidden="true" />
+                <ObservatoryIcons.X size={17} aria-hidden="true" />
               ) : (
-                <ObservatoryIcons.Menu size={18} aria-hidden="true" />
+                <ObservatoryIcons.Menu size={17} aria-hidden="true" />
               )}
             </button>
           </div>
@@ -300,16 +318,16 @@ export function LandingPage({
         {mobileMenuOpen && (
           <nav aria-label="Mobile navigation" className="landing-mobile-drawer">
             <div className="mobile-drawer-links">
-              <a href="#bento" onClick={() => setMobileMenuOpen(false)}>
+              <a href="#capabilities" className="mobile-drawer-link" onClick={() => setMobileMenuOpen(false)}>
                 How it works
               </a>
-              <a href="#markets" onClick={() => setMobileMenuOpen(false)}>
+              <a href="#markets" className="mobile-drawer-link" onClick={() => setMobileMenuOpen(false)}>
                 Live Markets
               </a>
-              <a href="#bento" onClick={() => setMobileMenuOpen(false)}>
+              <a href="#capabilities" className="mobile-drawer-link" onClick={() => setMobileMenuOpen(false)}>
                 Security
               </a>
-              <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
+              <a href="#faq" className="mobile-drawer-link" onClick={() => setMobileMenuOpen(false)}>
                 Questions &amp; Custody
               </a>
             </div>
@@ -320,7 +338,7 @@ export function LandingPage({
                 className="btn btn-secondary btn-full"
                 onClick={onCycleTheme}
               >
-                <ThemeIcon size={16} aria-hidden="true" />
+                <ThemeIcon size={15} aria-hidden="true" />
                 <span>Theme: {theme}</span>
               </button>
 
@@ -384,18 +402,17 @@ export function LandingPage({
       </header>
 
       <main id="landing-main">
-        {/* Full-Bleed WebGL Kinetic Shader Stage + Asymmetric Bento Hero Constellation */}
-        <section id="top" className="spatial-hero-stage" aria-labelledby="hero-h1">
-
-          <div className="spatial-hero-inner">
-            <div className="hero-statement-bar gsap-hero-reveal">
+        {/* Hero */}
+        <section id="top" className="landing-hero" aria-labelledby="hero-h1">
+          <div className="landing-container">
+            <div className="hero-header-grid">
               <h1 id="hero-h1" className="hero-display-title">
                 One account for crypto and U.S. stocks.
               </h1>
 
-              <div className="hero-statement-aside">
+              <div className="hero-aside-copy">
                 <p className="hero-lead-copy">
-                  Buy, sell and track digital assets and U.S. equities from a single account.
+                  Buy, sell, and track digital assets and U.S. equities from a single settled ledger with transparent pre-trade fee previews.
                 </p>
                 <div className="hero-cta-cluster">
                   <button
@@ -413,13 +430,10 @@ export function LandingPage({
               </div>
             </div>
 
-            {/* Asymmetric 3-Tile Interlocking Figma Hero Bento Trio */}
-            <div className="hero-bento-trio">
-              {/* Tile 1: 3D Harmonic Waveform Specimen */}
-              <Tilt3DSurface className="bento-tile bento-waveform gsap-hero-reveal" intensity={3.2}>
-                <span className="hero-3d-orbit-ring" aria-hidden="true" />
-                <div className="bento-tile-head">
-                  <span className="bento-title-sm">Market overview</span>
+            <div className="hero-workspace-preview">
+              <div className="hero-preview-panel">
+                <div className="hero-preview-head">
+                  <span className="hero-preview-label">Market Momentum Comparison</span>
                   <span className="status-pill status-pill-ok">Live Feed</span>
                 </div>
                 <HydrographicPlot
@@ -441,529 +455,536 @@ export function LandingPage({
                     setCalcAsset(sym);
                   }}
                 />
-              </Tilt3DSurface>
+              </div>
 
-              {/* Tile 2: Instant Order Calculator Capsule */}
-              <Tilt3DSurface className="bento-tile bento-order-ticket gsap-hero-reveal" intensity={4.5}>
-                <h2 className="calc-heading">Estimate a trade</h2>
+              <div className="hero-preview-panel">
+                <div>
+                  <h2 className="calc-heading">Estimate a trade</h2>
 
-                <div className="calc-mode-tabs" role="tablist" aria-label="Market class">
+                  <div className="calc-mode-tabs" role="tablist" aria-label="Market class">
+                    <button
+                      type="button"
+                      role="tab"
+                      className="calc-mode-tab"
+                      aria-selected={calcMode === "crypto"}
+                      onClick={() => {
+                        setCalcMode("crypto");
+                        setCalcAsset(coinList[0]?.symbol || "BTC");
+                      }}
+                    >
+                      Buy Crypto
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      className="calc-mode-tab"
+                      aria-selected={calcMode === "stocks"}
+                      onClick={() => {
+                        setCalcMode("stocks");
+                        setCalcAsset(FEATURED_STOCKS[0]?.symbol || "NVDA");
+                      }}
+                    >
+                      U.S. Stocks
+                    </button>
+                  </div>
+
+                  <div className="calc-field-row">
+                    <label htmlFor="calc-fiat-amount" className="visually-hidden">
+                      Order amount in {currencyCode}
+                    </label>
+                    <input
+                      id="calc-fiat-amount"
+                      type="text"
+                      inputMode="decimal"
+                      className="calc-amount-input"
+                      value={calcAmount}
+                      onChange={(e) => setCalcAmount(e.target.value)}
+                      aria-label={`Amount in ${currencyCode}`}
+                    />
+                    <span className="calc-currency-tag">{currencyCode}</span>
+                  </div>
+
+                  <div className="calc-field-row">
+                    <label htmlFor="calc-asset-picker" className="visually-hidden">
+                      Select Asset
+                    </label>
+                    <select
+                      id="calc-asset-picker"
+                      className="calc-asset-select"
+                      value={activeCalcSymbol}
+                      onChange={(e) => setCalcAsset(e.target.value)}
+                    >
+                      {modeAssets.map((a) => {
+                        const price = prices[a.symbol]?.price ?? 0;
+                        return (
+                          <option key={a.symbol} value={a.symbol}>
+                            {a.symbol} · {formatCurrency(price)} ({a.name})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="calc-conversion-readout" aria-live="polite">
+                    = {convertedQty.toFixed(calcMode === "crypto" ? 6 : 4)} {activeCalcSymbol}
+                  </div>
+
                   <button
                     type="button"
-                    role="tab"
-                    className="calc-mode-tab"
-                    aria-selected={calcMode === "crypto"}
-                    onClick={() => {
-                      setCalcMode("crypto");
-                      setCalcAsset(coinList[0]?.symbol || "BTC");
-                    }}
+                    className="btn btn-dark btn-full"
+                    onClick={() =>
+                      onNavigateAuth("signup", {
+                        symbol: activeCalcSymbol,
+                        amountUsd: calcAmount,
+                        mode: calcMode,
+                      })
+                    }
                   >
-                    Buy Crypto
+                    <span>Continue with this trade</span>
+                    <ObservatoryIcons.ArrowRight size={15} aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    className="calc-mode-tab"
-                    aria-selected={calcMode === "stocks"}
-                    onClick={() => {
-                      setCalcMode("stocks");
-                      setCalcAsset(FEATURED_STOCKS[0]?.symbol || "NVDA");
-                    }}
-                  >
-                    U.S. Stocks
-                  </button>
+
+                  <p className="calc-footnote">
+                    Settled cash execution · Quote scales in {curSymbol}
+                    {currencyCode}
+                  </p>
                 </div>
-
-                <div className="calc-field-row">
-                  <label htmlFor="calc-fiat-amount" className="visually-hidden">
-                    Order amount in {currencyCode}
-                  </label>
-                  <input
-                    id="calc-fiat-amount"
-                    type="text"
-                    inputMode="decimal"
-                    className="calc-amount-input"
-                    value={calcAmount}
-                    onChange={(e) => setCalcAmount(e.target.value)}
-                    aria-label={`Amount in ${currencyCode}`}
-                  />
-                  <span className="calc-currency-tag">{currencyCode}</span>
-                </div>
-
-                <div className="calc-field-row">
-                  <label htmlFor="calc-asset-picker" className="visually-hidden">
-                    Select Asset
-                  </label>
-                  <select
-                    id="calc-asset-picker"
-                    className="calc-asset-select"
-                    value={activeCalcSymbol}
-                    onChange={(e) => setCalcAsset(e.target.value)}
-                  >
-                    {modeAssets.map((a) => {
-                      const price = prices[a.symbol]?.price ?? 0;
-                      return (
-                        <option key={a.symbol} value={a.symbol}>
-                          {a.symbol} • {formatCurrency(price)} ({a.name})
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                <div className="calc-conversion-readout tilt-z-lift" aria-live="polite">
-                  = {convertedQty.toFixed(calcMode === "crypto" ? 6 : 4)} {activeCalcSymbol}
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-primary btn-full tilt-z-lift"
-                  onClick={() =>
-                    onNavigateAuth("signup", {
-                      symbol: activeCalcSymbol,
-                      amountUsd: calcAmount,
-                      mode: calcMode,
-                    })
-                  }
-                >
-                  <span>Continue with this trade</span>
-                  <ObservatoryIcons.ArrowRight size={16} aria-hidden="true" />
-                </button>
-
-                <p className="calc-footnote">
-                  Settled cash execution · Quote scales in {curSymbol}
-                  {currencyCode}
-                </p>
-              </Tilt3DSurface>
-
-              {/* Tile 3: Stacked Telemetry Vault Column (Verbatim Platform Proof) */}
-              <div className="bento-telemetry-stack gsap-hero-reveal">
-                <Tilt3DSurface className="bento-tile bento-vault-monolith" intensity={4}>
-                  <div className="telemetry-pair-grid">
-                    <div>
-                      <div className="telemetry-big-val">$2.4B+</div>
-                      <div className="telemetry-lbl">Assets represented</div>
-                    </div>
-                    <div>
-                      <div className="telemetry-big-val">99.99%</div>
-                      <div className="telemetry-lbl">Platform uptime</div>
-                    </div>
-                  </div>
-                  <div className="telemetry-spectrum-bar" aria-hidden="true" />
-                </Tilt3DSurface>
-
-                <Tilt3DSurface className="bento-tile bento-pulse-card" intensity={4}>
-                  <div className="telemetry-pair-grid">
-                    <div>
-                      <div className="telemetry-big-val" style={{ color: "var(--ink)" }}>
-                        150+
-                      </div>
-                      <div className="telemetry-lbl" style={{ color: "var(--ink-2)" }}>
-                        Markets available
-                      </div>
-                    </div>
-                    <div>
-                      <div className="telemetry-big-val" style={{ color: "var(--ink)" }}>
-                        4.9/5
-                      </div>
-                      <div className="telemetry-lbl" style={{ color: "var(--ink-2)" }}>
-                        Member experience
-                      </div>
-                    </div>
-                  </div>
-                </Tilt3DSurface>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Kinetic Ticker Stream with WCAG 2.2.2 Pause Control */}
-        <section className="ticker-marquee-shell" aria-label="Streaming spot quotes">
-          <div className="ticker-marquee-controls">
+        {/* Platform Telemetry Proof */}
+        <section className="landing-metrics-band" aria-label="Platform highlights">
+          <div className="landing-container">
+            <div className="landing-metrics-grid">
+              <div className="landing-metric-cell">
+                <div className="landing-metric-val">$2.4B+</div>
+                <div className="landing-metric-lbl">Assets represented</div>
+              </div>
+              <div className="landing-metric-cell">
+                <div className="landing-metric-val">99.99%</div>
+                <div className="landing-metric-lbl">Platform uptime</div>
+              </div>
+              <div className="landing-metric-cell">
+                <div className="landing-metric-val">150+</div>
+                <div className="landing-metric-lbl">Markets available</div>
+              </div>
+              <div className="landing-metric-cell">
+                <div className="landing-metric-val">4.9/5</div>
+                <div className="landing-metric-lbl">Member experience</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Live Ticker Stream with Pause/Play Control */}
+        <section className="ticker-strip-shell" aria-label="Streaming spot quotes">
+          <div className="ticker-strip-inner">
             <button
               type="button"
-              className="btn btn-secondary btn-sm ticker-pause-btn"
+              className="btn btn-secondary btn-sm"
               onClick={() => setTickerPaused((p) => !p)}
               aria-label={tickerPaused ? "Play live ticker stream" : "Pause live ticker stream"}
             >
               {tickerPaused ? (
                 <>
-                  <ObservatoryIcons.Sparkles size={14} aria-hidden="true" />
+                  <ObservatoryIcons.Play size={13} aria-hidden="true" />
                   <span>Play</span>
                 </>
               ) : (
                 <>
-                  <ObservatoryIcons.Clock size={14} aria-hidden="true" />
+                  <ObservatoryIcons.Pause size={13} aria-hidden="true" />
                   <span>Pause</span>
                 </>
               )}
             </button>
-          </div>
 
-          <div className={`ticker-track-viewport ${tickerPaused ? "is-paused" : ""}`}>
-            <div className="ticker-track-inner">
-              {(tickerPaused ? tickerItems : [...tickerItems, ...tickerItems]).map((item, idx) => {
-                const up = item.change24h >= 0;
-                return (
-                  <button
-                    key={`${item.symbol}-${idx}`}
-                    type="button"
-                    className="ticker-pill-btn"
-                    onClick={() => {
-                      setCalcMode(item.assetType);
-                      setCalcAsset(item.symbol);
-                      onNavigateAuth("signin", { symbol: item.symbol, mode: item.assetType });
-                    }}
-                  >
-                    <span className="mono" style={{ fontWeight: 700 }}>
-                      {item.symbol}
-                    </span>
-                    <span className="mono">{formatCurrency(item.priceUsd)}</span>
-                    <span className={`mono ${up ? "positive" : "negative"}`}>
-                      {up ? "+" : ""}
-                      {item.change24h.toFixed(2)}%
-                    </span>
-                  </button>
-                );
-              })}
+            <div className={`ticker-track-viewport ${tickerPaused ? "is-paused" : ""}`}>
+              <div className="ticker-track-inner">
+                {(tickerPaused ? tickerItems : [...tickerItems, ...tickerItems]).map((item, idx) => {
+                  const up = item.change24h >= 0;
+                  return (
+                    <button
+                      key={`${item.symbol}-${idx}`}
+                      type="button"
+                      className="ticker-pill-btn"
+                      onClick={() => {
+                        setCalcMode(item.assetType);
+                        setCalcAsset(item.symbol);
+                        onNavigateAuth("signin", { symbol: item.symbol, mode: item.assetType });
+                      }}
+                    >
+                      <span className="mono" style={{ fontWeight: 700 }}>
+                        {item.symbol}
+                      </span>
+                      <span className="mono">{formatCurrency(item.priceUsd)}</span>
+                      <span className={`mono ${up ? "positive" : "negative"}`} style={{ fontWeight: 600 }}>
+                        {up ? "+" : ""}
+                        {item.change24h.toFixed(2)}%
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
 
-        {/* 12-Column Asymmetric Figma Bento Architecture (Zero Equal-Box Clones) */}
-        <section id="bento" className="spatial-section">
-          <div className="section-head-row">
-            <div>
-              <h2 className="section-title-display">Your markets, in one place.</h2>
-              <p className="section-sub-lead">
-                Set recurring plans, protect your account, and follow the markets you care about.
-              </p>
-            </div>
-          </div>
-
-          <div className="figma-bento-grid">
-            {/* Bento 1 (7 Cols Desktop): Interactive Weekly Accumulator Simulator */}
-            <Tilt3DSurface className="bento-tile bento-span-7 gsap-scroll-plate" intensity={3.2}>
-              <div className="bento-tile-head">
-                <div>
-                  <h3 className="bento-card-title">Automated Weekly Accumulators</h3>
-                  <p className="bento-card-sub">
-                    Preview a recurring allocation across Bitcoin, Ethereum, and blue-chip U.S. equities. Pause or adjust without resetting FIFO basis.
-                  </p>
-                </div>
-                <span className="plate-tag">52-WEEK CADENCE</span>
-              </div>
-
-              <div className="sim-preset-pills" role="group" aria-label="Allocation mix presets">
-                {(Object.keys(SIMULATOR_PRESETS) as Array<keyof typeof SIMULATOR_PRESETS>).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className="filter-chip"
-                    aria-pressed={simPreset === key}
-                    onClick={() => setSimPreset(key)}
-                  >
-                    {SIMULATOR_PRESETS[key].label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="sim-slider-panel">
-                <div className="sim-slider-head">
-                  <label htmlFor="weekly-sim-range" className="field-label">
-                    Weekly Allocation
-                  </label>
-                  <div className="mono sim-output-readout">
-                    {formatCurrency(weeklyAmount / rateMultiplier)} / wk ·{" "}
-                    <strong>{formatCurrency(annualContributionUsd / rateMultiplier)} / yr</strong>
-                  </div>
-                </div>
-                <input
-                  id="weekly-sim-range"
-                  type="range"
-                  min={25}
-                  max={2500}
-                  step={25}
-                  value={weeklyAmount}
-                  onChange={(e) => setWeeklyAmount(Number(e.target.value))}
-                  className="sim-range-input"
-                />
-              </div>
-
-              <div className="sim-allocation-bars">
-                {currentPreset.splits.map((s) => (
-                  <div key={s.label} className="sim-split-row">
-                    <div className="sim-split-meta">
-                      <span>{s.label}</span>
-                      <span className="mono">{s.pct}%</span>
-                    </div>
-                    <div className="sim-bar-track">
-                      <div
-                        className={`sim-bar-fill tone-${s.tone}`}
-                        style={{ width: `${s.pct}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Tilt3DSurface>
-
-            {/* Bento 2 (5 Cols Desktop): Tall 3-Factor Custody Architecture Stack */}
-            <Tilt3DSurface className="bento-tile bento-span-5 bento-custody-stack gsap-scroll-plate" intensity={4.2}>
-              <div className="bento-tile-head">
-                <h3 className="bento-card-title">Three-Factor Custody Architecture</h3>
-                <ObservatoryIcons.ShieldCheck size={20} className="positive" aria-hidden="true" />
-              </div>
-              <p className="bento-card-sub">
-                Authenticator TOTP, adaptive risk OTP, and per-session browser revocation stacked in hardware-style isolation.
-              </p>
-
-              <div className="custody-layers">
-                <div className="custody-layer-card">
-                  <ObservatoryIcons.KeyRound size={16} aria-hidden="true" />
-                  <div>
-                    <div className="custody-layer-title">Authenticator TOTP + Backup Keys</div>
-                    <div className="custody-layer-meta">Single-use recovery hashes enforced</div>
-                  </div>
-                  <span className="status-pill status-pill-ok">Active</span>
-                </div>
-
-                <div className="custody-layer-card">
-                  <ObservatoryIcons.Smartphone size={16} aria-hidden="true" />
-                  <div>
-                    <div className="custody-layer-title">Verified SMS &amp; Email Withdrawal Lock</div>
-                    <div className="custody-layer-meta">Dual out-of-band confirmation before sweep</div>
-                  </div>
-                  <span className="plate-tag">2-STEP</span>
-                </div>
-
-                <div className="custody-layer-card">
-                  <ObservatoryIcons.Monitor size={16} aria-hidden="true" />
-                  <div>
-                    <div className="custody-layer-title">Trusted Browser Session Revocation</div>
-                    <div className="custody-layer-meta">Terminate any active session in one click</div>
-                  </div>
-                  <span className="plate-tag">LIVE</span>
-                </div>
-              </div>
-            </Tilt3DSurface>
-
-            {/* Bento 3 (12 Cols Panoramic Capsule): Signal Copier & Managed Strategies */}
-            <Tilt3DSurface className="bento-tile bento-span-12 bento-panoramic gsap-scroll-plate" intensity={2.4}>
-              <div className="panoramic-content">
-                <h3 className="bento-card-title">Transparent Signal &amp; Managed Strategies</h3>
-                <p className="bento-card-sub" style={{ maxInlineSize: "62ch" }}>
-                  Subscribe to audited copier strategies or managed allocations that isolate capital inside dedicated sub-ledgers with verifiable fills.
+        {/* Capabilities & Security */}
+        <section id="capabilities" className="landing-section">
+          <div className="landing-container">
+            <div className="section-head-row">
+              <div>
+                <h2 className="section-title-display">Your markets, in one place.</h2>
+                <p className="section-sub-lead">
+                  Set recurring plans, protect your account with multi-factor security, and monitor live pricing in one workspace.
                 </p>
               </div>
-              <div className="panoramic-actions">
-                <div className="panoramic-chips">
-                  <span className="status-pill status-pill-ok">Proportional Fill Mirroring</span>
-                  <span className="plate-tag">Dedicated Sub-Ledger</span>
-                  <span className="plate-tag">0.1% Spot Fee</span>
+            </div>
+
+            <div className="capabilities-split">
+              <div className="capabilities-pane">
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <h3 className="capabilities-title">Automated Weekly Accumulators</h3>
+                  <span className="meta-tag">52-week schedule</span>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => onNavigateAuth("signup")}
-                >
-                  <span>Explore Copier Access</span>
-                  <ObservatoryIcons.ArrowRight size={15} aria-hidden="true" />
-                </button>
+                <p className="capabilities-sub">
+                  Preview a recurring allocation across Bitcoin, Ethereum, and blue-chip U.S. equities. Pause or adjust anytime without resetting FIFO basis.
+                </p>
+
+                <div className="sim-preset-pills" role="group" aria-label="Allocation mix presets">
+                  {(Object.keys(SIMULATOR_PRESETS) as Array<keyof typeof SIMULATOR_PRESETS>).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className="filter-chip"
+                      aria-pressed={simPreset === key}
+                      onClick={() => setSimPreset(key)}
+                    >
+                      {SIMULATOR_PRESETS[key].label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="sim-slider-panel">
+                  <div className="sim-slider-head">
+                    <label htmlFor="weekly-sim-range" className="field-label">
+                      Weekly Allocation
+                    </label>
+                    <div className="mono sim-output-readout">
+                      {formatCurrency(weeklyAmount / rateMultiplier)} / wk ·{" "}
+                      <strong>{formatCurrency(annualContributionUsd / rateMultiplier)} / yr</strong>
+                    </div>
+                  </div>
+                  <input
+                    id="weekly-sim-range"
+                    type="range"
+                    min={25}
+                    max={2500}
+                    step={25}
+                    value={weeklyAmount}
+                    onChange={(e) => setWeeklyAmount(Number(e.target.value))}
+                    className="sim-range-input"
+                  />
+                </div>
+
+                <div className="sim-allocation-bars">
+                  {currentPreset.splits.map((s) => (
+                    <div key={s.label}>
+                      <div className="sim-split-meta">
+                        <span>{s.label}</span>
+                        <span className="mono">{s.pct}%</span>
+                      </div>
+                      <div className="sim-bar-track">
+                        <div className={`sim-bar-fill tone-${s.tone}`} style={{ width: `${s.pct}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </Tilt3DSurface>
+
+              <div className="capabilities-pane">
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <h3 className="capabilities-title">Three-Factor Custody Architecture</h3>
+                  <ObservatoryIcons.ShieldCheck size={18} className="positive" aria-hidden="true" />
+                </div>
+                <p className="capabilities-sub">
+                  Authenticator TOTP, adaptive risk OTP, and per-session device revocation built into every account.
+                </p>
+
+                <div className="custody-layers">
+                  <div className="custody-layer-row">
+                    <ObservatoryIcons.KeyRound size={16} aria-hidden="true" />
+                    <div>
+                      <div className="custody-layer-title">Authenticator TOTP + Backup Keys</div>
+                      <div className="custody-layer-meta">Single-use recovery hashes enforced</div>
+                    </div>
+                    <span className="status-pill status-pill-ok">Active</span>
+                  </div>
+
+                  <div className="custody-layer-row">
+                    <ObservatoryIcons.Smartphone size={16} aria-hidden="true" />
+                    <div>
+                      <div className="custody-layer-title">Verified SMS &amp; Email Withdrawal Lock</div>
+                      <div className="custody-layer-meta">Dual out-of-band confirmation before release</div>
+                    </div>
+                    <span className="meta-tag">2-step</span>
+                  </div>
+
+                  <div className="custody-layer-row">
+                    <ObservatoryIcons.Monitor size={16} aria-hidden="true" />
+                    <div>
+                      <div className="custody-layer-title">Trusted Browser Session Revocation</div>
+                      <div className="custody-layer-meta">Terminate any active session in one click</div>
+                    </div>
+                    <span className="meta-tag">Live</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="capabilities-banner">
+                <div>
+                  <h3 className="capabilities-title">Transparent Signal &amp; Managed Strategies</h3>
+                  <p className="capabilities-sub" style={{ maxInlineSize: "62ch" }}>
+                    Subscribe to copier strategies or managed allocations that isolate capital inside dedicated sub-ledgers with verifiable fills.
+                  </p>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+                  <span className="status-pill status-pill-ok">Proportional Fill Mirroring</span>
+                  <span className="meta-tag">0.1% Spot Fee</span>
+                  <button
+                    type="button"
+                    className="btn btn-dark"
+                    onClick={() => onNavigateAuth("signup")}
+                  >
+                    <span>Explore Copier Access</span>
+                    <ObservatoryIcons.ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Container-Queried Live Markets Matrix */}
-        <section id="markets" className="spatial-section">
-          <div className="section-head-row">
-            <div>
-              <h2 className="section-title-display">Live market prices</h2>
-              <p className="section-sub-lead">
-                Inspect real-time cryptocurrency and U.S. equity quotes converted automatically to {currencyCode}.
-              </p>
-            </div>
-
-            <div className="markets-toolbar">
-              <div role="search" className="market-search-box">
-                <label htmlFor="landing-mkt-search" className="visually-hidden">
-                  Filter markets
-                </label>
-                <input
-                  id="landing-mkt-search"
-                  type="search"
-                  className="input"
-                  placeholder="Filter BTC, NVDA, AAPL…"
-                  value={marketSearch}
-                  onChange={(e) => setMarketSearch(e.target.value)}
-                />
+        {/* Live Market Pricing */}
+        <section id="markets" className="landing-section landing-section-subtle">
+          <div className="landing-container">
+            <div className="section-head-row">
+              <div>
+                <h2 className="section-title-display">Live market prices</h2>
+                <p className="section-sub-lead">
+                  Inspect real-time cryptocurrency and U.S. equity quotes converted automatically to {currencyCode}.
+                </p>
               </div>
 
-              <div className="market-filter-strip" role="group" aria-label="Asset category filter">
-                <button
-                  type="button"
-                  className="filter-chip"
-                  aria-pressed={marketTab === "all"}
-                  onClick={() => setMarketTab("all")}
-                >
-                  All ({coinList.length + FEATURED_STOCKS.length})
-                </button>
-                <button
-                  type="button"
-                  className="filter-chip"
-                  aria-pressed={marketTab === "crypto"}
-                  onClick={() => setMarketTab("crypto")}
-                >
-                  Crypto ({coinList.length})
-                </button>
-                <button
-                  type="button"
-                  className="filter-chip"
-                  aria-pressed={marketTab === "stocks"}
-                  onClick={() => setMarketTab("stocks")}
-                >
-                  U.S. Equities ({FEATURED_STOCKS.length})
-                </button>
-              </div>
-            </div>
-          </div>
+              <div className="markets-toolbar">
+                <div role="search" className="market-search-box">
+                  <label htmlFor="landing-mkt-search" className="visually-hidden">
+                    Filter markets
+                  </label>
+                  <input
+                    id="landing-mkt-search"
+                    type="search"
+                    className="input"
+                    placeholder="Filter BTC, NVDA, AAPL…"
+                    value={marketSearch}
+                    onChange={(e) => setMarketSearch(e.target.value)}
+                  />
+                </div>
 
-          <div className="table-wrapper" tabIndex={0} role="region" aria-label="Live market pricing table">
-            <table className="wave-table wave-table-responsive">
-              <caption>Live spot crypto and U.S. equity pricing</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Instrument</th>
-                  <th scope="col">Class</th>
-                  <th scope="col">Spot Rate</th>
-                  <th scope="col">24h Move</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {allMarkets.map((row) => (
-                  <tr
-                    key={row.symbol}
-                    data-clickable="true"
-                    onClick={() =>
-                      onNavigateAuth("signin", {
-                        symbol: row.symbol,
-                        mode: row.assetType === "Crypto" ? "crypto" : "stocks",
-                      })
-                    }
+                <div className="market-filter-strip" role="group" aria-label="Asset category filter">
+                  <button
+                    type="button"
+                    className="filter-chip"
+                    aria-pressed={marketTab === "all"}
+                    onClick={() => setMarketTab("all")}
                   >
-                    <th scope="row" data-label="Instrument">
-                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        {row.assetType === "Crypto" ? (
-                          <CoinIcon symbol={row.symbol} size={32} />
-                        ) : (
-                          <StockLogo symbol={row.symbol} size={32} />
-                        )}
-                        <div>
-                          <div style={{ fontWeight: 600 }}>{row.name}</div>
-                          <div className="muted mono" style={{ fontSize: 11 }}>
-                            {row.symbol}
-                          </div>
-                        </div>
-                      </div>
-                    </th>
-                    <td data-label="Class">
-                      <span className="plate-tag">{row.assetType}</span>
-                    </td>
-                    <td data-label="Spot Rate" className="mono" style={{ fontWeight: 600 }}>
-                      {formatCurrency(row.priceUsd)}
-                    </td>
-                    <td data-label="24h Move">
-                      <span className={`status-pill ${row.up ? "status-pill-ok" : "status-pill-err"}`}>
-                        {row.up ? (
-                          <ObservatoryIcons.TrendingUp size={12} aria-hidden="true" />
-                        ) : (
-                          <ObservatoryIcons.TrendingDown size={12} aria-hidden="true" />
-                        )}
-                        <span className="mono">
-                          {row.change24h >= 0 ? "+" : ""}
-                          {row.change24h.toFixed(2)}%
-                        </span>
-                      </span>
-                    </td>
-                    <td data-label="Action" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
+                    All ({coinList.length + FEATURED_STOCKS.length})
+                  </button>
+                  <button
+                    type="button"
+                    className="filter-chip"
+                    aria-pressed={marketTab === "crypto"}
+                    onClick={() => setMarketTab("crypto")}
+                  >
+                    Crypto ({coinList.length})
+                  </button>
+                  <button
+                    type="button"
+                    className="filter-chip"
+                    aria-pressed={marketTab === "stocks"}
+                    onClick={() => setMarketTab("stocks")}
+                  >
+                    U.S. Equities ({FEATURED_STOCKS.length})
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="surface-panel-flush">
+              <div className="table-wrapper" tabIndex={0} role="region" aria-label="Live market pricing table">
+                <table className="wave-table wave-table-responsive">
+                  <caption>Live spot crypto and U.S. equity pricing</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Instrument</th>
+                      <th scope="col">Class</th>
+                      <th scope="col">Spot Rate</th>
+                      <th scope="col">24h Move</th>
+                      <th scope="col">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allMarkets.map((row) => (
+                      <tr
+                        key={row.symbol}
+                        data-clickable="true"
                         onClick={() =>
-                          onNavigateAuth("signup", {
+                          onNavigateAuth("signin", {
                             symbol: row.symbol,
                             mode: row.assetType === "Crypto" ? "crypto" : "stocks",
                           })
                         }
                       >
-                        Trade {row.symbol}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        <th scope="row" data-label="Instrument">
+                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                            {row.assetType === "Crypto" ? (
+                              <CoinIcon symbol={row.symbol} size={32} />
+                            ) : (
+                              <StockLogo symbol={row.symbol} size={32} />
+                            )}
+                            <div>
+                              <div style={{ fontWeight: 600 }}>{row.name}</div>
+                              <div className="muted mono" style={{ fontSize: 11 }}>
+                                {row.symbol}
+                              </div>
+                            </div>
+                          </div>
+                        </th>
+                        <td data-label="Class">
+                          <span className="meta-tag">{row.assetType}</span>
+                        </td>
+                        <td data-label="Spot Rate" className="mono" style={{ fontWeight: 600 }}>
+                          {formatCurrency(row.priceUsd)}
+                        </td>
+                        <td data-label="24h Move">
+                          <span className={`status-pill ${row.up ? "status-pill-ok" : "status-pill-err"}`}>
+                            {row.up ? (
+                              <ObservatoryIcons.TrendingUp size={12} aria-hidden="true" />
+                            ) : (
+                              <ObservatoryIcons.TrendingDown size={12} aria-hidden="true" />
+                            )}
+                            <span className="mono">
+                              {row.change24h >= 0 ? "+" : ""}
+                              {row.change24h.toFixed(2)}%
+                            </span>
+                          </span>
+                        </td>
+                        <td data-label="Action" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() =>
+                              onNavigateAuth("signup", {
+                                symbol: row.symbol,
+                                mode: row.assetType === "Crypto" ? "crypto" : "stocks",
+                              })
+                            }
+                          >
+                            Trade {row.symbol}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </section>
 
-
-
-        {/* Asymmetric Split Closing Monolith + Disclosures */}
-        <section id="faq" className="spatial-section">
-          <div className="closing-split-grid">
-            <Tilt3DSurface className="bento-tile bento-vault-monolith closing-cta-monolith" intensity={3.8}>
-              <div className="closing-logo-halo" aria-hidden="true">
-                <WaveLogo size={42} />
+        {/* Member Quotes */}
+        <section className="landing-section" aria-labelledby="member-quotes-heading">
+          <div className="landing-container">
+            <div className="section-head-row">
+              <div>
+                <h2 id="member-quotes-heading" className="section-title-display">
+                  Built for clarity at every step
+                </h2>
+                <p className="section-sub-lead">
+                  How investors use Wave across daily portfolio tracking, recurring orders, and security checks.
+                </p>
               </div>
-              <h2 className="section-title-display" style={{ color: "var(--ledger-ink)", marginTop: 12 }}>
-                Questions &amp; settlement specifics
-              </h2>
-              <p style={{ color: "var(--ledger-muted)", fontSize: "0.95rem", maxInlineSize: "38ch" }}>
-                Open your unified crypto and equity account in minutes with live fee previews on every order.
-              </p>
-              <button
-                type="button"
-                className="btn btn-primary btn-lg"
-                style={{ alignSelf: "flex-start", marginTop: 8 }}
-                onClick={() => onNavigateAuth("signup")}
-              >
-                <span>Open Your Wave Account</span>
-                <ObservatoryIcons.ArrowRight size={16} aria-hidden="true" />
-              </button>
-            </Tilt3DSurface>
+            </div>
 
-            <div className="faq-list">
-              {LANDING_FAQS.map((item, idx) => {
-                const isOpen = openFaq === idx;
-                const panelId = `faq-panel-${idx}`;
-                return (
-                  <div key={item.q} className="faq-item">
-                    <button
-                      type="button"
-                      className="faq-trigger"
-                      aria-expanded={isOpen}
-                      aria-controls={panelId}
-                      onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    >
-                      <span>{item.q}</span>
-                      <ObservatoryIcons.ChevronDown
-                        size={18}
-                        aria-hidden="true"
-                        style={{
-                          flexShrink: 0,
-                          transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-                          transition: "transform 160ms var(--ease-observatory)",
-                        }}
-                      />
-                    </button>
-                    <div id={panelId} hidden={!isOpen} className="faq-panel">
-                      {item.a}
-                    </div>
+            <div className="quotes-rail">
+              {MEMBER_QUOTES.map((q) => (
+                <article key={q.author} className="quote-item">
+                  <p className="quote-text">“{q.quote}”</p>
+                  <div className="quote-meta">
+                    <strong style={{ color: "var(--ink)" }}>{q.author}</strong>
+                    <span>{q.role}</span>
                   </div>
-                );
-              })}
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Closing CTA & FAQ */}
+        <section id="faq" className="landing-section">
+          <div className="landing-container">
+            <div className="closing-split-grid">
+              <div className="closing-cta-panel">
+                <WaveLogo size={32} />
+                <h2 className="section-title-display">Questions &amp; settlement specifics</h2>
+                <p className="text-secondary" style={{ fontSize: "0.94rem", lineHeight: 1.6 }}>
+                  Open your unified crypto and U.S. equity account in minutes with live fee previews on every order.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg"
+                  onClick={() => onNavigateAuth("signup")}
+                >
+                  <span>Open Your Wave Account</span>
+                  <ObservatoryIcons.ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="faq-list">
+                {LANDING_FAQS.map((item, idx) => {
+                  const isOpen = openFaq === idx;
+                  const panelId = `faq-panel-${idx}`;
+                  return (
+                    <div key={item.q} className="faq-item">
+                      <button
+                        type="button"
+                        className="faq-trigger"
+                        aria-expanded={isOpen}
+                        aria-controls={panelId}
+                        onClick={() => setOpenFaq(isOpen ? null : idx)}
+                      >
+                        <span>{item.q}</span>
+                        <ObservatoryIcons.ChevronDown
+                          size={18}
+                          aria-hidden="true"
+                          style={{
+                            flexShrink: 0,
+                            transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+                            transition: "transform var(--duration-fast) var(--ease-standard)",
+                          }}
+                        />
+                      </button>
+                      <div id={panelId} hidden={!isOpen} className="faq-panel">
+                        {item.a}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
@@ -972,10 +993,8 @@ export function LandingPage({
       <footer className="landing-footer">
         <div className="landing-footer-inner">
           <div className="brand-lockup">
-            <WaveLogo size={24} />
-            <span className="brand-wordmark" style={{ fontSize: "1.02rem" }}>
-              WAVE
-            </span>
+            <WaveLogo size={22} />
+            <span className="brand-wordmark">Wave</span>
           </div>
 
           <nav aria-label="Footer" className="footer-links-row">

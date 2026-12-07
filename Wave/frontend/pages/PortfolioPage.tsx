@@ -5,7 +5,6 @@ import { StockLogo } from "../components/StockLogo";
 import { CoinIcon } from "../components/PlatformPrimitives";
 import { EmptyState } from "../components/PlatformFeedback";
 import { ObservatoryIcons } from "../components/ObservatoryIcons";
-import { Tilt3DSurface } from "../components/Tilt3DSurface";
 
 type PortfolioPageProps = {
   portfolio: Portfolio;
@@ -18,12 +17,12 @@ type PortfolioPageProps = {
 };
 
 const PALETTE_SWATCHES = [
-  "var(--signal-teal)",
-  "var(--accent-brass)",
-  "var(--signal-vermilion)",
+  "var(--accent)",
+  "var(--success)",
   "#2F5D8C",
+  "#B7791F",
   "#4D7C5F",
-  "#6B5B95",
+  "#55565C",
 ];
 
 export function PortfolioPage({
@@ -42,9 +41,9 @@ export function PortfolioPage({
   }));
 
   return (
-    <div className="workspace-page workspace-portfolio-page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* Top 4 KPIs */}
-      <div className="kpi-grid-4">
+    <div className="workspace-content-frame workspace-portfolio-page">
+      {/* Ruled KPI Strip */}
+      <div className="kpi-strip">
         {[
           {
             label: "Total Balance",
@@ -67,21 +66,21 @@ export function PortfolioPage({
             full: undefined,
           },
         ].map((stat) => (
-          <Tilt3DSurface key={stat.label} className="kpi-plate" intensity={4.5}>
+          <div key={stat.label} className="kpi-cell">
             <span className="kpi-label">{stat.label}</span>
             <span className="kpi-value" title={stat.full}>
               {stat.val}
             </span>
-          </Tilt3DSurface>
+          </div>
         ))}
       </div>
 
-      {/* Allocation & Holdings Breakdown — Pie chart now ALWAYS renders on mobile too */}
+      {/* Allocation & Holdings Breakdown */}
       <div className="grid-main-aside">
-        <div className="plate" style={{ padding: 0, overflow: "hidden" }}>
-          <div className="plate-header" style={{ padding: "16px 20px", margin: 0 }}>
-            <h2 className="plate-title">Open Positions</h2>
-            <span className="plate-tag">{activeHoldings.length} Active</span>
+        <div className="surface-panel-flush">
+          <div className="panel-header">
+            <h2 className="panel-title">Open Positions</h2>
+            <span className="meta-tag">{activeHoldings.length} Active</span>
           </div>
 
           {activeHoldings.length === 0 ? (
@@ -93,7 +92,7 @@ export function PortfolioPage({
               />
             </div>
           ) : (
-            <div className="table-wrapper" style={{ border: 0 }}>
+            <div className="table-wrapper" tabIndex={0} role="region" aria-label="Portfolio open positions">
               <table className="wave-table wave-table-responsive">
                 <caption>Portfolio positions table</caption>
                 <thead>
@@ -120,8 +119,8 @@ export function PortfolioPage({
                               <StockLogo symbol={h.symbol} size={30} />
                             )}
                             <div>
-                              <div style={{ fontWeight: 600 }}>{h.symbol}</div>
-                              <div className="muted" style={{ fontSize: 11 }}>
+                              <div style={{ fontWeight: 600, color: "var(--ink)" }}>{h.symbol}</div>
+                              <div className="text-secondary" style={{ fontSize: 12 }}>
                                 {COINS[h.symbol]?.name || h.symbol}
                               </div>
                             </div>
@@ -161,11 +160,11 @@ export function PortfolioPage({
           )}
         </div>
 
-        {/* Allocation Donut Plate — visible on desktop & mobile, theme-aware tooltip */}
-        <div className="plate">
-          <div className="plate-header">
-            <h2 className="plate-title">Allocation Mix</h2>
-            <span className="plate-tag">Weight %</span>
+        {/* Allocation Donut */}
+        <div className="surface-panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Allocation Mix</h2>
+            <span className="meta-tag">Weight %</span>
           </div>
           {pieData.length === 0 ? (
             <EmptyState compact title="No allocation weights" description="Acquire an asset to inspect portfolio weight distribution." />
@@ -192,12 +191,13 @@ export function PortfolioPage({
                     </Pie>
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "var(--surface-raised)",
+                        backgroundColor: "var(--surface)",
                         border: "1px solid var(--border-strong)",
                         borderRadius: "var(--radius-sm)",
                         color: "var(--ink)",
                         fontFamily: "var(--font-mono)",
                         fontSize: 12,
+                        boxShadow: "var(--shadow-sm)",
                       }}
                       formatter={(val: any) => cur(Number(val || 0))}
                     />
@@ -222,7 +222,7 @@ export function PortfolioPage({
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
                         <span
                           aria-hidden="true"
-                          style={{ width: 10, height: 10, background: p.color, display: "inline-block" }}
+                          style={{ width: 10, height: 10, borderRadius: 3, background: p.color, display: "inline-block" }}
                         />
                         {p.name}
                       </span>

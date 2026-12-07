@@ -1,5 +1,5 @@
 /**
- * Preserved Wave geometric brand logo and unified Lucide line icons.
+ * Wave precision dual-crest geometric brand mark and unified Lucide line icons.
  */
 import { type SVGProps } from "react";
 import {
@@ -12,6 +12,7 @@ import {
   BarChart3,
   Bell,
   Briefcase,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -38,7 +39,9 @@ import {
   Menu,
   Monitor,
   Moon,
+  Pause,
   PieChart,
+  Play,
   Plus,
   RefreshCw,
   Repeat,
@@ -52,6 +55,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Star,
   Sun,
   Trash2,
   TrendingDown,
@@ -81,8 +85,18 @@ export function WaveLogo({
       {...rest}
     >
       <path
-        d="M4.8 8.2c.7-.35 1.55-.06 1.9.64l4.12 8.22 3.52-7.3c.46-.96 1.82-.98 2.3-.04l3.64 7.16 4.04-8.06a1.43 1.43 0 0 1 2.56 1.28l-5.32 10.62c-.52 1.04-2.01 1.04-2.54 0l-3.64-7.16-3.54 7.34c-.5 1.03-1.97 1.05-2.5.02L4.16 10.12a1.43 1.43 0 0 1 .64-1.92Z"
-        fill="var(--ink)"
+        d="M4 12.25C6.2 17.75 9.8 17.75 12 12.25C14.2 6.75 17.8 6.75 20 12.25C22.2 17.75 25.8 17.75 28 12.25"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4 19.75C6.2 25.25 9.8 25.25 12 19.75C14.2 14.25 17.8 14.25 20 19.75C22.2 25.25 25.8 25.25 28 19.75"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );
@@ -98,6 +112,7 @@ export const ObservatoryIcons = {
   BarChart3,
   Bell,
   Briefcase,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -124,7 +139,9 @@ export const ObservatoryIcons = {
   Menu,
   Monitor,
   Moon,
+  Pause,
   PieChart,
+  Play,
   Plus,
   RefreshCw,
   Repeat,
@@ -138,6 +155,7 @@ export const ObservatoryIcons = {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Star,
   Sun,
   Trash2,
   TrendingDown,

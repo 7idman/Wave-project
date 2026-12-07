@@ -2,9 +2,8 @@ import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import "./styles/fonts.css";
 import "./styles/tokens.css";
-import "./styles/observatory.css";
-import "./styles/editorial-system.css";
-import "./styles/workspace.css";
+import "./styles/components.css";
+import "./styles/app.css";
 const LandingPage = lazy(() => import("./components/LandingPage").then((module) => ({ default: module.LandingPage })));
 const AuthViews = lazy(() => import("./components/AuthViews").then((module) => ({ default: module.AuthViews })));
 import { LegalDocumentView } from "./components/LegalDocumentView";
@@ -21,7 +20,7 @@ import { CoinIcon, WaveLogo, AppIcon, CT, Toggle, Modal } from "./components/Pla
 import { Turnstile } from "./components/Turnstile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { WalletBalanceHistoryChart } from "./components/PlatformCharts";
-import { BusyText, PanelLoading } from "./components/PlatformFeedback";
+import { BusyText, EmptyState, PanelLoading } from "./components/PlatformFeedback";
 import { ProductIcon } from "./components/ProductIcons";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { HistoryPage } from "./pages/HistoryPage";
@@ -41,9 +40,9 @@ const STOCK_TICKER_SYMBOLS:TickerSymbol[]=["AAPL","MSFT","GOOGL","AMZN","TSLA","
 // 'pending' rather than defaulting to the green "success" style that a
 // catch-all else would otherwise give them.
 function txStatusBadge(status:string){
-  if(status==="completed")return{cls:"badge-green",icon:"Completed"};
-  if(status==="failed"||status==="rejected")return{cls:"badge-red",icon:"Failed"};
-  return{cls:"badge-gray",icon:"Pending"}; // pending | processing | awaiting_review
+  if(status==="completed")return{cls:"status-pill status-pill-ok",icon:"Completed"};
+  if(status==="failed"||status==="rejected")return{cls:"status-pill status-pill-err",icon:"Failed"};
+  return{cls:"status-pill status-pill-warn",icon:"Pending"}; // pending | processing | awaiting_review
 }
 
 const PHONE_COUNTRIES=[
@@ -334,6 +333,8 @@ export default function App(){
   const[depositReceipt,setDepositReceipt]=useState<{requestId:number;amount:number;timestamp:string}|null>(null);
   const[txSearch,setTxSearch]=useState("");
   const[txTypeFilter,setTxTypeFilter]=useState<"all"|"deposit"|"withdraw">("all");
+  const[txDateFrom,setTxDateFrom]=useState("");
+  const[txDateTo,setTxDateTo]=useState("");
   const[txSort,setTxSort]=useState<"date_desc"|"date_asc"|"amount_desc"|"amount_asc">("date_desc");
   const[txPage,setTxPage]=useState(1);
   const[txDetail,setTxDetail]=useState<Tx|null>(null);
@@ -347,9 +348,9 @@ export default function App(){
   const[appSettings,setAppSettings]=useState<AppSettings>(()=>{
     try{
       const saved=localStorage.getItem("wave_prefs");
-      if(saved) return {...{notifications:true,currency:"USD",theme:"System",language:"English"},...JSON.parse(saved)};
+      if(saved) return {...{notifications:true,currency:"USD",theme:"Light",language:"English"},...JSON.parse(saved)};
     }catch{}
-    return {notifications:true,currency:"USD",theme:"System",language:"English"};
+    return {notifications:true,currency:"USD",theme:"Light",language:"English"};
   });
   const resolvedTheme=appSettings.theme==="System"?systemTheme:appSettings.theme==="Light"?"Light":"Dark";
   useEffect(()=>{
@@ -1481,26 +1482,25 @@ export default function App(){
       document.addEventListener("mousedown",h);
       return()=>document.removeEventListener("mousedown",h);
     },[]);
-    return <div ref={profileRef} className="product-profile" style={{position:"relative"}}>
-      <div className="product-profile-trigger" onClick={()=>setProfileOpen(o=>!o)} onKeyDown={e=>onActivate(e,()=>setProfileOpen(o=>!o))} style={{cursor:"pointer",borderRadius:"50%",border:"2px solid var(--border-strong)",lineHeight:0,transition:"border-color .15s"}} title={user?.name} role="button" tabIndex={0} aria-label="Profile menu" aria-expanded={profileOpen}>
+    return <div ref={profileRef} className="product-profile">
+      <button type="button" className="product-profile-trigger" onClick={()=>setProfileOpen(o=>!o)} title={user?.name} aria-label="Profile menu" aria-expanded={profileOpen}>
         <AvatarDisplay size={size} fontSize={fontSize}/>
-      </div>
+      </button>
       {profileOpen&&(
-        <div className="product-profile-popover">
-          <div style={{padding:"8px 10px",marginBottom:2}}>
-            <div style={{fontSize:12,fontWeight:700,color:"var(--text)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.name}</div>
-            <div style={{fontSize:10,color:"var(--text3)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.email}</div>
+        <div className="product-profile-popover" role="menu">
+          <div style={{padding:"8px 10px 10px",marginBottom:4,borderBottom:"1px solid var(--border)"}}>
+            <div style={{fontSize:13,fontWeight:600,color:"var(--ink)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.name}</div>
+            <div style={{fontSize:11.5,color:"var(--ink-2)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.email}</div>
           </div>
-          <div className="sitem" style={{margin:"1px 0",borderRadius:10}} onClick={()=>{nav("settings");setProfileOpen(false);}}>
-            <span className="sicon"><AppIcon name="settings" size={16}/></span>Profile &amp; Settings
-          </div>
-          <div className="sitem" style={{margin:"1px 0",borderRadius:10}} onClick={()=>{nav("notifications");setProfileOpen(false);}}>
-            <span className="sicon"><AppIcon name="notifications" size={16}/></span>Notifications
-          </div>
-          <div className="sitem" style={{margin:"1px 0",borderRadius:10,color:"var(--red)"}} onClick={()=>{setProfileOpen(false);doLogout();}}>
-            <span className="sicon"><ProductIcon name="logout" size={16}/></span>
-            Log Out
-          </div>
+          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{nav("settings");setProfileOpen(false);}}>
+            <span className="sicon"><AppIcon name="settings" size={16}/></span><span>Profile &amp; Settings</span>
+          </button>
+          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{nav("notifications");setProfileOpen(false);}}>
+            <span className="sicon"><AppIcon name="notifications" size={16}/></span><span>Notifications</span>
+          </button>
+          <button type="button" role="menuitem" className="sitem" style={{width:"100%",color:"var(--error-ink)"}} onClick={()=>{setProfileOpen(false);doLogout();}}>
+            <span className="sicon"><ProductIcon name="logout" size={16}/></span><span>Log Out</span>
+          </button>
         </div>
       )}
     </div>;
@@ -1508,15 +1508,16 @@ export default function App(){
 
   /* ═══════════ LOGIN ═══════════ */
   if(authChecking||(accountLoading&&!user)) return(
-    <div className={`app app-loading ${resolvedTheme==="Light"?"theme-light":""}`} role="status" aria-live="polite">
+    <div className="app app-loading" role="status" aria-live="polite">
       <div className="loading-shell">
-        <div className="loading-wordmark"><WaveLogo size={42}/><span>ave</span></div>
-        <div className="loading-preview" aria-hidden="true">
-          <span className="loading-preview-eyebrow"/>
-          <span className="loading-preview-value"/>
-          <span className="loading-preview-chart"><i/><i/><i/><i/><i/><i/><i/></span>
+        <div className="loading-wordmark"><WaveLogo size={30}/><span>Wave</span></div>
+        <div style={{width:"100%"}}>
+          <PanelLoading rows={3} label="Initializing session"/>
         </div>
-        <p className="loading-copy"><span className="loading-status-dot"/>{authChecking?"Restoring your secure session…":"Loading your workspace…"}</p>
+        <p className="loading-copy">
+          <span className="btn-spinner" aria-hidden="true"/>
+          <span>{authChecking?"Restoring your secure session…":"Loading your workspace…"}</span>
+        </p>
       </div>
     </div>
   );
@@ -1652,273 +1653,308 @@ export default function App(){
 
   /* ═══════════ APP ═══════════ */
   return(
-    <div className={`app dashboard-shell ${resolvedTheme==="Light"?"theme-light":""}`}>
+    <div className="app dashboard-shell">
+      <a href="#main-workspace" className="skip-link">Skip to workspace content</a>
       {signingOut&&<div className="signout-overlay" role="status" aria-live="polite"><div className="signout-spinner"/><div className="signout-label">Signing you out…</div></div>}
       {/* Modals */}
       <Modal open={editOpen} onClose={()=>setEditOpen(false)} title="Edit Profile">
         <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:20}}>
-          <div onClick={()=>avatarInput.current?.click()} style={{width:80,height:80,borderRadius:"50%",border:"2px solid var(--brass-rule)",overflow:"hidden",cursor:"pointer",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",background:"var(--ledger-bg)",position:"relative"}}>
+          <button type="button" onClick={()=>avatarInput.current?.click()} aria-label="Change profile avatar" style={{width:76,height:76,borderRadius:"50%",border:"2px solid var(--border-strong)",overflow:"hidden",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",background:"var(--accent-soft)",color:"var(--accent-text)",position:"relative"}}>
             {avatarPreview||user?.avatarUrl
               ?<img src={avatarPreview||user?.avatarUrl} style={{width:"100%",height:"100%",objectFit:"cover"}} alt="Profile avatar"/>
-              :<span className="mono" style={{fontWeight:700,fontSize:22,color:"var(--ledger-ink)"}}>{user?.initials}</span>
+              :<span className="mono" style={{fontWeight:700,fontSize:22}}>{user?.initials}</span>
             }
-            <div style={{position:"absolute",inset:0,background:"rgba(10,17,21,.55)",display:"flex",alignItems:"center",justifyContent:"center",opacity:0,transition:"opacity .15s",color:"var(--ledger-ink)"}} onMouseEnter={e=>(e.currentTarget.style.opacity="1")} onMouseLeave={e=>(e.currentTarget.style.opacity="0")}>
-              <ObservatoryIcons.Upload size={18} aria-hidden="true"/>
-            </div>
-          </div>
-          <div>
-            <div style={{fontSize:13,color:"var(--text2)",fontWeight:500,marginBottom:4}}>Click avatar to change photo</div>
-            <div style={{fontSize:11,color:"var(--text3)"}}>JPG, PNG or GIF · Max 5MB</div>
+          </button>
+          <div style={{display:"flex",flexDirection:"column",gap:6,alignItems:"flex-start"}}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={()=>avatarInput.current?.click()}>
+              <ObservatoryIcons.Upload size={14} aria-hidden="true"/>
+              <span>Change photo</span>
+            </button>
+            <div className="field-hint">JPG, PNG or GIF · Max 5MB</div>
           </div>
           <input ref={avatarInput} type="file" accept="image/*" style={{display:"none"}} onChange={onAvatarPick}/>
         </div>
-        <div style={{marginBottom:12}}>
-          <div className="tlab">Display Name</div>
-          <input className="inp" placeholder={user?.name} defaultValue={user?.name} onChange={e=>setEditName(e.target.value)}/>
+        <div className="field-group">
+          <label htmlFor="profile-edit-name" className="field-label">Display Name</label>
+          <input id="profile-edit-name" className="input" placeholder={user?.name} defaultValue={user?.name} onChange={e=>setEditName(e.target.value)}/>
         </div>
-        <div style={{marginBottom:20}}>
-          <div className="tlab">Email</div>
-          <input className="inp" value={user?.email} disabled style={{opacity:.5,cursor:"not-allowed"}}/>
-          <div style={{fontSize:11,color:"var(--text3)",marginTop:5}}>Email cannot be changed here</div>
+        <div className="field-group" style={{marginBottom:20}}>
+          <label htmlFor="profile-edit-email" className="field-label">Email</label>
+          <input id="profile-edit-email" className="input" value={user?.email} disabled/>
+          <div className="field-hint">Email cannot be changed here</div>
         </div>
-        <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={doSaveProfile} disabled={loading}>
+        <button type="button" className="btn btn-primary btn-full" onClick={doSaveProfile} disabled={loading}>
           {loading?<BusyText>Saving…</BusyText>:"Save Changes"}
         </button>
       </Modal>
 
       <Modal open={phoneOpen} onClose={()=>{setPhoneOpen(false);setPhoneStage("enter");setPhoneCode("");}} title="Add Phone Number">
         {phoneStage==="enter"?<>
-          <div style={{fontSize:13,color:"var(--text3)",marginBottom:16}}>We'll send a verification code to this number.</div>
-          <div className="tlab">Phone Number</div>
-          <input className="inp" placeholder="+1 (555) 000-0000" type="tel" style={{marginBottom:20}} value={phoneInput} onChange={e=>setPhoneInput(e.target.value)}/>
-          <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={doSendPhoneCode} disabled={loading}>
+          <p className="text-secondary" style={{fontSize:13.5,marginBottom:16}}>We'll send a verification code to this number.</p>
+          <div className="field-group">
+            <label htmlFor="kyc-phone-input" className="field-label">Phone Number</label>
+            <input id="kyc-phone-input" className="input" placeholder="+1 (555) 000-0000" type="tel" value={phoneInput} onChange={e=>setPhoneInput(e.target.value)}/>
+          </div>
+          <button type="button" className="btn btn-primary btn-full" onClick={doSendPhoneCode} disabled={loading}>
             {loading?<BusyText>Sending…</BusyText>:"Send Verification Code"}
           </button>
         </>:<>
-          <div style={{fontSize:13,color:"var(--text3)",marginBottom:16}}>Enter the code we texted to {phoneInput}.</div>
-          <input className="inp" placeholder="123456" inputMode="numeric" style={{marginBottom:12,letterSpacing:2,textAlign:"center",fontSize:18}} value={phoneCode} onChange={e=>setPhoneCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doVerifyPhoneCode()}/>
-          <button className="btn btn-primary" style={{width:"100%",justifyContent:"center",marginBottom:10}} onClick={doVerifyPhoneCode} disabled={loading}>
+          <p className="text-secondary" style={{fontSize:13.5,marginBottom:16}}>Enter the code we texted to {phoneInput}.</p>
+          <div className="field-group">
+            <label htmlFor="kyc-phone-code" className="field-label">Verification Code</label>
+            <input id="kyc-phone-code" className="input mono" placeholder="123456" inputMode="numeric" style={{letterSpacing:2,textAlign:"center",fontSize:18}} value={phoneCode} onChange={e=>setPhoneCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doVerifyPhoneCode()}/>
+          </div>
+          <button type="button" className="btn btn-primary btn-full" style={{marginBottom:10}} onClick={doVerifyPhoneCode} disabled={loading}>
             {loading?<BusyText>Verifying…</BusyText>:"Verify"}
           </button>
-          <button className="btn btn-ghost" style={{width:"100%"}} onClick={()=>setPhoneStage("enter")}>Use a different number</button>
+          <button type="button" className="btn btn-ghost btn-full" onClick={()=>setPhoneStage("enter")}>Use a different number</button>
         </>}
       </Modal>
 
       <Modal open={idOpen} onClose={()=>setIdOpen(false)} title="Upload Government ID">
-        <div style={{fontSize:13,color:"var(--text3)",marginBottom:16}}>Upload a clear photo of your passport, national ID or driver's license.</div>
-        <div onClick={()=>idInput.current?.click()} style={{border:"2px dashed var(--border-strong)",borderRadius:16,padding:"32px 20px",textAlign:"center",cursor:"pointer",marginBottom:20,transition:"border-color .15s"}}>
-          <div style={{display:"flex",justifyContent:"center",marginBottom:10,color:"var(--accent-brass)"}}>
+        <p className="text-secondary" style={{fontSize:13.5,marginBottom:16}}>Upload a clear photo of your passport, national ID or driver's license.</p>
+        <button type="button" onClick={()=>idInput.current?.click()} style={{width:"100%",border:"2px dashed var(--border-strong)",borderRadius:"var(--radius-md)",backgroundColor:"var(--bg-subtle)",padding:"28px 20px",textAlign:"center",marginBottom:20}}>
+          <div style={{display:"flex",justifyContent:"center",marginBottom:10,color:"var(--accent-text)"}}>
             <ObservatoryIcons.UserCheck size={28} aria-hidden="true"/>
           </div>
-          {idFile?<div style={{color:"var(--signal-teal)",fontWeight:600,fontSize:13,display:"inline-flex",alignItems:"center",gap:6}}><ObservatoryIcons.Check size={14} aria-hidden="true"/> {idFile.name}</div>:<div style={{color:"var(--ink-3)",fontSize:13}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
-        </div>
+          {idFile?<div className="positive" style={{fontWeight:600,fontSize:13.5,display:"inline-flex",alignItems:"center",gap:6}}><ObservatoryIcons.Check size={14} aria-hidden="true"/> {idFile.name}</div>:<div className="text-secondary" style={{fontSize:13.5}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
+        </button>
         <input ref={idInput} type="file" accept="image/*,.pdf" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(f)setIdFile(f);}}/>
-        <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={doSubmitID} disabled={loading}>
+        <button type="button" className="btn btn-primary btn-full" onClick={doSubmitID} disabled={loading}>
           {loading?<BusyText>Uploading…</BusyText>:"Submit for Review"}
         </button>
       </Modal>
 
       <Modal open={addrOpen} onClose={()=>setAddrOpen(false)} title="Upload Address Proof">
-        <div style={{fontSize:13,color:"var(--text3)",marginBottom:16}}>Upload a utility bill, bank statement or council tax letter dated within the last 3 months.</div>
-        <div onClick={()=>addrInput.current?.click()} style={{border:"2px dashed var(--border-strong)",borderRadius:"var(--radius-md)",padding:"32px 20px",textAlign:"center",cursor:"pointer",marginBottom:20,transition:"border-color .15s"}}>
-          <div style={{display:"flex",justifyContent:"center",marginBottom:10,color:"var(--accent-brass)"}}>
+        <p className="text-secondary" style={{fontSize:13.5,marginBottom:16}}>Upload a utility bill, bank statement or council tax letter dated within the last 3 months.</p>
+        <button type="button" onClick={()=>addrInput.current?.click()} style={{width:"100%",border:"2px dashed var(--border-strong)",borderRadius:"var(--radius-md)",backgroundColor:"var(--bg-subtle)",padding:"28px 20px",textAlign:"center",marginBottom:20}}>
+          <div style={{display:"flex",justifyContent:"center",marginBottom:10,color:"var(--accent-text)"}}>
             <ObservatoryIcons.FileCheck2 size={28} aria-hidden="true"/>
           </div>
-          {addrFile?<div style={{color:"var(--signal-teal)",fontWeight:600,fontSize:13,display:"inline-flex",alignItems:"center",gap:6}}><ObservatoryIcons.Check size={14} aria-hidden="true"/> {addrFile.name}</div>:<div style={{color:"var(--ink-3)",fontSize:13}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
-        </div>
+          {addrFile?<div className="positive" style={{fontWeight:600,fontSize:13.5,display:"inline-flex",alignItems:"center",gap:6}}><ObservatoryIcons.Check size={14} aria-hidden="true"/> {addrFile.name}</div>:<div className="text-secondary" style={{fontSize:13.5}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
+        </button>
         <input ref={addrInput} type="file" accept="image/*,.pdf" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(f)setAddrFile(f);}}/>
-        <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={doSubmitAddr} disabled={loading}>
+        <button type="button" className="btn btn-primary btn-full" onClick={doSubmitAddr} disabled={loading}>
           {loading?<BusyText>Uploading…</BusyText>:"Submit for Review"}
         </button>
       </Modal>
 
       <Modal open={pwOpen} onClose={()=>setPwOpen(false)} title="Change Password">
-        <div className="tlab">Current Password</div>
-        <input className="inp" type="password" placeholder="Enter current password" style={{marginBottom:12}} value={pwCurrent} onChange={e=>setPwCurrent(e.target.value)}/>
-        <div className="tlab">New Password</div>
-        <input className="inp" type="password" placeholder="Min. 8 characters" style={{marginBottom:12}} value={pwNew} onChange={e=>setPwNew(e.target.value)}/>
-        <div className="tlab">Confirm New Password</div>
-        <input className="inp" type="password" placeholder="Repeat new password" style={{marginBottom:20}} value={pwConfirm} onChange={e=>setPwConfirm(e.target.value)}/>
-        <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={doChangePassword} disabled={loading}>
+        <div className="field-group">
+          <label htmlFor="pw-current" className="field-label">Current Password</label>
+          <input id="pw-current" className="input" type="password" placeholder="Enter current password" value={pwCurrent} onChange={e=>setPwCurrent(e.target.value)}/>
+        </div>
+        <div className="field-group">
+          <label htmlFor="pw-new" className="field-label">New Password</label>
+          <input id="pw-new" className="input" type="password" placeholder="Min. 8 characters" value={pwNew} onChange={e=>setPwNew(e.target.value)}/>
+        </div>
+        <div className="field-group" style={{marginBottom:20}}>
+          <label htmlFor="pw-confirm" className="field-label">Confirm New Password</label>
+          <input id="pw-confirm" className="input" type="password" placeholder="Repeat new password" value={pwConfirm} onChange={e=>setPwConfirm(e.target.value)}/>
+        </div>
+        <button type="button" className="btn btn-primary btn-full" onClick={doChangePassword} disabled={loading}>
           {loading?<BusyText>Updating…</BusyText>:"Update Password"}
         </button>
       </Modal>
 
       <Modal open={deleteOpen} onClose={()=>setDeleteOpen(false)} title="Close Account">
-        <div style={{color:"var(--red)",fontSize:13,marginBottom:16,lineHeight:1.6}}>This is permanent and cannot be undone. All your data, holdings and history will be erased.</div>
-        <div className="tlab">Type DELETE to confirm</div>
-        <input className="inp" placeholder="DELETE" style={{marginBottom:20}} value={deleteConfirm} onChange={e=>setDeleteConfirm(e.target.value)}/>
-        <button className="btn btn-danger" style={{width:"100%",justifyContent:"center"}} disabled={deleteConfirm!=="DELETE"||loading} onClick={requestAccountDeletion}>
+        <div className="wave-alert wave-alert-err" style={{marginBottom:16}}>
+          <ObservatoryIcons.AlertTriangle size={16} aria-hidden="true" style={{flexShrink:0,marginTop:2}}/>
+          <span>This is permanent and cannot be undone. All your data, holdings and history will be erased.</span>
+        </div>
+        <div className="field-group" style={{marginBottom:20}}>
+          <label htmlFor="delete-confirm-input" className="field-label">Type DELETE to confirm</label>
+          <input id="delete-confirm-input" className="input" placeholder="DELETE" value={deleteConfirm} onChange={e=>setDeleteConfirm(e.target.value)}/>
+        </div>
+        <button type="button" className="btn btn-danger btn-full" disabled={deleteConfirm!=="DELETE"||loading} onClick={requestAccountDeletion}>
           {loading?<BusyText>Submitting…</BusyText>:"Delete My Account"}
         </button>
       </Modal>
 
       <Modal open={twoFASetupOpen} onClose={()=>{setTwoFASetupOpen(false);if(twoFAStage==="backupCodes")setTwoFAStage("qr");}} title={twoFAStage==="qr"?"Set Up Two-Factor Auth":"Save Your Backup Codes"}>
         {twoFAStage==="qr"?<>
-          <div style={{fontSize:13,color:"var(--text3)",marginBottom:16,lineHeight:1.6}}>Scan this QR code with an authenticator app (Google Authenticator, Authy, 1Password, etc.), then enter the 6-digit code it shows.</div>
-          {twoFAQr?<div style={{display:"flex",justifyContent:"center",marginBottom:16}}><img src={twoFAQr} alt="2FA QR code" style={{width:180,height:180,borderRadius:8,background:"#fff",padding:8}}/></div>
-            :<div style={{textAlign:"center",padding:20,color:"var(--text3)",fontSize:13}}>Generating QR code…</div>}
-          {twoFASecret&&<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,fontSize:11,color:"var(--text3)",textAlign:"center",marginBottom:16,flexWrap:"wrap"}}>
-            <span>Can't scan? Enter manually: <b style={{color:"var(--text2)",wordBreak:"break-all"}}>{twoFASecret}</b></span>
+          <p className="text-secondary" style={{fontSize:13.5,marginBottom:16,lineHeight:1.6}}>Scan this QR code with an authenticator app (Google Authenticator, Authy, 1Password, etc.), then enter the 6-digit code it shows.</p>
+          {twoFAQr?<div style={{display:"flex",justifyContent:"center",marginBottom:16}}><img src={twoFAQr} alt="2FA QR code" style={{width:180,height:180,borderRadius:"var(--radius-md)",border:"1px solid var(--border)",background:"#fff",padding:8}}/></div>
+            :<div className="text-secondary" style={{textAlign:"center",padding:20,fontSize:13}}>Generating QR code…</div>}
+          {twoFASecret&&<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,fontSize:12,color:"var(--ink-2)",textAlign:"center",marginBottom:16,flexWrap:"wrap"}}>
+            <span>Can't scan? Enter manually: <b className="mono" style={{color:"var(--ink)",wordBreak:"break-all"}}>{twoFASecret}</b></span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={()=>{navigator.clipboard?.writeText(twoFASecret);toast2("Secret copied");}}>Copy</button>
           </div>}
-          <input className="inp" placeholder="123456" inputMode="numeric" style={{marginBottom:16,letterSpacing:2,textAlign:"center",fontSize:18}} value={twoFASetupCode} onChange={e=>setTwoFASetupCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&confirmTwoFASetup()}/>
-          <button className="btn btn-primary btn-lg" style={{width:"100%",justifyContent:"center"}} disabled={loading||!twoFASecret} onClick={confirmTwoFASetup}>{loading?<BusyText>Verifying…</BusyText>:"Enable 2FA"}</button>
-        </>:<>
-          <div style={{fontSize:13,color:"var(--red)",marginBottom:16,lineHeight:1.6}}>Save these backup codes somewhere safe. Each one can be used once to sign in if you lose access to your authenticator app — they won't be shown again.</div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:20,fontFamily:"monospace",fontSize:14}}>
-            {twoFABackupCodes.map(c=><div key={c} style={{background:"var(--bg2)",borderRadius:"var(--radius-xs)",padding:"8px 10px",textAlign:"center"}}>{c}</div>)}
+          <div className="field-group">
+            <label htmlFor="twofa-setup-code" className="field-label">6-digit code</label>
+            <input id="twofa-setup-code" className="input mono" placeholder="123456" inputMode="numeric" style={{letterSpacing:2,textAlign:"center",fontSize:18}} value={twoFASetupCode} onChange={e=>setTwoFASetupCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&confirmTwoFASetup()}/>
           </div>
-          <button className="btn btn-primary btn-lg" style={{width:"100%",justifyContent:"center"}} onClick={()=>{setTwoFASetupOpen(false);setTwoFAStage("qr");toast2("Two-factor authentication enabled.");}}>I've saved these codes</button>
+          <button type="button" className="btn btn-primary btn-lg btn-full" disabled={loading||!twoFASecret} onClick={confirmTwoFASetup}>{loading?<BusyText>Verifying…</BusyText>:"Enable 2FA"}</button>
+        </>:<>
+          <div className="wave-alert wave-alert-warn" style={{marginBottom:16}}>
+            <ObservatoryIcons.ShieldAlert size={16} aria-hidden="true" style={{flexShrink:0,marginTop:2}}/>
+            <span>Save these backup codes somewhere safe. Each one can be used once to sign in if you lose access to your authenticator app — they won't be shown again.</span>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:20,fontFamily:"var(--font-mono)",fontSize:14}}>
+            {twoFABackupCodes.map(c=><div key={c} style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-xs)",padding:"8px 10px",textAlign:"center",color:"var(--ink)"}}>{c}</div>)}
+          </div>
+          <button type="button" className="btn btn-primary btn-lg btn-full" onClick={()=>{setTwoFASetupOpen(false);setTwoFAStage("qr");toast2("Two-factor authentication enabled.");}}>I've saved these codes</button>
         </>}
       </Modal>
 
       <Modal open={twoFADisableOpen} onClose={()=>{setTwoFADisableOpen(false);setTwoFADisablePw("");setTwoFADisableCode("");}} title="Turn Off Two-Factor Auth">
-        <div style={{fontSize:13,color:"var(--text3)",marginBottom:16,lineHeight:1.6}}>Confirm your password and a current authenticator code to disable 2FA.</div>
-        <div className="tlab">Password</div>
-        <input className="inp" type="password" style={{marginBottom:12}} value={twoFADisablePw} onChange={e=>setTwoFADisablePw(e.target.value)}/>
-        <div className="tlab">Authenticator code</div>
-        <input className="inp" placeholder="123456" inputMode="numeric" style={{marginBottom:20,letterSpacing:2,textAlign:"center",fontSize:18}} value={twoFADisableCode} onChange={e=>setTwoFADisableCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&confirmTwoFADisable()}/>
-        <button className="btn btn-danger" style={{width:"100%",justifyContent:"center"}} disabled={loading||!twoFADisablePw||!twoFADisableCode.trim()} onClick={confirmTwoFADisable}>{loading?<BusyText>Disabling…</BusyText>:"Turn Off 2FA"}</button>
+        <p className="text-secondary" style={{fontSize:13.5,marginBottom:16,lineHeight:1.6}}>Confirm your password and a current authenticator code to disable 2FA.</p>
+        <div className="field-group">
+          <label htmlFor="twofa-disable-pw" className="field-label">Password</label>
+          <input id="twofa-disable-pw" className="input" type="password" value={twoFADisablePw} onChange={e=>setTwoFADisablePw(e.target.value)}/>
+        </div>
+        <div className="field-group" style={{marginBottom:20}}>
+          <label htmlFor="twofa-disable-code" className="field-label">Authenticator code</label>
+          <input id="twofa-disable-code" className="input mono" placeholder="123456" inputMode="numeric" style={{letterSpacing:2,textAlign:"center",fontSize:18}} value={twoFADisableCode} onChange={e=>setTwoFADisableCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&confirmTwoFADisable()}/>
+        </div>
+        <button type="button" className="btn btn-danger btn-full" disabled={loading||!twoFADisablePw||!twoFADisableCode.trim()} onClick={confirmTwoFADisable}>{loading?<BusyText>Disabling…</BusyText>:"Turn Off 2FA"}</button>
       </Modal>
 
       <Modal open={withdrawConfirmOpen} onClose={()=>{setWithdrawConfirmOpen(false);setWithdrawConfirmCode("");setWithdrawConfirmEmailCode("");}} title="Confirm Withdrawal">
-        <div style={{fontSize:13,color:"var(--text3)",marginBottom:16,lineHeight:1.6}}>For your security, this withdrawal needs both a code texted to your verified phone and a code emailed to you. Once verified, it's sent to our team for review.</div>
-        <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Code from your phone</div>
-        <input className="inp" placeholder="123456" inputMode="numeric" autoComplete="one-time-code" style={{marginBottom:6,letterSpacing:2,textAlign:"center",fontSize:18}} value={withdrawConfirmCode} onChange={e=>setWithdrawConfirmCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doConfirmWithdrawal()}/>
-        <div style={{textAlign:"center",marginBottom:14}}>
-          <button type="button" style={{background:"none",border:"none",padding:0,fontSize:12,color:"var(--text3)",cursor:"pointer",textDecoration:"underline"}} disabled={withdrawResendBusy} onClick={()=>doResendWithdrawCode("sms")}>Resend text</button>
-          <span style={{color:"var(--text3)",margin:"0 8px"}}>·</span>
-          <button type="button" style={{background:"none",border:"none",padding:0,fontSize:12,color:"var(--text3)",cursor:"pointer",textDecoration:"underline"}} disabled={withdrawResendBusy} onClick={()=>doResendWithdrawCode("voice")}>Call me instead</button>
+        <p className="text-secondary" style={{fontSize:13.5,marginBottom:16,lineHeight:1.6}}>For your security, this withdrawal needs both a code texted to your verified phone and a code emailed to you. Once verified, it's sent to our team for review.</p>
+        <div className="field-group">
+          <label htmlFor="withdraw-sms-code" className="field-label">Code from your phone</label>
+          <input id="withdraw-sms-code" className="input mono" placeholder="123456" inputMode="numeric" autoComplete="one-time-code" style={{letterSpacing:2,textAlign:"center",fontSize:18}} value={withdrawConfirmCode} onChange={e=>setWithdrawConfirmCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doConfirmWithdrawal()}/>
+          <div style={{textAlign:"center",marginTop:6}}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={withdrawResendBusy} onClick={()=>doResendWithdrawCode("sms")}>Resend text</button>
+            <span className="text-secondary" style={{margin:"0 6px"}}>·</span>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={withdrawResendBusy} onClick={()=>doResendWithdrawCode("voice")}>Call me instead</button>
+          </div>
         </div>
-        <div style={{fontSize:10,fontWeight:600,color:"var(--text3)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:4}}>Code from your email</div>
-        <input className="inp" placeholder="123456" inputMode="numeric" autoComplete="one-time-code" style={{marginBottom:20,letterSpacing:2,textAlign:"center",fontSize:18}} value={withdrawConfirmEmailCode} onChange={e=>setWithdrawConfirmEmailCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doConfirmWithdrawal()}/>
-        <button className="btn btn-danger" style={{width:"100%",justifyContent:"center"}} disabled={loading||!withdrawConfirmCode.trim()||!withdrawConfirmEmailCode.trim()} onClick={doConfirmWithdrawal}>{loading?<BusyText>Verifying…</BusyText>:"Verify & Send for Review"}</button>
+        <div className="field-group" style={{marginBottom:20}}>
+          <label htmlFor="withdraw-email-code" className="field-label">Code from your email</label>
+          <input id="withdraw-email-code" className="input mono" placeholder="123456" inputMode="numeric" autoComplete="one-time-code" style={{letterSpacing:2,textAlign:"center",fontSize:18}} value={withdrawConfirmEmailCode} onChange={e=>setWithdrawConfirmEmailCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doConfirmWithdrawal()}/>
+        </div>
+        <button type="button" className="btn btn-danger btn-full" disabled={loading||!withdrawConfirmCode.trim()||!withdrawConfirmEmailCode.trim()} onClick={doConfirmWithdrawal}>{loading?<BusyText>Verifying…</BusyText>:"Verify & Send for Review"}</button>
       </Modal>
 
       <Modal open={priceAlertsOpen} onClose={()=>setPriceAlertsOpen(false)} title="Price Alerts">
-        <div style={{fontSize:12,color:"var(--text3)",marginBottom:16}}>Get a push notification when a coin or stock crosses a price you set.</div>
+        <p className="text-secondary" style={{fontSize:13,marginBottom:16}}>Get a push notification when a coin or stock crosses a price you set.</p>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:10}}>
-          <select className="inp" value={paSymbol} onChange={e=>setPaSymbol(e.target.value)}>
+          <select className="select" aria-label="Asset symbol" value={paSymbol} onChange={e=>setPaSymbol(e.target.value)}>
             <optgroup label="Crypto">{Object.keys(COINS).map(sym=><option key={sym} value={sym}>{sym}</option>)}</optgroup>
             <optgroup label="Stocks">{Object.keys(STOCK_NAMES).map(sym=><option key={sym} value={sym}>{sym}</option>)}</optgroup>
           </select>
-          <select className="inp" value={paCondition} onChange={e=>setPaCondition(e.target.value as "above"|"below")}>
+          <select className="select" aria-label="Alert condition" value={paCondition} onChange={e=>setPaCondition(e.target.value as "above"|"below")}>
             <option value="above">Goes above</option>
             <option value="below">Drops below</option>
           </select>
         </div>
         <div style={{display:"flex",gap:8,marginBottom:20}}>
-          <input className="inp" type="number" placeholder="Target price" inputMode="decimal" value={paTarget} onChange={e=>setPaTarget(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doCreatePriceAlert()}/>
-          <button className="btn btn-primary" onClick={doCreatePriceAlert} disabled={paLoading}>{paLoading?<BusyText>Adding…</BusyText>:"Add"}</button>
+          <input className="input" type="number" placeholder="Target price" inputMode="decimal" value={paTarget} onChange={e=>setPaTarget(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doCreatePriceAlert()}/>
+          <button type="button" className="btn btn-primary" onClick={doCreatePriceAlert} disabled={paLoading}>{paLoading?<BusyText>Adding…</BusyText>:"Add"}</button>
         </div>
         {priceAlerts.filter(a=>a.status==="active").length===0
-          ?<div style={{fontSize:12,color:"var(--text3)",textAlign:"center",padding:"12px 0"}}>No active alerts yet.</div>
+          ?<div className="text-secondary" style={{fontSize:13,textAlign:"center",padding:"12px 0"}}>No active alerts yet.</div>
           :priceAlerts.filter(a=>a.status==="active").map(a=>(
-            <div key={a.id} className="setting-row" style={{padding:"10px 0"}}>
-              <div style={{fontSize:13}}><b>{a.symbol}</b> {a.condition==="above"?"above":"below"} ${a.target_price.toLocaleString()}</div>
-              <button className="btn btn-ghost btn-sm" onClick={()=>doCancelPriceAlert(a.id)}>Remove</button>
+            <div key={a.id} className="setting-row">
+              <div style={{fontSize:13.5,color:"var(--ink)"}}><b>{a.symbol}</b> {a.condition==="above"?"above":"below"} <span className="mono">${a.target_price.toLocaleString()}</span></div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={()=>doCancelPriceAlert(a.id)}>Remove</button>
             </div>
           ))}
       </Modal>
 
       {/* Sidebar */}
-      <div ref={sidebarRef} tabIndex={0} role="navigation" aria-label="Sidebar navigation" className={`sidebar product-sidebar ${sbOpen?"open":""} ${sbCollapsed?"collapsed":""}`} onKeyDown={onSidebarKeyDown} onTouchStart={onSidebarTouchStart} onTouchMove={onSidebarTouchMove} onTouchEnd={onSidebarTouchEnd}>
+      <nav ref={sidebarRef} tabIndex={0} aria-label="Sidebar navigation" className={`product-sidebar ${sbOpen?"open":""} ${sbCollapsed?"collapsed":""}`} onKeyDown={onSidebarKeyDown} onTouchStart={onSidebarTouchStart} onTouchMove={onSidebarTouchMove} onTouchEnd={onSidebarTouchEnd}>
         <div className="shead">
-          <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
+          <div style={{display:"flex",alignItems:"center",gap:9,flexShrink:0}}>
             <WaveLogo size={24}/>
-            <span className="slogo slogo-text">WAVE</span>
+            <span className="slogo slogo-text">Wave</span>
           </div>
-          <div className="sb-close" onClick={()=>{setSbOpen(false);setSbCollapsed(true);}} onKeyDown={e=>onActivate(e,()=>{setSbOpen(false);setSbCollapsed(true);})} title="Collapse navigation" role="button" tabIndex={0} aria-label="Collapse navigation">
-            <ObservatoryIcons.ChevronLeft size={16} aria-hidden="true"/>
-          </div>
+          {(!sbCollapsed || mob) && (
+            <button type="button" className="sb-close" onClick={()=>{setSbOpen(false);setSbCollapsed(true);}} title="Collapse navigation" aria-label="Collapse navigation">
+              <ObservatoryIcons.ChevronLeft size={16} aria-hidden="true"/>
+            </button>
+          )}
         </div>
         <div className="ssec">Main</div>
         {NAV.map(n=>(
-          <div key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} onKeyDown={e=>onActivate(e,()=>nav(n.id))} role="button" tabIndex={0} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
+          <button type="button" key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
             <span className="sicon"><AppIcon name={n.icon} size={17}/></span><span className="slabel">{n.label}</span>
-          </div>
+          </button>
         ))}
-        <div className="ssec" style={{marginTop:18}}>Wealth Services</div>
+        <div className="ssec">Wealth Services</div>
         {SERVICE_NAV.map(n=>(
-          <div key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} onKeyDown={e=>onActivate(e,()=>nav(n.id))} role="button" tabIndex={0} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
+          <button type="button" key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
             <span className="sicon"><AppIcon name={n.icon} size={17}/></span><span className="slabel">{n.label}</span>
-          </div>
+          </button>
         ))}
         {isAdmin&&<>
-          <div className="ssec" style={{marginTop:18}}>Admin</div>
-          <div className={`sitem ${page==="admin"?"active":""}`} onClick={()=>nav("admin")} onKeyDown={e=>onActivate(e,()=>nav("admin"))} role="button" tabIndex={0} aria-current={page==="admin"?"page":undefined} aria-label="Admin Center" title={sbCollapsed?"Admin Center":undefined}>
+          <div className="ssec">Admin</div>
+          <button type="button" className={`sitem ${page==="admin"?"active":""}`} onClick={()=>nav("admin")} aria-current={page==="admin"?"page":undefined} aria-label="Admin Center" title={sbCollapsed?"Admin Center":undefined}>
             <span className="sicon"><AppIcon name="plus" size={17}/></span><span className="slabel">Admin Center</span>
-          </div>
+          </button>
         </>}
-        <div className="ssec" style={{marginTop:8}}>Account</div>
-        <div className={`sitem ${page==="settings"?"active":""}`} onClick={()=>nav("settings")} onKeyDown={e=>onActivate(e,()=>nav("settings"))} role="button" tabIndex={0} aria-current={page==="settings"?"page":undefined} aria-label="Settings" title={sbCollapsed?"Settings":undefined}>
+        <div className="ssec">Account</div>
+        <button type="button" className={`sitem ${page==="settings"?"active":""}`} onClick={()=>nav("settings")} aria-current={page==="settings"?"page":undefined} aria-label="Settings" title={sbCollapsed?"Settings":undefined}>
           <span className="sicon"><AppIcon name="settings" size={17}/></span><span className="slabel">Settings</span>
-        </div>
-        <div className={`sitem ${page==="notifications"?"active":""}`} onClick={()=>nav("notifications")} onKeyDown={e=>onActivate(e,()=>nav("notifications"))} role="button" tabIndex={0} aria-current={page==="notifications"?"page":undefined} style={{position:"relative"}} aria-label="Notifications" title={sbCollapsed?"Notifications":undefined}>
+        </button>
+        <button type="button" className={`sitem ${page==="notifications"?"active":""}`} onClick={()=>nav("notifications")} aria-current={page==="notifications"?"page":undefined} style={{position:"relative"}} aria-label="Notifications" title={sbCollapsed?"Notifications":undefined}>
           <span className="sicon">
             <ObservatoryIcons.Bell size={17} aria-hidden="true"/>
           </span>
           <span className="slabel">Notifications</span>
           {(siteUpdates.length>0||activities.length>0)&&<span className="unread-dot" aria-label="Recent updates available"/>}
-        </div>
+        </button>
         <div className="sbot">
-          <div className="suser" onClick={()=>nav("settings")} onKeyDown={e=>onActivate(e,()=>nav("settings"))} role="button" tabIndex={0} aria-label="Open profile settings">
-            <AvatarDisplay size={34} fontSize={13}/>
-            <div style={{flex:1,minWidth:0}}><div className="suname">{user.name}</div><div className="suemail">{user.email}</div></div>
-            {/* SVG logout icon */}
-            <div className="logbtn" onClick={e=>{e.stopPropagation();doLogout();}} onKeyDown={e=>onActivate(e,()=>doLogout())} title="Sign out" role="button" tabIndex={0} aria-label="Sign out">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            </div>
+          <div className="suser">
+            <button type="button" onClick={()=>nav("settings")} style={{display:"flex",alignItems:"center",gap:10,flex:1,minWidth:0,textAlign:"start"}} aria-label="Open profile settings">
+              <AvatarDisplay size={32} fontSize={12}/>
+              <div className="slabel" style={{flex:1,minWidth:0}}><div className="suname">{user.name}</div><div className="suemail">{user.email}</div></div>
+            </button>
+            {(!sbCollapsed || mob) && (
+              <button type="button" className="logbtn" onClick={doLogout} title="Sign out" aria-label="Sign out">
+                <ObservatoryIcons.LogOut size={16} aria-hidden="true"/>
+              </button>
+            )}
           </div>
         </div>
-      </div>
+      </nav>
 
       {/* Overlay — closes the sidebar on mobile when tapped outside it */}
-      <div className={`overlay ${sbOpen?"open":""}`} onClick={()=>setSbOpen(false)}/>
+      <div className={`overlay ${sbOpen?"open":""}`} onClick={()=>setSbOpen(false)} aria-hidden="true"/>
 
-     
       {/* Main */}
-      <div className={`main product-main ${page!=="dashboard"?"workspace-page-active":""} ${sbCollapsed?"sb-collapsed":""}`}>
+      <main id="main-workspace" className={`product-main ${sbCollapsed?"sb-collapsed":""}`}>
         {/* Mobile topbar */}
-        <div className="mtop product-mobile-topbar">
+        <header className="product-mobile-topbar">
           <div className="mlogo-row">
-            <div className="mmenu" onClick={()=>setSbOpen(true)} onKeyDown={e=>onActivate(e,()=>setSbOpen(true))} role="button" tabIndex={0} aria-label="Open navigation menu">
-              <svg width="22" height="16" viewBox="0 0 22 16" fill="none"><rect y="0" width="22" height="2.5" rx="1.25" fill="currentColor"/><rect y="6.75" width="16" height="2.5" rx="1.25" fill="currentColor"/><rect y="13.5" width="22" height="2.5" rx="1.25" fill="currentColor"/></svg>
-            </div>
-            <WaveLogo size={24}/><div className="mlogo">Wave</div>
+            <button type="button" className="mmenu" onClick={()=>setSbOpen(true)} aria-label="Open navigation menu">
+              <ObservatoryIcons.Menu size={18} aria-hidden="true"/>
+            </button>
+            <WaveLogo size={22}/><div className="mlogo">Wave</div>
           </div>
           <div className="mobile-topbar-actions">
             <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={`Total balance: ${cur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${cur(port.totalValue)}. Add funds.`}><span>Balance</span><strong>{compactCur(port.totalValue)}</strong></button>
             <ProfileMenu size={30} fontSize={12}/>
           </div>
-        </div>
+        </header>
 
         {/* Mobile: clean title row without eyebrow kickers */}
         {mob&&(
           page==="dashboard"?(
-            <div className="product-mobile-greeting" style={{marginBottom:12}}>
+            <div className="product-mobile-greeting">
               <div className="app-topbar-title">
                 Welcome back, <span>{user.name.split(" ")[0]}</span>
               </div>
-              <div className="muted mono" style={{fontSize:12}}>
+              <div className="text-secondary mono" style={{fontSize:12,marginTop:2}}>
                 {new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})}
               </div>
             </div>
           ):(
-            <div className="product-mobile-page-intro">
+            <h1 className="product-mobile-page-intro">
               {page==="coin"
                 ? `${COINS[selCoin]?.name||selCoin} (${selCoin})`
                 : (LANG[appSettings.language]?.[page]||LABELS[page]||pageTitle[page]||page)
               }
-            </div>
+            </h1>
           )
         )}
 
         {/* Desktop topbar */}
-        <div className="topbar product-topbar">
+        <header className="product-topbar">
           <div className="product-topbar-intro" style={{display:"flex",alignItems:"center",gap:12}}>
-            {sbCollapsed&&<button type="button" className="sb-open" style={{display:"inline-flex"}} onClick={()=>setSbCollapsed(false)} title="Expand navigation" aria-label="Expand navigation">
+            {sbCollapsed&&<button type="button" className="sb-open" onClick={()=>setSbCollapsed(false)} title="Expand navigation" aria-label="Expand navigation">
               <ObservatoryIcons.Menu size={17} aria-hidden="true"/>
             </button>}
             <div className="product-greeting-block">
@@ -1930,24 +1966,28 @@ export default function App(){
                     : (LANG[appSettings.language]?.[page]||LABELS[page]||pageTitle[page])
                 }
               </h1>
-              <div className="muted mono" style={{fontSize:12}}>{new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</div>
+              <div className="text-secondary mono" style={{fontSize:12}}>{new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</div>
             </div>
           </div>
           <div className="product-topbar-actions">
             <button type="button" className="tchip balance-chip dashboard-total-balance" onClick={goToDeposit} title="Add funds or view your cash balance">
-              <span className="muted">Total balance</span><strong>{cur(port.totalValue)}</strong>
+              <span className="text-secondary">Total balance</span><strong>{cur(port.totalValue)}</strong>
             </button>
             <ProfileMenu/>
           </div>
-        </div>        {/* ══ DASHBOARD ══ */}
+        </header>
+
+        {/* ══ ADMIN ══ */}
         {page==="admin"&&<ErrorBoundary boundaryName="admin-panel" userId={user?.id} fallback={
-          <div className="gcard" style={{padding:32,textAlign:"center"}}>
-            <div style={{marginBottom:10,display:"flex",justifyContent:"center"}}><ObservatoryIcons.AlertTriangle size={28} className="negative" aria-hidden="true"/></div>
-            <div style={{fontSize:15,fontWeight:700,marginBottom:6}}>Admin panel hit an error</div>
-            <div style={{fontSize:13,color:"var(--text3)",marginBottom:16}}>The rest of the app is unaffected. Try switching pages and back, or reload.</div>
-            <button className="btn btn-primary" onClick={()=>setPage("dashboard")}>Back to Dashboard</button>
+          <div className="workspace-content-frame">
+            <div className="surface-panel" style={{padding:32,textAlign:"center"}}>
+              <div style={{marginBottom:10,display:"flex",justifyContent:"center"}}><ObservatoryIcons.AlertTriangle size={28} className="negative" aria-hidden="true"/></div>
+              <div style={{fontSize:15,fontWeight:700,marginBottom:6}}>Admin panel hit an error</div>
+              <div className="text-secondary" style={{fontSize:13,marginBottom:16}}>The rest of the app is unaffected. Try switching pages and back, or reload.</div>
+              <button type="button" className="btn btn-primary" onClick={()=>setPage("dashboard")}>Back to Dashboard</button>
+            </div>
           </div>
-        }><Suspense fallback={<div className="gcard skeleton" style={{minHeight:360}} aria-label="Loading admin center"/>}><AdminPanel currentUser={user} notify={toast2}/></Suspense></ErrorBoundary>}
+        }><Suspense fallback={<div className="workspace-content-frame"><div className="surface-panel"><PanelLoading rows={6} label="Loading admin center"/></div></div>}><AdminPanel currentUser={user} notify={toast2}/></Suspense></ErrorBoundary>}
 
         <Modal open={showTour} onClose={dismissTour} title="Welcome to Wave">
           <div style={{fontSize:13,color:"var(--ink-2)",lineHeight:1.7}}>
@@ -1993,130 +2033,237 @@ export default function App(){
 
 
 
-        {/* ══ TRADE ══ */}
+        {/* ══ COIN DETAIL ══ */}
         {page==="coin"&&(
-          <div className="page-wrap product-page product-asset-page">
-            <button className="btn btn-ghost btn-sm" onClick={()=>nav("dashboard")} style={{marginBottom:22}}>← Back to dashboard</button>
-            <div className="coin-detail-head gcard">
-              <div style={{display:"flex",alignItems:"center",gap:15,minWidth:0}}>
-                <CoinIcon symbol={selCoin} size={52}/>
-                <div><div style={{display:"flex",alignItems:"center",gap:9,flexWrap:"wrap"}}><h1 className="coin-detail-title">{COINS[selCoin]?.name}</h1><span className="badge badge-gray">{selCoin}</span></div><div style={{fontSize:12,color:"var(--text3)",marginTop:5}}>Live market overview</div></div>
-              </div>
-              <div className="coin-detail-actions"><button className="btn btn-ghost" onClick={()=>toggleWatch(selCoin)}>{watchlist.includes(selCoin)?"★ Watching":"☆ Watch"}</button><button className="btn btn-primary" onClick={()=>{setTtype("buy");nav("trade");}}>Buy {selCoin}</button></div>
+          <div className="workspace-content-frame product-asset-page">
+            <div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={()=>nav("dashboard")}>
+                <ObservatoryIcons.ArrowLeft size={14} aria-hidden="true"/>
+                <span>Back to dashboard</span>
+              </button>
             </div>
-            <div className="coin-detail-grid" style={{marginTop:18}}>
-              <div className="gcard coin-chart-card">
-                <div style={{display:"flex",justifyContent:"space-between",gap:14,alignItems:"flex-start",flexWrap:"wrap",marginBottom:18}}>
-                  <div><div style={{fontSize:11,color:"var(--text3)",fontWeight:700,letterSpacing:".9px",textTransform:"uppercase",marginBottom:7}}>{selCoin} price</div><div className="coin-detail-price">${lp.toLocaleString()}</div><div className="pchg" style={{color:(prices[selCoin]?.change24h||0)>=0?"var(--green)":"var(--red)"}}>{(prices[selCoin]?.change24h||0)>=0?"▲":"▼"} {Math.abs(prices[selCoin]?.change24h||0).toFixed(2)}% <span style={{color:"var(--text3)",fontSize:11}}>today</span></div></div>
-                  <div className="range-pills">{(["1H","1D","1W","1M"] as Range[]).map(r=><button key={r} className={`chip ${chartRange===r?"active":""}`} onClick={()=>setChartRange(r)}>{r}</button>)}</div>
+            <div className="surface-panel coin-detail-head">
+              <div style={{display:"flex",alignItems:"center",gap:14,minWidth:0}}>
+                <CoinIcon symbol={selCoin} size={48}/>
+                <div>
+                  <div style={{display:"flex",alignItems:"center",gap:9,flexWrap:"wrap"}}>
+                    <h2 className="panel-title" style={{fontSize:20}}>{COINS[selCoin]?.name}</h2>
+                    <span className="meta-tag">{selCoin}</span>
+                  </div>
+                  <div className="text-secondary" style={{fontSize:13,marginTop:3}}>Live market overview</div>
                 </div>
-                <ResponsiveContainer width="100%" height={mob?210:280}><AreaChart data={lcd}><defs><linearGradient id={`coin-detail-${selCoin}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={COINS[selCoin]?.color} stopOpacity={.35}/><stop offset="100%" stopColor={COINS[selCoin]?.color} stopOpacity={0}/></linearGradient></defs><XAxis dataKey="t" hide/><YAxis hide domain={["auto","auto"]}/><Tooltip content={CT}/><Area type="monotone" dataKey="v" stroke={COINS[selCoin]?.color} strokeWidth={2.6} fill={`url(#coin-detail-${selCoin})`} dot={false}/></AreaChart></ResponsiveContainer>
               </div>
-              <div className="gcard">
-                <div className="stitle">Your position</div>
-                <div className="coin-position-value">{selectedHolding?.amount||0} <span>{selCoin}</span></div>
-                <div style={{fontSize:13,color:"var(--text2)",marginTop:5}}>{cur(selectedHolding?.value||0)} current value</div>
-                <div style={{height:1,background:"var(--border)",margin:"22px 0"}}/>
-                <div className="coin-mini-row"><span>Average market price</span><b>${lp.toLocaleString()}</b></div>
-                <div className="coin-mini-row"><span>24h movement</span><b style={{color:(prices[selCoin]?.change24h||0)>=0?"var(--green)":"var(--red)"}}>{(prices[selCoin]?.change24h||0)>=0?"+":""}{(prices[selCoin]?.change24h||0).toFixed(2)}%</b></div>
-                <button className="btn btn-primary" style={{width:"100%",marginTop:22}} onClick={()=>{setTtype("buy");nav("trade");}}>Trade {selCoin}</button>
+              <div className="coin-detail-actions">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={()=>toggleWatch(selCoin)} aria-pressed={watchlist.includes(selCoin)}>
+                  <ObservatoryIcons.Star size={14} aria-hidden="true" fill={watchlist.includes(selCoin)?"currentColor":"none"}/>
+                  <span>{watchlist.includes(selCoin)?"Watching":"Watch"}</span>
+                </button>
+                <button type="button" className="btn btn-primary btn-sm" onClick={()=>{setTtype("buy");nav("trade");}}>
+                  Buy {selCoin}
+                </button>
               </div>
             </div>
-            <div className="coin-stat-grid" style={{marginTop:18}}>
-              {[{label:"Market cap",value:selectedStats?.cap||"—"},{label:"24h volume",value:selectedStats?.vol||"—"},{label:"Circulating supply",value:selectedStats?.supply||"—"},{label:"All-time high",value:selectedDetails?.ath||"—"},{label:"Market rank",value:selectedDetails?.rank||"—"}].map(item=><div className="gcard coin-stat" key={item.label}><span>{item.label}</span><strong>{item.value}</strong></div>)}
+
+            <div className="coin-detail-grid">
+              <div className="surface-panel">
+                <div style={{display:"flex",justifyContent:"space-between",gap:14,alignItems:"flex-start",flexWrap:"wrap",marginBottom:18}}>
+                  <div>
+                    <div className="kpi-label" style={{marginBottom:6}}>{selCoin} price</div>
+                    <div className="kpi-value" style={{fontSize:28}}>${lp.toLocaleString()}</div>
+                    <div className={`mono ${(prices[selCoin]?.change24h||0)>=0?"positive":"negative"}`} style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:13,fontWeight:600,marginTop:6}}>
+                      {(prices[selCoin]?.change24h||0)>=0
+                        ?<ObservatoryIcons.TrendingUp size={14} aria-hidden="true"/>
+                        :<ObservatoryIcons.TrendingDown size={14} aria-hidden="true"/>}
+                      <span>{Math.abs(prices[selCoin]?.change24h||0).toFixed(2)}%</span>
+                      <span className="text-secondary" style={{fontSize:12,fontWeight:400}}>today</span>
+                    </div>
+                  </div>
+                  <div className="seg-tabs" role="group" aria-label="Chart range">
+                    {(["1H","1D","1W","1M"] as Range[]).map(r=>(
+                      <button type="button" key={r} className="seg-tab" aria-pressed={chartRange===r} onClick={()=>setChartRange(r)}>{r}</button>
+                    ))}
+                  </div>
+                </div>
+                <ResponsiveContainer width="100%" height={mob?210:280}>
+                  <AreaChart data={lcd}>
+                    <defs>
+                      <linearGradient id={`coin-detail-${selCoin}`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={COINS[selCoin]?.color||"var(--chart-primary)"} stopOpacity={0.28}/>
+                        <stop offset="100%" stopColor={COINS[selCoin]?.color||"var(--chart-primary)"} stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="t" hide/><YAxis hide domain={["auto","auto"]}/><Tooltip content={CT}/>
+                    <Area type="monotone" dataKey="v" stroke={COINS[selCoin]?.color||"var(--chart-primary)"} strokeWidth={2.4} fill={`url(#coin-detail-${selCoin})`} dot={false}/>
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="surface-panel">
+                <div className="panel-header"><h2 className="panel-title">Your Position</h2></div>
+                <div className="coin-position-value">{selectedHolding?.amount||0} <span className="text-secondary" style={{fontSize:16}}>{selCoin}</span></div>
+                <div className="text-secondary" style={{fontSize:13.5,marginTop:4}}>{cur(selectedHolding?.value||0)} current value</div>
+                <div style={{marginTop:16}}>
+                  <div className="coin-mini-row"><span className="text-secondary">Average market price</span><b className="mono">${lp.toLocaleString()}</b></div>
+                  <div className="coin-mini-row">
+                    <span className="text-secondary">24h movement</span>
+                    <b className={`mono ${(prices[selCoin]?.change24h||0)>=0?"positive":"negative"}`}>
+                      {(prices[selCoin]?.change24h||0)>=0?"+":""}{(prices[selCoin]?.change24h||0).toFixed(2)}%
+                    </b>
+                  </div>
+                </div>
+                <button type="button" className="btn btn-primary btn-full" style={{marginTop:18}} onClick={()=>{setTtype("buy");nav("trade");}}>Trade {selCoin}</button>
+              </div>
             </div>
-            <div className="gcard" style={{marginTop:18}}><div className="stitle">About {COINS[selCoin]?.name}</div><p style={{maxWidth:720,fontSize:14,lineHeight:1.75,color:"var(--text2)"}}>{selectedDetails?.about}</p></div>
+
+            <div className="coin-stat-grid">
+              {[
+                {label:"Market cap",value:selectedStats?.cap||"—"},
+                {label:"24h volume",value:selectedStats?.vol||"—"},
+                {label:"Circulating supply",value:selectedStats?.supply||"—"},
+                {label:"All-time high",value:selectedDetails?.ath||"—"},
+                {label:"Market rank",value:selectedDetails?.rank||"—"},
+              ].map(item=>(
+                <div className="surface-panel" style={{padding:"14px 16px"}} key={item.label}>
+                  <div className="kpi-label">{item.label}</div>
+                  <div className="mono" style={{fontSize:16,fontWeight:700,color:"var(--ink)",marginTop:6}}>{item.value}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="surface-panel">
+              <div className="panel-header"><h2 className="panel-title">About {COINS[selCoin]?.name}</h2></div>
+              <p className="text-secondary" style={{maxWidth:740,fontSize:14,lineHeight:1.7}}>{selectedDetails?.about}</p>
+            </div>
           </div>
         )}
 
+        {/* ══ TRADE ══ */}
         {page==="trade"&&(
-          <div className="page-wrap product-page product-trade-page">
-          <div className="tgrid">
-            <div className="gcard tcrd">
-              <div className="ttabs">
-                {(["buy","sell"] as const).map(t=>(
-                  <button key={t} className={`ttab ${ttype===t?`active ${t}`:""}`} onClick={()=>{setTtype(t);setTamt("");}}>
-                    {t.charAt(0).toUpperCase()+t.slice(1)}
+          <div className="workspace-content-frame product-trade-page">
+            <div className="tgrid">
+              <div className="surface-panel order-ticket">
+                <div className="order-tabs" role="tablist" aria-label="Order side">
+                  {(["buy","sell"] as const).map(t=>(
+                    <button type="button" role="tab" aria-selected={ttype===t} key={t} className={`order-tab ${ttype===t?"active":""}`} onClick={()=>{setTtype(t);setTamt("");}}>
+                      {t.charAt(0).toUpperCase()+t.slice(1)}
+                    </button>
+                  ))}
+                </div>
+
+                {(ttype==="buy"||ttype==="sell")&&<>
+                  <div className="field-group" style={{marginBottom:0}}>
+                    <label htmlFor="trade-asset-select" className="field-label">Asset</label>
+                    <select id="trade-asset-select" className="select" value={tcoin} onChange={e=>setTcoin(e.target.value)}>
+                      {Object.entries(COINS).map(([s,m])=><option key={s} value={s}>{s} — {m.name}</option>)}
+                    </select>
+                  </div>
+                  <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:"var(--bg-subtle)",borderRadius:"var(--radius-sm)",border:"1px solid var(--border)"}}>
+                    <CoinIcon symbol={tcoin} size={28}/>
+                    <div>
+                      <div style={{fontSize:13.5,fontWeight:600,color:"var(--ink)"}}>{COINS[tcoin]?.name}</div>
+                      <div className="text-secondary mono" style={{fontSize:12}}>${(tci?.price||0).toLocaleString()} per {tcoin}</div>
+                    </div>
+                    <div style={{marginInlineStart:"auto"}}>
+                      <span className={`status-pill ${(tci?.change24h||0)>=0?"status-pill-ok":"status-pill-err"}`}>
+                        {(tci?.change24h||0)>=0
+                          ?<ObservatoryIcons.TrendingUp size={12} aria-hidden="true"/>
+                          :<ObservatoryIcons.TrendingDown size={12} aria-hidden="true"/>}
+                        <span className="mono">{Math.abs(tci?.change24h||0).toFixed(2)}%</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div className="field-group" style={{marginBottom:0}}>
+                    <label htmlFor="trade-amount-input" className="field-label">Amount ({tcoin})</label>
+                    <div className="input-affix-wrap">
+                      <input id="trade-amount-input" className="input-affix-control" type="number" placeholder="0.00" inputMode="decimal" autoComplete="off" value={tamt} onChange={e=>setTamt(e.target.value)}/>
+                      <span className="input-affix-tag">{tcoin}</span>
+                    </div>
+                  </div>
+                  <div className="quick-pills">
+                    {["0.001","0.01","0.1","1"].map(v=>(
+                      <button type="button" key={v} className={`qpill ${tamt===v?"act":""}`} onClick={()=>setTamt(v)}>{v}</button>
+                    ))}
+                  </div>
+                  <div className="order-summary-box">
+                    <div className="order-summary-row"><span className="label">Market Price</span><span className="val">${(tci?.price||0).toLocaleString()}</span></div>
+                    <div className="order-summary-row"><span className="label">Fee (0.1%)</span><span className="val">${tfee}</span></div>
+                    <div className="order-summary-row"><span className="label">{ttype==="buy"?"Total Cost":"You Receive"}</span><span className="val">${ttot}</span></div>
+                  </div>
+                  <button type="button" className={`btn btn-lg btn-full ${ttype==="buy"?"btn-positive":"btn-negative"}`} onClick={doTrade} disabled={loading}>
+                    {loading?<BusyText>Processing…</BusyText>:`${ttype==="buy"?"Buy":"Sell"} ${tcoin}`}
                   </button>
-                ))}
+                  <div className="text-secondary" style={{fontSize:12.5,textAlign:"center"}}>
+                    Available cash: <span className="mono" style={{fontWeight:600,color:"var(--ink)"}}>{cur(port.cashBalance)}</span>
+                  </div>
+                </>}
               </div>
 
-              {(ttype==="buy"||ttype==="sell")&&<>
-                <div className="tlab">Asset</div>
-                <select className="sel" value={tcoin} onChange={e=>setTcoin(e.target.value)} style={{marginBottom:12}}>
-                  {Object.entries(COINS).map(([s,m])=><option key={s} value={s}>{s} — {m.name}</option>)}
-                </select>
-                <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",background:"var(--surface)",borderRadius:10,marginBottom:14,border:"1px solid var(--border)"}}>
-                  <CoinIcon symbol={tcoin} size={28}/>
-                  <div><div style={{fontSize:13,fontWeight:700,color:"var(--text)"}}>{COINS[tcoin]?.name}</div><div style={{fontSize:11,color:"var(--text3)"}}>${(tci?.price||0).toLocaleString()} per {tcoin}</div></div>
-                  <div style={{marginLeft:"auto"}}><span className={(tci?.change24h||0)>=0?"badge badge-green":"badge badge-red"}>{(tci?.change24h||0)>=0?"▲":"▼"} {Math.abs(tci?.change24h||0).toFixed(2)}%</span></div>
-                </div>
-                <div className="tlab">Amount ({tcoin})</div>
-                <div className="tiwrap"><input className="tinp" type="number" placeholder="0.00" inputMode="decimal" autoComplete="off" value={tamt} onChange={e=>setTamt(e.target.value)}/><span className="tsfx">{tcoin}</span></div>
-                <div style={{display:"flex",gap:6,marginBottom:14,flexWrap:"wrap"}}>
-                  {["0.001","0.01","0.1","1"].map(v=><button key={v} className={`qpill ${tamt===v?"act":""}`} onClick={()=>setTamt(v)}>{v}</button>)}
-                </div>
-                <div className="tsum">
-                  <div className="trow"><span className="trl">Market Price</span><span className="trv">${(tci?.price||0).toLocaleString()}</span></div>
-                  <div className="trow"><span className="trl">Fee (0.1%)</span><span className="trv">${tfee}</span></div>
-                  <div className="trow"><span className="trl">{ttype==="buy"?"Total Cost":"You Receive"}</span><span className="trt">${ttot}</span></div>
-                </div>
-                <button className={`btn btn-primary btn-lg ${ttype==="buy"?"btn-positive":"btn-negative"}`} style={{width:"100%"}} onClick={doTrade} disabled={loading}>
-                  {loading?<BusyText>Processing…</BusyText>:`${ttype==="buy"?"Buy":"Sell"} ${tcoin}`}
-                </button>
-                <div className="tbal">Available cash: <span>{cur(port.cashBalance)}</span></div>
-              </>}
-            </div>
-
-            {/* Trade chart */}
-            <div className="gcard" style={{padding:26}}>
-              <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",marginBottom:20,flexWrap:"wrap",gap:12}}>
-                <div style={{display:"flex",alignItems:"center",gap:10}}>
-                  <CoinIcon symbol={tcoin} size={36}/>
-                  <div>
-                    <div style={{fontSize:13,color:"var(--text3)",fontWeight:500}}>{COINS[tcoin]?.name} / USD</div>
-                    <div className="pbig" style={{fontSize:26}}>${tlp.toLocaleString()}</div>
-                    <div className="pchg" style={{color:(tci?.change24h||0)>=0?"var(--green)":"var(--red)"}}>{(tci?.change24h||0)>=0?"▲":"▼"} {Math.abs(tci?.change24h||0).toFixed(2)}%</div>
+              {/* Trade chart */}
+              <div className="surface-panel">
+                <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",marginBottom:20,flexWrap:"wrap",gap:12}}>
+                  <div style={{display:"flex",alignItems:"center",gap:10}}>
+                    <CoinIcon symbol={tcoin} size={36}/>
+                    <div>
+                      <div className="text-secondary" style={{fontSize:13,fontWeight:500}}>{COINS[tcoin]?.name} / USD</div>
+                      <div className="kpi-value" style={{fontSize:26}}>${tlp.toLocaleString()}</div>
+                      <div className={`mono ${(tci?.change24h||0)>=0?"positive":"negative"}`} style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:12.5,fontWeight:600,marginTop:2}}>
+                        {(tci?.change24h||0)>=0
+                          ?<ObservatoryIcons.TrendingUp size={13} aria-hidden="true"/>
+                          :<ObservatoryIcons.TrendingDown size={13} aria-hidden="true"/>}
+                        <span>{Math.abs(tci?.change24h||0).toFixed(2)}%</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="seg-tabs" role="group" aria-label="Trade chart timeframe">
+                    {(["1H","1D","1W","1M"] as Range[]).map(r=>(
+                      <button type="button" key={r} className="seg-tab" aria-pressed={tradeRange===r} onClick={()=>setTradeRange(r)}>{r}</button>
+                    ))}
                   </div>
                 </div>
-                {/* Functional time range buttons */}
-                <div style={{display:"flex",gap:4}}>
-                  {(["1H","1D","1W","1M"] as Range[]).map(r=>(
-                    <button key={r} className={`chip ${tradeRange===r?"active":""}`} onClick={()=>setTradeRange(r)}>{r}</button>
+                <ResponsiveContainer width="100%" height={mob?170:240}>
+                  <AreaChart data={tcd}>
+                    <defs>
+                      <linearGradient id={`tg-${tcoin}-${priceDir[tcoin]?1:0}`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%"  stopColor={priceDir[tcoin]?"var(--success)":"var(--error)"} stopOpacity={0.28}/>
+                        <stop offset="95%" stopColor={priceDir[tcoin]?"var(--success)":"var(--error)"} stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="t" hide/><YAxis hide domain={["auto","auto"]}/><Tooltip content={CT}/>
+                    <Area type="monotone" dataKey="v" stroke={priceDir[tcoin]?"var(--success)":"var(--error)"} strokeWidth={2.4} fill={`url(#tg-${tcoin}-${priceDir[tcoin]?1:0})`} dot={false}/>
+                  </AreaChart>
+                </ResponsiveContainer>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:12,marginTop:20,paddingTop:16,borderTop:"1px solid var(--border)"}}>
+                  {Object.entries(COIN_STATS[tcoin]||{cap:"—",vol:"—",supply:"—"}).map(([k,v])=>(
+                    <div key={k} style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",padding:"10px 12px"}}>
+                      <div className="kpi-label" style={{marginBottom:4}}>{k==="cap"?"Market Cap":k==="vol"?"24h Volume":"Circulating"}</div>
+                      <div className="mono" style={{fontSize:14,fontWeight:700,color:"var(--ink)"}}>{v}</div>
+                    </div>
                   ))}
                 </div>
               </div>
-              <ResponsiveContainer width="100%" height={mob?160:240}>
-                <AreaChart data={tcd}>
-                  <defs>
-                    <linearGradient id={`tg-${tcoin}-${priceDir[tcoin]?1:0}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%"  stopColor={priceDir[tcoin]?"#10B981":"#EF4444"} stopOpacity={.3}/>
-                      <stop offset="95%" stopColor={priceDir[tcoin]?"#10B981":"#EF4444"} stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="t" hide/><YAxis hide domain={["auto","auto"]}/><Tooltip content={CT}/>
-                  <Area type="monotone" dataKey="v" stroke={priceDir[tcoin]?"#10B981":"#EF4444"} strokeWidth={2.5} fill={`url(#tg-${tcoin}-${priceDir[tcoin]?1:0})`} dot={false}/>
-                </AreaChart>
-              </ResponsiveContainer>
-              <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12,marginTop:20,paddingTop:16,borderTop:"1px solid var(--border)"}}>
-                {Object.entries(COIN_STATS[tcoin]||{cap:"—",vol:"—",supply:"—"}).map(([k,v])=>(
-                  <div key={k} style={{background:"var(--surface)",borderRadius:10,padding:"10px 12px"}}>
-                    <div style={{fontSize:10,color:"var(--text3)",fontWeight:600,textTransform:"uppercase",letterSpacing:".5px",marginBottom:4}}>{k==="cap"?"Market Cap":k==="vol"?"24h Volume":"Circulating"}</div>
-                    <div className="mono" style={{fontSize:14,fontWeight:700,color:"var(--ink)"}}>{v}</div>
-                  </div>
-                ))}
-              </div>
             </div>
-          </div>
           </div>
         )}
 
         {/* ══ STOCKS ══ */}
         {page==="stocks"&&(
-          <div className="page-wrap product-page product-stocks-page">
-            <div className="stocks-page-heading"><div><div className="stitle">Stocks</div><p>Live quotes for paper trading only — no brokerage execution.</p></div><span className="stocks-market-status"><i/> Live market data</span></div>
-            <div className="stocks-ticker"><ErrorBoundary boundaryName="stocks-tradingview-ticker" fallback={null}><TradingViewTicker symbols={STOCK_TICKER_SYMBOLS} colorTheme={resolvedTheme==="Light"?"light":"dark"}/></ErrorBoundary></div>
-            <div className="stock-search-wrap"><AppIcon name="stocks" size={18}/><input className="inp" aria-label="Search stocks" placeholder="Search ticker or company name" value={stockSearch} onChange={e=>setStockSearch(e.target.value)}/></div>
+          <div className="workspace-content-frame product-stocks-page">
+            <div className="stocks-page-heading">
+              <div>
+                <h2 className="section-heading">Stocks</h2>
+                <p className="text-secondary" style={{fontSize:13.5}}>Live quotes for paper trading only — no brokerage execution.</p>
+              </div>
+              <span className="stocks-market-status"><i aria-hidden="true"/> Live market data</span>
+            </div>
+            <div className="surface-panel" style={{padding:"8px 14px",overflow:"hidden"}}>
+              <ErrorBoundary boundaryName="stocks-tradingview-ticker" fallback={null}>
+                <TradingViewTicker symbols={STOCK_TICKER_SYMBOLS} colorTheme={resolvedTheme==="Light"?"light":"dark"}/>
+              </ErrorBoundary>
+            </div>
+            <div className="stock-search-wrap">
+              <ObservatoryIcons.Search size={17} aria-hidden="true" style={{color:"var(--ink-2)",flexShrink:0}}/>
+              <input className="input" type="search" aria-label="Search stocks" placeholder="Search ticker or company name" value={stockSearch} onChange={e=>setStockSearch(e.target.value)}/>
+            </div>
 
             <div className="tgrid">
               <div className="stock-card-grid">
@@ -2127,9 +2274,9 @@ export default function App(){
                   const p=prices[sym];
                   const chg=p?.change24h||0;
                   return (
-                    <div key={sym} className={`gcard stock-card ${selStock===sym?"selected":""}`} onClick={()=>setSelStock(sym)}>
+                    <button type="button" key={sym} className={`stock-card ${selStock===sym?"selected":""}`} onClick={()=>setSelStock(sym)}>
                       <div className="stock-card-head">
-                        <StockLogo symbol={sym} size={42} color={stockColor(sym)}/>
+                        <StockLogo symbol={sym} size={40} color={stockColor(sym)}/>
                         <div className="stock-card-name">
                           <div>{sym}</div>
                           <span>{name}</span>
@@ -2137,67 +2284,97 @@ export default function App(){
                       </div>
                       {p?<>
                         <div className="stock-card-price">{cur(p.price)}</div>
-                        <div className="stock-card-change" style={{color:chg>=0?"var(--green)":"var(--red)"}}>{chg>=0?"▲":"▼"} {Math.abs(chg).toFixed(2)}%</div>
-                      </>:<div style={{fontSize:12,color:"var(--text3)"}}>Price not loaded yet</div>}
-                    </div>
+                        <div className={`mono ${chg>=0?"positive":"negative"}`} style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:12,fontWeight:600}}>
+                          {chg>=0
+                            ?<ObservatoryIcons.TrendingUp size={12} aria-hidden="true"/>
+                            :<ObservatoryIcons.TrendingDown size={12} aria-hidden="true"/>}
+                          <span>{Math.abs(chg).toFixed(2)}%</span>
+                        </div>
+                      </>:<div className="text-secondary" style={{fontSize:12.5}}>Price not loaded yet</div>}
+                    </button>
                   );
                 })}
               </div>
 
-              <div className="gcard tcrd">
-                <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
+              <div className="surface-panel order-ticket">
+                <div style={{display:"flex",alignItems:"center",gap:10}}>
                   <StockLogo symbol={selStock} size={36} color={stockColor(selStock)}/>
-                  <div><div style={{fontWeight:800}}>{selStock}</div><div style={{fontSize:11,color:"var(--text3)"}}>{STOCK_NAMES[selStock]}</div></div>
+                  <div>
+                    <div style={{fontWeight:700,color:"var(--ink)"}}>{selStock}</div>
+                    <div className="text-secondary" style={{fontSize:12}}>{STOCK_NAMES[selStock]}</div>
+                  </div>
                 </div>
-                <div className="ttabs">
+                <div className="order-tabs" role="tablist" aria-label="Stock order side">
                   {(["buy","sell"] as const).map(t=>(
-                    <button key={t} className={`ttab ${stockSide===t?`active ${t}`:""}`} onClick={()=>{setStockSide(t);setStockAmt("");}}>{t.charAt(0).toUpperCase()+t.slice(1)}</button>
+                    <button type="button" role="tab" aria-selected={stockSide===t} key={t} className={`order-tab ${stockSide===t?"active":""}`} onClick={()=>{setStockSide(t);setStockAmt("");}}>
+                      {t.charAt(0).toUpperCase()+t.slice(1)}
+                    </button>
                   ))}
                 </div>
-                <div className="tlab">Shares</div>
-                <div className="tiwrap"><input className="tinp" type="number" placeholder="0" inputMode="decimal" autoComplete="off" value={stockAmt} onChange={e=>setStockAmt(e.target.value)}/><span className="tsfx">{selStock}</span></div>
-                <div className="tsum">
-                  <div className="trow"><span className="trl">Price</span><span className="trv">{cur(prices[selStock]?.price||0)}</span></div>
-                  <div className="trow"><span className="trl">{stockSide==="buy"?"Total Cost":"You Receive"}</span><span className="trt">{cur((parseFloat(stockAmt)||0)*(prices[selStock]?.price||0))}</span></div>
+                <div className="field-group" style={{marginBottom:0}}>
+                  <label htmlFor="stock-shares-input" className="field-label">Shares</label>
+                  <div className="input-affix-wrap">
+                    <input id="stock-shares-input" className="input-affix-control" type="number" placeholder="0" inputMode="decimal" autoComplete="off" value={stockAmt} onChange={e=>setStockAmt(e.target.value)}/>
+                    <span className="input-affix-tag">{selStock}</span>
+                  </div>
                 </div>
-                <button className={`btn btn-primary btn-lg ${stockSide==="buy"?"btn-positive":"btn-negative"}`} style={{width:"100%"}} onClick={doStockTrade} disabled={loading||!prices[selStock]}>
+                <div className="order-summary-box">
+                  <div className="order-summary-row"><span className="label">Price</span><span className="val">{cur(prices[selStock]?.price||0)}</span></div>
+                  <div className="order-summary-row"><span className="label">{stockSide==="buy"?"Total Cost":"You Receive"}</span><span className="val">{cur((parseFloat(stockAmt)||0)*(prices[selStock]?.price||0))}</span></div>
+                </div>
+                <button type="button" className={`btn btn-lg btn-full ${stockSide==="buy"?"btn-positive":"btn-negative"}`} onClick={doStockTrade} disabled={loading||!prices[selStock]}>
                   {loading?<BusyText>Processing…</BusyText>:`${stockSide==="buy"?"Buy":"Sell"} ${selStock}`}
                 </button>
-                <div className="tbal">Available cash: <span>{cur(port.cashBalance)}</span></div>
+                <div className="text-secondary" style={{fontSize:12.5,textAlign:"center"}}>
+                  Available cash: <span className="mono" style={{fontWeight:600,color:"var(--ink)"}}>{cur(port.cashBalance)}</span>
+                </div>
               </div>
             </div>
 
             {(()=>{const stockHoldings=port.holdings.filter(h=>STOCK_NAMES[h.symbol]&&h.amount>0);
-              return stockHoldings.length>0&&<div className="gcard" style={{marginTop:20}}>
-                <div className="stitle">My Stock Holdings</div>
-                {stockHoldings.map(h=>(
-                  <div key={h.symbol} className="setting-row">
-                    <div style={{display:"flex",alignItems:"center",gap:10}}>
-                      <StockLogo symbol={h.symbol} size={34} color={stockColor(h.symbol)}/>
-                      <div><div style={{fontWeight:700,fontSize:13}}>{h.symbol}</div><div style={{fontSize:11,color:"var(--text3)"}}>{h.amount} shares</div></div>
+              return stockHoldings.length>0&&<div className="surface-panel">
+                <div className="panel-header"><h2 className="panel-title">My Stock Holdings</h2></div>
+                <div>
+                  {stockHoldings.map(h=>(
+                    <div key={h.symbol} className="setting-row">
+                      <div style={{display:"flex",alignItems:"center",gap:10}}>
+                        <StockLogo symbol={h.symbol} size={34} color={stockColor(h.symbol)}/>
+                        <div>
+                          <div style={{fontWeight:600,fontSize:14,color:"var(--ink)"}}>{h.symbol}</div>
+                          <div className="text-secondary mono" style={{fontSize:12}}>{h.amount} shares</div>
+                        </div>
+                      </div>
+                      <div className="mono" style={{fontWeight:700,color:"var(--ink)"}}>{cur(h.value)}</div>
                     </div>
-                    <div style={{fontWeight:800}}>{cur(h.value)}</div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>;
             })()}
 
-            <div className="gcard" style={{marginTop:20}}>
-              <div className="stitle">Auto-Invest</div>
-              <div style={{fontSize:12,color:"var(--text3)",marginBottom:16}}>Automatically buy a fixed dollar amount of a stock every week. If your balance can't cover it that week, we skip it and let you know — never a partial buy.</div>
-
-              <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr auto",gap:10,marginBottom:20,alignItems:"end"}}>
+            <div className="surface-panel">
+              <div className="panel-header">
                 <div>
-                  <div className="tlab">Stock</div>
-                  <select className="inp" value={autoInvestSymbol} onChange={e=>setAutoInvestSymbol(e.target.value)}>
+                  <h2 className="panel-title">Auto-Invest</h2>
+                  <p className="text-secondary" style={{fontSize:13,marginTop:2}}>
+                    Automatically buy a fixed dollar amount of a stock every week. If your balance can't cover it that week, we skip it and let you know — never a partial buy.
+                  </p>
+                </div>
+              </div>
+
+              <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr auto",gap:12,marginBottom:20,alignItems:"end"}}>
+                <div>
+                  <label htmlFor="autoinvest-symbol" className="field-label" style={{marginBottom:6}}>Stock</label>
+                  <select id="autoinvest-symbol" className="select" value={autoInvestSymbol} onChange={e=>setAutoInvestSymbol(e.target.value)}>
                     {Object.entries(STOCK_NAMES).map(([sym,name])=><option key={sym} value={sym}>{sym} — {name}</option>)}
                   </select>
                 </div>
                 <div>
-                  <div className="tlab">Weekly amount (min $25)</div>
-                  <input className="inp" type="number" placeholder="25" inputMode="decimal" value={autoInvestAmt} onChange={e=>setAutoInvestAmt(e.target.value)}/>
+                  <label htmlFor="autoinvest-amount" className="field-label" style={{marginBottom:6}}>Weekly amount (min $25)</label>
+                  <input id="autoinvest-amount" className="input" type="number" placeholder="25" inputMode="decimal" value={autoInvestAmt} onChange={e=>setAutoInvestAmt(e.target.value)}/>
                 </div>
-                <button className="btn btn-primary" style={{height:44}} onClick={doCreateAutoInvest} disabled={autoInvestLoading}>{autoInvestLoading?<BusyText>Setting up…</BusyText>:"Start Plan"}</button>
+                <button type="button" className="btn btn-primary" style={{minBlockSize:40}} onClick={doCreateAutoInvest} disabled={autoInvestLoading}>
+                  {autoInvestLoading?<BusyText>Setting up…</BusyText>:"Start Plan"}
+                </button>
               </div>
 
               {autoInvestPlans.filter(p=>p.status!=="cancelled").length>0&&<div>
@@ -2206,13 +2383,16 @@ export default function App(){
                     <div style={{display:"flex",alignItems:"center",gap:10}}>
                       <StockLogo symbol={p.symbol} size={34} color={stockColor(p.symbol)}/>
                       <div>
-                        <div style={{fontWeight:700,fontSize:13}}>${p.weekly_amount}/week into {p.symbol}{p.status==="paused"&&<span className="badge badge-blue" style={{marginLeft:8,fontSize:9}}>Paused</span>}</div>
-                        <div style={{fontSize:11,color:"var(--text3)"}}>Next: {new Date(p.next_run_at).toLocaleDateString()}</div>
+                        <div style={{fontWeight:600,fontSize:13.5,color:"var(--ink)",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                          <span>${p.weekly_amount}/week into {p.symbol}</span>
+                          {p.status==="paused"&&<span className="status-pill status-pill-info">Paused</span>}
+                        </div>
+                        <div className="text-secondary mono" style={{fontSize:12}}>Next: {new Date(p.next_run_at).toLocaleDateString()}</div>
                       </div>
                     </div>
                     <div style={{display:"flex",gap:8}}>
-                      <button className="btn btn-ghost btn-sm" onClick={()=>doPauseResumeAutoInvest(p)}>{p.status==="active"?"Pause":"Resume"}</button>
-                      <button className="btn btn-danger btn-sm" onClick={()=>doCancelAutoInvest(p)}>Cancel</button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={()=>doPauseResumeAutoInvest(p)}>{p.status==="active"?"Pause":"Resume"}</button>
+                      <button type="button" className="btn btn-danger-ghost btn-sm" onClick={()=>doCancelAutoInvest(p)}>Cancel</button>
                     </div>
                   </div>
                 ))}
@@ -2221,38 +2401,41 @@ export default function App(){
           </div>
         )}
 
-        {/* ══ TRANSACTIONS ══ (deposit / withdraw — split out of Trade per the original request) */}
+        {/* ══ TRANSACTIONS ══ */}
         {page==="transactions"&&(
-          <div className="page-wrap product-page product-transactions-page">
-            <div className="stitle">Account Ledgers</div>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14,marginBottom:22}}>
-              <div className="plate">
-                <div className="plate-index-stamp"><span>MAIN CASH WALLET</span></div>
+          <div className="workspace-content-frame product-transactions-page">
+            <div>
+              <h2 className="section-heading">Account Ledgers</h2>
+              <p className="text-secondary" style={{fontSize:13.5}}>Main cash balance, connected strategy accounts, and deposits or withdrawals.</p>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
+              <div className="surface-panel">
+                <span className="meta-tag">Main Cash Wallet</span>
                 <div className="kpi-value" style={{margin:"10px 0 4px"}}>{cur(port.cashBalance)}</div>
-                <div className="muted" style={{fontSize:12}}>Used for trading, deposits & withdrawals</div>
+                <div className="text-secondary" style={{fontSize:12.5}}>Used for trading, deposits &amp; withdrawals</div>
               </div>
               {myCopiers.map(c=>(
-                <div key={`w-copier-${c.portfolioId}`} className="plate">
-                  <div className="plate-index-stamp"><span>SIGNAL COPIER</span></div>
-                  <div style={{fontWeight:700,marginTop:6}}>{c.strategyName}</div>
+                <div key={`w-copier-${c.portfolioId}`} className="surface-panel">
+                  <span className="meta-tag">Signal Copier</span>
+                  <div style={{fontWeight:600,marginTop:8,color:"var(--ink)"}}>{c.strategyName}</div>
                   <div className="kpi-value" style={{margin:"6px 0 4px"}}>{cur(c.totalValue)}</div>
-                  <div className="muted" style={{fontSize:12}}>Mirrored custody sub-ledger</div>
+                  <div className="text-secondary" style={{fontSize:12.5}}>Mirrored custody sub-ledger</div>
                 </div>
               ))}
               {myManaged.map(m=>(
-                <div key={`w-managed-${m.portfolioId}`} className="plate">
-                  <div className="plate-index-stamp"><span>MANAGED ACCOUNT</span></div>
+                <div key={`w-managed-${m.portfolioId}`} className="surface-panel">
+                  <span className="meta-tag">Managed Account</span>
                   <div className="kpi-value" style={{margin:"10px 0 4px"}}>{cur(m.totalValue)}</div>
-                  <div className="muted" style={{fontSize:12}}>{m.allocation.length} asset{m.allocation.length===1?"":"s"}</div>
+                  <div className="text-secondary" style={{fontSize:12.5}}>{m.allocation.length} asset{m.allocation.length===1?"":"s"}</div>
                 </div>
               ))}
             </div>
 
             {balanceHistory.length>1&&<WalletBalanceHistoryChart points={balanceHistory} mobile={mob}/>}
 
-            {walletAnalytics&&<div className="gcard" style={{marginBottom:22}}>
-              <div className="stitle">Wallet analytics</div>
-              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:14,marginTop:8}}>
+            {walletAnalytics&&<div className="surface-panel">
+              <div className="panel-header"><h2 className="panel-title">Wallet Analytics</h2></div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:16}}>
                 {[
                   ["Total deposited",cur(walletAnalytics.totalDeposited)],
                   ["Total withdrawn",cur(walletAnalytics.totalWithdrawn)],
@@ -2261,123 +2444,169 @@ export default function App(){
                   ["Largest deposit",cur(walletAnalytics.largestDeposit)],
                   ["Bonus earned",cur(walletAnalytics.totalBonusEarned)],
                 ].map(([k,v])=>(
-                  <div key={k}><div style={{fontSize:11,color:"var(--text3)"}}>{k}</div><div style={{fontSize:16,fontWeight:800,marginTop:2}}>{v}</div></div>
+                  <div key={k}>
+                    <div className="kpi-label">{k}</div>
+                    <div className="mono" style={{fontSize:17,fontWeight:700,color:"var(--ink)",marginTop:4}}>{v}</div>
+                  </div>
                 ))}
               </div>
-              {walletAnalytics.failedWithdrawalAttempts>0&&<div style={{fontSize:11,color:"var(--text3)",marginTop:14,paddingTop:12,borderTop:"1px solid var(--border)"}}>{walletAnalytics.failedWithdrawalAttempts} failed withdrawal attempt{walletAnalytics.failedWithdrawalAttempts===1?"":"s"} on record.</div>}
+              {walletAnalytics.failedWithdrawalAttempts>0&&(
+                <div className="text-secondary" style={{fontSize:12.5,marginTop:14,paddingTop:12,borderTop:"1px solid var(--border)"}}>
+                  {walletAnalytics.failedWithdrawalAttempts} failed withdrawal attempt{walletAnalytics.failedWithdrawalAttempts===1?"":"s"} on record.
+                </div>
+              )}
             </div>}
 
             <div className="tgrid">
-              <div className="gcard tcrd">
-                <div className="ttabs">
+              <div className="surface-panel order-ticket">
+                <div className="order-tabs" role="tablist" aria-label="Transfer direction">
                   {(["deposit","withdraw"] as const).map(t=>(
-                    <button key={t} className={`ttab ${ttype===t?`active ${t==="deposit"?"buy":"sell"}`:""}`} onClick={()=>{setTtype(t);setTamt("");}}>
+                    <button type="button" role="tab" aria-selected={ttype===t} key={t} className={`order-tab ${ttype===t?"active":""}`} onClick={()=>{setTtype(t);setTamt("");}}>
                       {t.charAt(0).toUpperCase()+t.slice(1)}
                     </button>
                   ))}
                 </div>
                 {(ttype==="deposit"||ttype==="withdraw")&&<>
-                  <div className="tlab">Amount (USD){ttype==="deposit"&&<span style={{color:"var(--text3)",fontWeight:400}}> — $100 minimum</span>}</div>
-                  <div className="tiwrap"><input className="tinp" type="number" placeholder="0.00" inputMode="decimal" autoComplete="off" value={tamt} onChange={e=>setTamt(e.target.value)}/><span className="tsfx">USD</span></div>
-                  <div style={{display:"flex",gap:6,marginBottom:14,flexWrap:"wrap"}}>
-                    {(ttype==="deposit"?["100","250","500","1000"]:["50","100","500","1000"]).map(v=><button key={v} className={`qpill ${tamt===v?"act":""}`} onClick={()=>setTamt(v)}>${v}</button>)}
+                  <div className="field-group" style={{marginBottom:0}}>
+                    <label htmlFor="transfer-amount-input" className="field-label">
+                      Amount (USD){ttype==="deposit"&&<span className="text-secondary" style={{fontWeight:400}}> — $100 minimum</span>}
+                    </label>
+                    <div className="input-affix-wrap">
+                      <input id="transfer-amount-input" className="input-affix-control" type="number" placeholder="0.00" inputMode="decimal" autoComplete="off" value={tamt} onChange={e=>setTamt(e.target.value)}/>
+                      <span className="input-affix-tag">USD</span>
+                    </div>
+                  </div>
+                  <div className="quick-pills">
+                    {(ttype==="deposit"?["100","250","500","1000"]:["50","100","500","1000"]).map(v=>(
+                      <button type="button" key={v} className={`qpill ${tamt===v?"act":""}`} onClick={()=>setTamt(v)}>${v}</button>
+                    ))}
                   </div>
 
                   {ttype==="deposit"&&<>
                     {Object.keys(depositMethods).length===0?
-                      <div style={{fontSize:12,color:"var(--text3)",background:"var(--surface2)",borderRadius:8,padding:"10px 12px",marginBottom:14}}>No deposit methods are configured yet. Check back soon.</div>
+                      <div className="wave-alert">No deposit methods are configured yet. Check back soon.</div>
                     :<>
-                      <div className="tlab">Deposit method</div>
-                      <div style={{display:"flex",gap:6,marginBottom:14,flexWrap:"wrap"}}>
-                        {(["paypal","crypto","bank_transfer"]as const).filter(m=>depositMethods[m]).map(m=>(
-                          <button key={m} className={`qpill ${depositMethod===m?"act":""}`} onClick={()=>{setDepositMethod(m);setDepositReference("");setConnectedWallet("");}}>
-                            {m==="paypal"?"PayPal":m==="crypto"?"Crypto":"Bank transfer"}
-                          </button>
-                        ))}
-                        <button className="qpill" disabled style={{opacity:.45,cursor:"not-allowed"}} title="Card deposits are coming soon">Card · Coming soon</button>
+                      <div className="field-group" style={{marginBottom:0}}>
+                        <span className="field-label">Deposit method</span>
+                        <div className="quick-pills">
+                          {(["paypal","crypto","bank_transfer"]as const).filter(m=>depositMethods[m]).map(m=>(
+                            <button type="button" key={m} className={`qpill ${depositMethod===m?"act":""}`} onClick={()=>{setDepositMethod(m);setDepositReference("");setConnectedWallet("");}}>
+                              {m==="paypal"?"PayPal":m==="crypto"?"Crypto":"Bank transfer"}
+                            </button>
+                          ))}
+                          <button type="button" className="qpill" disabled title="Card deposits are coming soon">Card · Coming soon</button>
+                        </div>
                       </div>
 
-                      {depositMethod==="paypal"&&depositMethods.paypal&&<div style={{background:"var(--surface2)",borderRadius:10,padding:14,marginBottom:14,fontSize:13}}>
-                        <div style={{fontSize:11,color:"var(--text3)",textTransform:"uppercase",letterSpacing:.5,marginBottom:4}}>Send payment to</div>
+                      {depositMethod==="paypal"&&depositMethods.paypal&&<div style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-md)",padding:14,fontSize:13}}>
+                        <div className="kpi-label" style={{marginBottom:4}}>Send payment to</div>
                         <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
-                          <span style={{fontWeight:700,wordBreak:"break-all"}}>{depositMethods.paypal.email}</span>
-                          <button className="btn btn-ghost btn-sm" onClick={()=>{navigator.clipboard?.writeText(depositMethods.paypal!.email);toast2("Copied");}}>Copy</button>
+                          <span className="mono" style={{fontWeight:700,wordBreak:"break-all",color:"var(--ink)"}}>{depositMethods.paypal.email}</span>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={()=>{navigator.clipboard?.writeText(depositMethods.paypal!.email);toast2("Copied");}}>Copy</button>
                         </div>
-                        <div style={{fontSize:12,color:"var(--text3)",marginBottom:10,lineHeight:1.5}}>{depositMethods.paypal.instructions}</div>
-                        <input className="inp" placeholder="PayPal transaction ID (optional, speeds up review)" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
+                        <div className="text-secondary" style={{fontSize:12.5,marginBottom:10,lineHeight:1.5}}>{depositMethods.paypal.instructions}</div>
+                        <input className="input" placeholder="PayPal transaction ID (optional, speeds up review)" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
                       </div>}
 
-                      {depositMethod==="crypto"&&depositMethods.crypto&&<div style={{background:"var(--surface2)",borderRadius:10,padding:14,marginBottom:14,fontSize:13}}>
-                        <div className="tlab" style={{marginTop:0}}>Coin</div>
-                        <div style={{display:"flex",gap:6,marginBottom:12,flexWrap:"wrap"}}>
+                      {depositMethod==="crypto"&&depositMethods.crypto&&<div style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-md)",padding:14,fontSize:13}}>
+                        <div className="field-label" style={{marginBottom:6}}>Coin</div>
+                        <div className="quick-pills" style={{marginBottom:12}}>
                           {depositMethods.crypto.coins.map(c=>(
-                            <button key={c.symbol} className={`qpill ${depositCoin===c.symbol?"act":""}`} onClick={()=>setDepositCoin(c.symbol)}>{c.symbol}</button>
+                            <button type="button" key={c.symbol} className={`qpill ${depositCoin===c.symbol?"act":""}`} onClick={()=>setDepositCoin(c.symbol)}>{c.symbol}</button>
                           ))}
                         </div>
                         {depositMethods.crypto.coins.filter(c=>c.symbol===depositCoin).map(c=>(
                           <div key={c.symbol}>
-                            <div style={{fontSize:11,color:"var(--text3)",textTransform:"uppercase",letterSpacing:.5,marginBottom:4}}>{c.name} address ({c.network})</div>
+                            <div className="kpi-label" style={{marginBottom:4}}>{c.name} address ({c.network})</div>
                             <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
-                              <span style={{fontWeight:700,wordBreak:"break-all",fontFamily:"monospace",fontSize:12}}>{c.address}</span>
-                              <button className="btn btn-ghost btn-sm" onClick={()=>{navigator.clipboard?.writeText(c.address);toast2("Address copied");}}>Copy</button>
+                              <span className="mono" style={{fontWeight:700,wordBreak:"break-all",fontSize:12,color:"var(--ink)"}}>{c.address}</span>
+                              <button type="button" className="btn btn-secondary btn-sm" onClick={()=>{navigator.clipboard?.writeText(c.address);toast2("Address copied");}}>Copy</button>
                             </div>
                           </div>
                         ))}
-                        <button type="button" className="btn btn-secondary" style={{width:"100%",marginBottom:10}} onClick={doConnectWallet} disabled={walletConnecting}>
+                        <button type="button" className="btn btn-secondary btn-full" style={{marginBottom:10}} onClick={doConnectWallet} disabled={walletConnecting}>
                           {walletConnecting?"Connecting…":connectedWallet?`Connected: ${connectedWallet.slice(0,6)}…${connectedWallet.slice(-4)}`:"Connect Wallet"}
                         </button>
-                        <div style={{fontSize:11,color:"var(--text3)",marginBottom:10,lineHeight:1.5}}>Connecting confirms which wallet you're sending from for our records — it doesn't send funds automatically. Send the amount to the address above from your wallet app, then submit below.</div>
-                        <input className="inp" placeholder="Transaction hash (optional, speeds up review)" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
+                        <div className="text-secondary" style={{fontSize:12,marginBottom:10,lineHeight:1.5}}>Connecting confirms which wallet you're sending from for our records — it doesn't send funds automatically. Send the amount to the address above from your wallet app, then submit below.</div>
+                        <input className="input" placeholder="Transaction hash (optional, speeds up review)" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
                       </div>}
 
-                      {depositMethod==="bank_transfer"&&depositMethods.bank_transfer&&<div style={{background:"var(--surface2)",borderRadius:10,padding:14,marginBottom:14,fontSize:13}}>
+                      {depositMethod==="bank_transfer"&&depositMethods.bank_transfer&&<div style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-md)",padding:14,fontSize:13}}>
                         {[["Bank",depositMethods.bank_transfer.bankName],["Account name",depositMethods.bank_transfer.accountName],["Account number",depositMethods.bank_transfer.accountNumber],["Routing number",depositMethods.bank_transfer.routingNumber],["IBAN",depositMethods.bank_transfer.iban],["SWIFT/BIC",depositMethods.bank_transfer.swift]].filter(([,v])=>v).map(([k,v])=>(
-                          <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:"1px solid var(--border)"}}>
-                            <span style={{color:"var(--text3)"}}>{k}</span><span style={{fontWeight:700,fontFamily:"monospace",fontSize:12}}>{v}</span>
+                          <div key={k} style={{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid var(--border)"}}>
+                            <span className="text-secondary">{k}</span><span className="mono" style={{fontWeight:700,fontSize:12,color:"var(--ink)"}}>{v}</span>
                           </div>
                         ))}
-                        <div style={{fontSize:12,color:"var(--text3)",margin:"10px 0",lineHeight:1.5}}>{depositMethods.bank_transfer.instructions}</div>
-                        <input className="inp" placeholder="Transfer reference (optional, speeds up review)" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
+                        <div className="text-secondary" style={{fontSize:12.5,margin:"10px 0",lineHeight:1.5}}>{depositMethods.bank_transfer.instructions}</div>
+                        <input className="input" placeholder="Transfer reference (optional, speeds up review)" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
                       </div>}
                     </>}
                   </>}
 
-                  {ttype==="withdraw"&&<div className="tsum">
-                    <div className="trow"><span className="trl">Fee (0.5%)</span><span className="trv">${tamt?(parseFloat(tamt)*0.005).toFixed(2):"0.00"}</span></div>
-                    <div className="trow"><span className="trl">You'll be charged</span><span className="trt">${tamt?(parseFloat(tamt)*1.005).toFixed(2):"0.00"}</span></div>
+                  {ttype==="withdraw"&&<div className="order-summary-box">
+                    <div className="order-summary-row"><span className="label">Fee (0.5%)</span><span className="val">${tamt?(parseFloat(tamt)*0.005).toFixed(2):"0.00"}</span></div>
+                    <div className="order-summary-row"><span className="label">You'll be charged</span><span className="val">${tamt?(parseFloat(tamt)*1.005).toFixed(2):"0.00"}</span></div>
                   </div>}
                   {ttype==="withdraw"&&<Turnstile key={withdrawTurnstileKey} onVerify={setWithdrawTurnstileToken} onError={()=>setWithdrawTurnstileToken("")}/>}
-                  <button className={`btn btn-primary btn-lg ${ttype==="deposit"?"btn-positive":"btn-negative"}`} style={{width:"100%"}} onClick={doTrade} disabled={loading}>
+                  <button type="button" className={`btn btn-lg btn-full ${ttype==="deposit"?"btn-positive":"btn-negative"}`} onClick={doTrade} disabled={loading}>
                     {loading?<BusyText>Processing…</BusyText>:`${ttype==="deposit"?"Deposit":"Withdraw"}`}
                   </button>
-                  <div className="tbal">Available cash: <span>{cur(port.cashBalance)}</span></div>
-                  {ttype==="withdraw"&&tierInfo&&tierInfo.lockedBonus>0&&<div style={{fontSize:11,color:"var(--text3)",marginTop:6}}>🔒 {cur(tierInfo.lockedBonus)} of this is locked bonus funds, not yet withdrawable.</div>}
+                  <div className="text-secondary" style={{fontSize:12.5,textAlign:"center"}}>
+                    Available cash: <span className="mono" style={{fontWeight:600,color:"var(--ink)"}}>{cur(port.cashBalance)}</span>
+                  </div>
+                  {ttype==="withdraw"&&tierInfo&&tierInfo.lockedBonus>0&&(
+                    <div className="text-secondary" style={{fontSize:12,display:"flex",alignItems:"center",gap:6}}>
+                      <ObservatoryIcons.Lock size={13} aria-hidden="true"/>
+                      <span>{cur(tierInfo.lockedBonus)} of this is locked bonus funds, not yet withdrawable.</span>
+                    </div>
+                  )}
                 </>}
               </div>
 
-              <div className="gcard" style={{padding:0,overflow:"hidden"}}>
-                <div style={{padding:mob?"14px 16px 12px":"22px 24px 16px",borderBottom:"1px solid var(--border)"}}>
-                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14,flexWrap:"wrap",gap:8}}>
-                    <div className="stitle" style={{marginBottom:0}}>Deposits & withdrawals</div>
-                  </div>
-                  <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                    <input className="inp" placeholder="Search reference or amount…" value={txSearch} onChange={e=>{setTxSearch(e.target.value);setTxPage(1);}} style={{flex:"1 1 200px",minWidth:0}}/>
-                    <select className="sel" value={txTypeFilter} onChange={e=>{setTxTypeFilter(e.target.value as any);setTxPage(1);}} style={{flex:"0 0 auto"}}>
-                      <option value="all">All types</option>
-                      <option value="deposit">Deposits</option>
-                      <option value="withdraw">Withdrawals</option>
-                    </select>
-                    <select className="sel" value={txSort} onChange={e=>setTxSort(e.target.value as any)} style={{flex:"0 0 auto"}}>
-                      <option value="date_desc">Newest first</option>
-                      <option value="date_asc">Oldest first</option>
-                      <option value="amount_desc">Amount: high to low</option>
-                      <option value="amount_asc">Amount: low to high</option>
-                    </select>
-                  </div>
+              <div className="surface-panel-flush">
+                <div className="panel-header">
+                  <h2 className="panel-title">Deposits &amp; Withdrawals</h2>
                 </div>
+                <div
+                  style={{
+                    padding:mob?"12px 14px":"12px 20px",
+                    borderBottom:"1px solid var(--border)",
+                    backgroundColor:"var(--bg-subtle)",
+                    display:"flex",
+                    flexWrap:"wrap",
+                    gap:8,
+                    alignItems:"center",
+                  }}
+                >
+                  <div style={{flex:"1 1 170px",minInlineSize:150}}>
+                    <label htmlFor="tx-search-input" className="visually-hidden">Search deposits and withdrawals</label>
+                    <input id="tx-search-input" type="search" className="input" placeholder="Search reference or amount…" value={txSearch} onChange={e=>{setTxSearch(e.target.value);setTxPage(1);}}/>
+                  </div>
+                  <select className="select" style={{width:"auto"}} aria-label="Filter transfer type" value={txTypeFilter} onChange={e=>{setTxTypeFilter(e.target.value as any);setTxPage(1);}}>
+                    <option value="all">All types</option>
+                    <option value="deposit">Deposits</option>
+                    <option value="withdraw">Withdrawals</option>
+                  </select>
+                  <input type="date" className="input" style={{width:"auto"}} aria-label="From date" value={txDateFrom} onChange={e=>{setTxDateFrom(e.target.value);setTxPage(1);}}/>
+                  <input type="date" className="input" style={{width:"auto"}} aria-label="To date" value={txDateTo} onChange={e=>{setTxDateTo(e.target.value);setTxPage(1);}}/>
+                  <select className="select" style={{width:"auto"}} aria-label="Sort transactions" value={txSort} onChange={e=>setTxSort(e.target.value as any)}>
+                    <option value="date_desc">Newest first</option>
+                    <option value="date_asc">Oldest first</option>
+                    <option value="amount_desc">Amount: high to low</option>
+                    <option value="amount_asc">Amount: low to high</option>
+                  </select>
+                  {(txSearch||txTypeFilter!=="all"||txDateFrom||txDateTo)&&(
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={()=>{setTxSearch("");setTxTypeFilter("all");setTxDateFrom("");setTxDateTo("");setTxPage(1);}}>
+                      Clear
+                    </button>
+                  )}
+                </div>
+
                 {(()=>{
                   let dw=txs.filter(tx=>tx.type==="deposit"||tx.type==="withdraw");
                   if(txTypeFilter!=="all") dw=dw.filter(tx=>tx.type===txTypeFilter);
+                  if(txDateFrom) dw=dw.filter(tx=>new Date(tx.created_at).toISOString().slice(0,10)>=txDateFrom);
+                  if(txDateTo) dw=dw.filter(tx=>new Date(tx.created_at).toISOString().slice(0,10)<=txDateTo);
                   const q=txSearch.trim().toLowerCase();
                   if(q) dw=dw.filter(tx=>(tx.reference_id||"").toLowerCase().includes(q)||String(tx.total||"").includes(q));
                   dw=[...dw].sort((a,b)=>{
@@ -2396,24 +2625,38 @@ export default function App(){
                     const url=URL.createObjectURL(blob);
                     const a=document.createElement("a");a.href=url;a.download="wave-transactions.csv";a.click();URL.revokeObjectURL(url);
                   };
-                  return dw.length===0?<div style={{padding:"30px 20px",textAlign:"center",color:"var(--text3)",fontSize:13}}>No deposits or withdrawals match your filters.</div>:<>
-                    <div style={{padding:"10px 16px",display:"flex",justifyContent:"flex-end"}}>
-                      <button className="btn btn-ghost btn-sm" onClick={exportCsv}>⬇ Export CSV ({dw.length})</button>
+                  return dw.length===0?(
+                    <div style={{padding:20}}>
+                      <EmptyState compact title="No transfers match your filters" description="Submit a deposit or withdrawal request, or reset your active filters."/>
                     </div>
-                    <div className="txwrap"><table className="txt">
-                      <thead><tr><th>Type</th><th>Amount</th><th>Reference</th><th>Date</th><th>Status</th></tr></thead>
-                      <tbody>{pageRows.map(tx=>(
-                        <tr key={tx.id} onClick={()=>setTxDetail(tx)} style={{cursor:"pointer"}}>
-                          <td><span className={`badge ${tx.type==="deposit"?"badge-blue":"badge-gray"}`}>{tx.type}</span></td>
-                          <td className="mono" style={{color:tx.type==="withdraw"?"var(--signal-vermilion)":"var(--signal-teal)",fontWeight:700}}>{tx.type==="withdraw"?"-":"+"}{cur(tx.total||0)}</td>
-                          <td className="mono" style={{fontSize:12,color:"var(--ink-3)"}}>{tx.reference_id||"—"}</td>
-                          <td className="mono" style={{fontSize:12}}>{(tx.created_at||"").slice(0,10)}</td>
-                          <td><span className={`badge ${txStatusBadge(tx.status).cls}`}>{txStatusBadge(tx.status).icon} · {tx.status}</span></td>
-                        </tr>
-                      ))}</tbody>
-                    </table></div>
-                    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px",borderTop:"1px solid var(--border)"}}>
-                      <span className="muted mono" style={{fontSize:11}}>Page {pageSafe} of {totalPages} · {dw.length} total</span>
+                  ):<>
+                    <div style={{padding:"10px 16px",display:"flex",justifyContent:"flex-end",borderBottom:"1px solid var(--border)"}}>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={exportCsv}>
+                        <ObservatoryIcons.Download size={13} aria-hidden="true"/>
+                        <span>Export CSV ({dw.length})</span>
+                      </button>
+                    </div>
+                    <div className="table-wrapper" tabIndex={0} role="region" aria-label="Deposits and withdrawals ledger">
+                      <table className="wave-table wave-table-responsive">
+                        <caption>Deposits and withdrawals history</caption>
+                        <thead><tr><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Reference</th><th scope="col">Date</th><th scope="col">Status</th></tr></thead>
+                        <tbody>{pageRows.map(tx=>(
+                          <tr key={tx.id} data-clickable="true" onClick={()=>setTxDetail(tx)}>
+                            <th scope="row" data-label="Type">
+                              <span className={`status-pill ${tx.type==="deposit"?"status-pill-info":""}`} style={{textTransform:"capitalize"}}>{tx.type}</span>
+                            </th>
+                            <td data-label="Amount" className={`mono ${tx.type==="withdraw"?"negative":"positive"}`} style={{fontWeight:700}}>
+                              {tx.type==="withdraw"?"-":"+"}{cur(tx.total||0)}
+                            </td>
+                            <td data-label="Reference" className="mono text-secondary" style={{fontSize:12}}>{tx.reference_id||"—"}</td>
+                            <td data-label="Date" className="mono text-secondary" style={{fontSize:12}}>{(tx.created_at||"").slice(0,10)}</td>
+                            <td data-label="Status"><span className={txStatusBadge(tx.status).cls}>{txStatusBadge(tx.status).icon} · {tx.status}</span></td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                    <div className="pagination-bar">
+                      <span className="text-secondary mono" style={{fontSize:12}}>Page {pageSafe} of {totalPages} · {dw.length} total</span>
                       <div style={{display:"flex",gap:6}}>
                         <button type="button" className="btn btn-secondary btn-sm" disabled={pageSafe<=1} onClick={()=>setTxPage(p=>Math.max(1,p-1))}>Prev</button>
                         <button type="button" className="btn btn-secondary btn-sm" disabled={pageSafe>=totalPages} onClick={()=>setTxPage(p=>Math.min(totalPages,p+1))}>Next</button>
@@ -2425,148 +2668,309 @@ export default function App(){
             </div>
 
             <Modal open={!!txDetail} onClose={()=>setTxDetail(null)} title="Transaction receipt">
-              {txDetail&&<div style={{fontSize:13}}>
-                <div style={{textAlign:"center",padding:"10px 0 20px",borderBottom:"1px dashed var(--border)",marginBottom:16}}>
-                  <div style={{fontSize:11,color:"var(--ink-3)",textTransform:"uppercase",letterSpacing:1}}>{txDetail.type}</div>
-                  <div className="mono" style={{fontSize:28,fontWeight:700,color:txDetail.type==="withdraw"?"var(--signal-vermilion)":"var(--signal-teal)",margin:"6px 0"}}>{txDetail.type==="withdraw"?"-":"+"}{cur(txDetail.total||0)}</div>
-                  <span className={`badge ${txStatusBadge(txDetail.status).cls}`}>{txStatusBadge(txDetail.status).icon} · {txDetail.status}</span>
+              {txDetail&&<div style={{fontSize:13.5}}>
+                <div style={{textAlign:"center",padding:"8px 0 18px",borderBottom:"1px dashed var(--border)",marginBottom:16}}>
+                  <div className="kpi-label">{txDetail.type}</div>
+                  <div className={`mono ${txDetail.type==="withdraw"?"negative":"positive"}`} style={{fontSize:28,fontWeight:700,margin:"6px 0"}}>
+                    {txDetail.type==="withdraw"?"-":"+"}{cur(txDetail.total||0)}
+                  </div>
+                  <span className={txStatusBadge(txDetail.status).cls}>{txStatusBadge(txDetail.status).icon} · {txDetail.status}</span>
                 </div>
                 {[["Reference",txDetail.reference_id||"—"],["Date",new Date(txDetail.created_at).toLocaleString()],["Type",txDetail.type],["Amount",cur(txDetail.amount||0)],...(txDetail.fee?[["Fee",cur(txDetail.fee)]]:[]),["Total",cur(txDetail.total||0)]].map(([k,v])=>(
                   <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid var(--border)"}}>
-                    <span className="muted">{k}</span><span className="mono" style={{fontWeight:600}}>{v}</span>
+                    <span className="text-secondary">{k}</span><span className="mono" style={{fontWeight:600,color:"var(--ink)"}}>{v}</span>
                   </div>
                 ))}
               </div>}
             </Modal>
 
             <Modal open={!!depositReceipt} onClose={()=>setDepositReceipt(null)} title="Deposit submitted">
-              {depositReceipt&&<div style={{fontSize:13}}>
-                <div style={{textAlign:"center",padding:"10px 0 20px",borderBottom:"1px dashed var(--border)",marginBottom:16}}>
-                  <div style={{display:"flex",justifyContent:"center",marginBottom:8,color:"var(--accent-brass)"}}><ObservatoryIcons.Clock size={28} aria-hidden="true"/></div>
-                  <div style={{fontSize:11,color:"var(--ink-3)",textTransform:"uppercase",letterSpacing:1}}>Sent for admin review</div>
-                  <div className="mono" style={{fontSize:28,fontWeight:700,margin:"6px 0"}}>{cur(depositReceipt.amount)}</div>
-                  <span className="badge badge-gray">Pending review</span>
+              {depositReceipt&&<div style={{fontSize:13.5}}>
+                <div style={{textAlign:"center",padding:"8px 0 18px",borderBottom:"1px dashed var(--border)",marginBottom:16}}>
+                  <div style={{display:"flex",justifyContent:"center",marginBottom:8,color:"var(--warning)"}}><ObservatoryIcons.Clock size={28} aria-hidden="true"/></div>
+                  <div className="kpi-label">Sent for admin review</div>
+                  <div className="mono" style={{fontSize:28,fontWeight:700,margin:"6px 0",color:"var(--ink)"}}>{cur(depositReceipt.amount)}</div>
+                  <span className="status-pill status-pill-warn">Pending review</span>
                 </div>
-                <div style={{fontSize:11,color:"var(--text3)",fontWeight:700,letterSpacing:.5,textTransform:"uppercase",marginBottom:6}}>Account</div>
+                <div className="kpi-label" style={{marginBottom:6}}>Account</div>
                 <div style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0 14px"}}>
-                  <div style={{width:36,height:36,borderRadius:"50%",background:"var(--surface2)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:13,color:"var(--text2)",overflow:"hidden",flexShrink:0}}>
+                  <div style={{width:36,height:36,borderRadius:"50%",background:"var(--accent-soft)",border:"1px solid var(--border-strong)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:13,color:"var(--accent-text)",overflow:"hidden",flexShrink:0}}>
                     {user?.avatarUrl?<img src={user.avatarUrl} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:user?.initials}
                   </div>
-                  <div><div style={{fontWeight:700,color:"var(--text)"}}>{user?.name}</div><div style={{fontSize:12,color:"var(--text3)"}}>{user?.email}</div></div>
+                  <div><div style={{fontWeight:600,color:"var(--ink)"}}>{user?.name}</div><div className="text-secondary" style={{fontSize:12}}>{user?.email}</div></div>
                 </div>
                 {[["Request ID",`#${depositReceipt.requestId}`],["Submitted",new Date(depositReceipt.timestamp).toLocaleString()],["Amount",cur(depositReceipt.amount)]].map(([k,v])=>(
                   <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid var(--border)"}}>
-                    <span style={{color:"var(--text3)"}}>{k}</span><span style={{fontWeight:600,color:"var(--text)",fontFamily:k==="Request ID"?"monospace":undefined}}>{v}</span>
+                    <span className="text-secondary">{k}</span><span className={k==="Request ID"?"mono":undefined} style={{fontWeight:600,color:"var(--ink)"}}>{v}</span>
                   </div>
                 ))}
-                <div style={{fontSize:11,color:"var(--text3)",textAlign:"center",marginTop:16}}>Your balance updates once an admin approves this deposit.</div>
+                <div className="text-secondary" style={{fontSize:12,textAlign:"center",marginTop:16}}>Your balance updates once an admin approves this deposit.</div>
               </div>}
             </Modal>
           </div>
         )}
+
         {(page==="invest"||page==="copy"||page==="managed")&&(
-          <div className="page-wrap product-page product-services-page">
+          <div className="workspace-content-frame product-services-page">
             {page==="invest"&&<>
-              <div className="plate" style={{padding:mob?20:28,marginBottom:20,background:"var(--ledger-bg)",color:"var(--ledger-ink)",borderColor:"var(--brass-rule)"}}>
-                <div className="plate-index-stamp"><span>WAVE WEALTH</span></div>
-                <h2 style={{fontFamily:"var(--font-display)",fontSize:mob?26:34,fontWeight:600,lineHeight:1.15,marginTop:8,color:"var(--ledger-ink)"}}>Invest automatically. Grow consistently.</h2>
-                <p style={{color:"var(--ledger-muted)",fontSize:14,lineHeight:1.6,maxWidth:600,marginTop:10}}>Pick a tier, choose how much and how often, then let Wave build your investment habit.</p>
-                <button type="button" className="btn" style={{marginTop:16,background:"var(--wave-mint)",color:"#061018",borderColor:"var(--wave-mint)"}} onClick={()=>document.getElementById("auto-invest")?.scrollIntoView({behavior:"smooth"})}>Set up auto-invest</button>
-              </div>
-              <div id="auto-invest" className="plate" style={{marginBottom:20}}>
-                <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"flex-start",marginBottom:18,flexWrap:"wrap"}}><div><div className="stitle" style={{marginBottom:5}}>Your auto-invest plan</div><div className="muted" style={{fontSize:12}}>You can pause or change this anytime.</div></div><span className="badge badge-green">No setup fee</span></div>
-                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:18}}>{[["Starter","$50 / month","A simple mix of global ETFs and bonds."],["Balanced","$250 / month","A diversified core with equities, ETFs and crypto."],["Growth","$1,000 / month","Higher-growth allocation for long-term builders."]].map(x=><button type="button" key={x[0]} onClick={()=>{setAutoTier(x[0]);setAutoAmount(x[1].split(" ")[0].slice(1));}} style={{textAlign:"start",padding:16,borderRadius:"var(--radius-md)",cursor:"pointer",border:`1px solid ${autoTier===x[0]?"var(--brass-rule)":"var(--border)"}`,background:autoTier===x[0]?"var(--brass-soft)":"var(--surface-raised)",color:"var(--ink)"}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}><b>{x[0]}</b>{autoTier===x[0]&&<span className="badge badge-blue">Selected</span>}</div><div className="mono" style={{fontSize:13,fontWeight:700,marginBottom:6}}>{x[1]}</div><div className="muted" style={{fontSize:12,lineHeight:1.45}}>{x[2]}</div></button>)}</div>
-                <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr 1.2fr",gap:12,alignItems:"end"}}><div><div className="tlab">Contribution</div><div className="tiwrap" style={{marginBottom:0}}><input className="tinp" type="number" min="10" value={autoAmount} onChange={e=>setAutoAmount(e.target.value)}/><span className="tsfx">USD</span></div></div><div><div className="tlab">Frequency</div><select className="sel" value={autoFrequency} onChange={e=>setAutoFrequency(e.target.value)}><option>Weekly</option><option>Bi-weekly</option><option>Monthly</option></select></div><button type="button" className="btn btn-primary btn-lg" onClick={handleAutoInvestActivation}>Activate plan</button></div>
-              </div>
-              <div className="plate" style={{padding:0,overflow:"hidden",marginBottom:20}}><div style={{padding:"14px 18px",display:"flex",justifyContent:"space-between",borderBottom:"1px solid var(--border)",fontWeight:700,fontSize:13}}><span>Live market pulse</span><span className="positive" style={{fontSize:11}}>Live pricing</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))"}}>{Object.keys(COINS).map(s=>{const p=prices[s],up=(p?.change24h||0)>=0;return <a key={s} href={`https://www.tradingview.com/symbols/${s}USD/`} target="_blank" rel="noreferrer" style={{padding:"14px 18px",borderInlineEnd:"1px solid var(--border)",textDecoration:"none",color:"inherit"}}><b className="mono" style={{fontSize:12}}>{s}/USD</b><div className="mono" style={{fontSize:16,fontWeight:700,margin:"6px 0"}}>{cur(p?.price||0)}</div><span className={`mono ${up?"positive":"negative"}`} style={{fontSize:11,fontWeight:700}}>{up?"+":""}{(p?.change24h||0).toFixed(2)}% · TradingView</span></a>})}</div></div>
-              <div className="stitle">Featured investment plans</div><div className="plate-grid-3" style={{marginBottom:24}}>{[["Foundation","$250","Conservative","Diversified income, bonds & global ETFs."],["Momentum","$1,000","Balanced","Growth-focused stocks, crypto & alternatives."],["Legacy","$10,000","Growth","Bespoke multi-asset strategy with advisor access."]].map((x,idx)=><div key={x[0]} className="survey-plate-item"><div className="plate-index-stamp"><span>PLAN 0{idx+1}</span><span>{x[2].toUpperCase()}</span></div><b className="survey-plate-title">{x[0]}</b><p className="survey-plate-copy">{x[3]}</p><div className="mono" style={{fontSize:13,fontWeight:700,margin:"8px 0"}}>Minimum {x[1]}</div><button type="button" className="btn btn-primary btn-full" onClick={()=>chargeCashBalance(`${x[0]} plan`, FEATURED_PLAN_PRICES[x[0]] || 0)}>Choose plan</button></div>)}</div>
-              <div className="stitle">Investment categories</div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:10}}>{["Stocks","ETFs","Mutual Funds","Bonds & Commodities","Options International","Precious Metals","Crypto","DeFi","NFTs","Real Estate","Oil & Gas","Renewable Energy","Web3","Medical Cannabis","Loans & Grants","Financial Planning","Retirement Planning"].map(x=><button type="button" key={x} className="plate" onClick={()=>toast2(`${x} added to your investment interests.`)} style={{textAlign:"start",padding:"13px 14px",fontSize:13,fontWeight:600}}>{x}</button>)}</div>
-            </>}
-            {page==="copy"&&<>
-              <div className="plate" style={{padding:24,marginBottom:18,background:"var(--ledger-bg)",color:"var(--ledger-ink)",borderColor:"var(--brass-rule)"}}>
-                <div className="plate-index-stamp"><span>SIGNAL COPIER</span></div>
-                <h2 style={{fontFamily:"var(--font-display)",fontSize:28,fontWeight:600,marginTop:8,color:"var(--ledger-ink)"}}>Copy strategies. Stay in control.</h2>
-                <p style={{color:"var(--ledger-muted)",fontSize:13,marginTop:8}}>Mirror admin-managed strategies proportionally into your own account — every trade recorded here settles live.</p>
+              <div className="service-intro-band">
+                <span className="meta-tag">Wave Wealth</span>
+                <h2 style={{fontFamily:"var(--font-display)",fontSize:"clamp(1.5rem, 1.2rem + 1vw, 2.15rem)",fontWeight:700,letterSpacing:"-0.02em",lineHeight:1.15,color:"var(--ink)"}}>
+                  Invest automatically. Grow consistently.
+                </h2>
+                <p className="text-secondary" style={{fontSize:14,lineHeight:1.6,maxWidth:600}}>
+                  Pick a tier, choose how much and how often, then let Wave build your investment habit.
+                </p>
+                <button type="button" className="btn btn-primary" onClick={()=>document.getElementById("auto-invest")?.scrollIntoView({behavior:"smooth"})}>
+                  Set up auto-invest
+                </button>
               </div>
 
-              {copierLoading?<div className="gcard" style={{minHeight:120,marginBottom:18}}><PanelLoading rows={3} label="Loading copier portfolio"/></div>:<>
-
-              {/* Available strategies not yet connected to */}
-              {strategies.filter(s=>!myCopiers.some(c=>c.strategyId===s.id)).length>0&&(
-                <div className="gcard" style={{marginBottom:18}}>
-                  <div style={{fontWeight:800,marginBottom:14}}>Available strategies</div>
-                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
-                    {strategies.filter(s=>!myCopiers.some(c=>c.strategyId===s.id)).map(s=>(
-                      <div key={s.id} className="gcard" style={{padding:16}}>
-                        <b>{s.name}</b>
-                        <p style={{fontSize:12,color:"var(--text2)",lineHeight:1.5,margin:"6px 0 12px"}}>{s.description}</p>
-                        <button className="btn btn-primary btn-sm" style={{width:"100%"}} onClick={()=>handleConnectStrategy(s.id,s.name)}>Connect — ${s.fee.toLocaleString()}</button>
+              <div id="auto-invest" className="surface-panel">
+                <div className="panel-header">
+                  <div>
+                    <h2 className="panel-title">Your auto-invest plan</h2>
+                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>You can pause or change this anytime.</div>
+                  </div>
+                  <span className="status-pill status-pill-ok">No setup fee</span>
+                </div>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,marginBottom:18}}>
+                  {[
+                    ["Starter","$50 / month","A simple mix of global ETFs and bonds."],
+                    ["Balanced","$250 / month","A diversified core with equities, ETFs and crypto."],
+                    ["Growth","$1,000 / month","Higher-growth allocation for long-term builders."],
+                  ].map(x=>(
+                    <button
+                      type="button"
+                      key={x[0]}
+                      onClick={()=>{setAutoTier(x[0]);setAutoAmount(x[1].split(" ")[0].slice(1));}}
+                      style={{
+                        textAlign:"start",
+                        padding:16,
+                        borderRadius:"var(--radius-md)",
+                        border:`1px solid ${autoTier===x[0]?"var(--accent)":"var(--border)"}`,
+                        background:autoTier===x[0]?"var(--accent-soft)":"var(--bg-subtle)",
+                        color:"var(--ink)",
+                      }}
+                    >
+                      <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
+                        <b>{x[0]}</b>
+                        {autoTier===x[0]&&<span className="status-pill status-pill-info">Selected</span>}
                       </div>
-                    ))}
-                  </div>
+                      <div className="mono" style={{fontSize:13.5,fontWeight:700,marginBottom:6}}>{x[1]}</div>
+                      <div className="text-secondary" style={{fontSize:12.5,lineHeight:1.45}}>{x[2]}</div>
+                    </button>
+                  ))}
                 </div>
-              )}
-              {strategies.length===0&&myCopiers.length===0&&(
-                <div className="gcard" style={{marginBottom:18,textAlign:"center",color:"var(--text3)",fontSize:13}}>No strategies available yet — check back soon.</div>
-              )}
+                <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr 1.2fr",gap:12,alignItems:"end"}}>
+                  <div>
+                    <label htmlFor="invest-contrib-amt" className="field-label" style={{marginBottom:6}}>Contribution</label>
+                    <div className="input-affix-wrap">
+                      <input id="invest-contrib-amt" className="input-affix-control" type="number" min="10" value={autoAmount} onChange={e=>setAutoAmount(e.target.value)}/>
+                      <span className="input-affix-tag">USD</span>
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="invest-contrib-freq" className="field-label" style={{marginBottom:6}}>Frequency</label>
+                    <select id="invest-contrib-freq" className="select" value={autoFrequency} onChange={e=>setAutoFrequency(e.target.value)}>
+                      <option>Weekly</option>
+                      <option>Bi-weekly</option>
+                      <option>Monthly</option>
+                    </select>
+                  </div>
+                  <button type="button" className="btn btn-primary btn-lg" onClick={handleAutoInvestActivation}>Activate plan</button>
+                </div>
+              </div>
 
-              {/* Each connected strategy gets its own real balance + trade history */}
-              {myCopiers.map(c=>(
-                <div key={c.portfolioId} style={{marginBottom:18}}>
-                  <div className="stats" style={{marginBottom:12}}>
-                    {[
-                      ["Balance",cur(c.totalValue),"var(--text)"],
-                      ["Contributed",cur(c.contributed),"var(--text)"],
-                      [c.unrealizedPnl>=0?"Unrealized gain":"Unrealized loss",`${c.unrealizedPnl>=0?"+":""}${cur(c.unrealizedPnl)}`,c.unrealizedPnl>=0?"var(--green)":"var(--red)"],
-                      ["Open positions",String(c.holdings.length),"var(--text)"],
-                    ].map((x,i)=><div className="stat" key={i}><div className="stat-label">{c.strategyName} — {x[0]}</div><div className="stat-value" style={{fontSize:21,color:x[2]}}>{x[1]}</div></div>)}
-                  </div>
-                  <div className="gcard" style={{padding:0,overflow:"hidden"}}>
-                    <div style={{padding:"18px 22px",fontWeight:800}}>{c.strategyName} — mirrored trades</div>
-                    <div className="txwrap"><table className="txt"><thead><tr><th>Instrument</th><th>Direction</th><th>Amount</th><th>Value</th><th>Opened</th></tr></thead><tbody>
-                      {c.trades.length===0
-                        ?<tr><td colSpan={5} style={{color:"var(--text3)",textAlign:"center",padding:20}}>No trades mirrored yet — trades appear here once the strategy makes a move.</td></tr>
-                        :c.trades.map((t,i)=>(
-                          <tr key={i}>
-                            <td>{t.symbol}</td>
-                            <td style={{color:t.side==="buy"?"var(--green)":"var(--red)",fontWeight:700,textTransform:"capitalize"}}>{t.side}</td>
-                            <td>{t.amount}</td>
-                            <td>{cur(t.value)}</td>
-                            <td>{new Date(t.createdAt).toLocaleString()}</td>
-                          </tr>
-                        ))}
-                    </tbody></table></div>
-                  </div>
+              <div className="surface-panel-flush">
+                <div className="panel-header">
+                  <span className="panel-title">Live market pulse</span>
+                  <span className="status-pill status-pill-ok">Live pricing</span>
                 </div>
-              ))}
-              </>}
-            </>}
-            {page==="managed"&&<><div style={{display:"grid",gridTemplateColumns:tab?"1fr":"1.2fr .8fr",gap:18}}><div className="plate" style={{padding:26,background:"var(--ledger-bg)",color:"var(--ledger-ink)",borderColor:"var(--brass-rule)"}}><div className="plate-index-stamp"><span>PRIVATE ACCOUNT MANAGEMENT</span></div><h2 style={{fontFamily:"var(--font-display)",fontSize:30,fontWeight:600,lineHeight:1.2,marginTop:8,color:"var(--ledger-ink)"}}>Your ambitions, professionally managed.</h2><p style={{color:"var(--ledger-muted)",fontSize:14,lineHeight:1.6,marginTop:10}}>A tailored allocation across traditional, alternative and digital assets.</p><button type="button" className="btn" style={{marginTop:18,background:"var(--wave-mint)",color:"#061018",borderColor:"var(--wave-mint)"}} onClick={()=>toast2("Consultation request sent.")}>Request a consultation</button></div><div className="plate">
-              <div className="stitle">Account snapshot</div>
-              {managedLoading?<PanelLoading rows={3} label="Loading managed accounts"/>
-              :myManaged.length===0?<div className="muted" style={{padding:"20px 0",fontSize:13}}>No managed account yet — request a consultation to get started.</div>
-              :myManaged.map(m=>[
-                ["Managed value",cur(m.totalValue)],
-                ["Cash",cur(m.cashBalance)],
-                ["Allocation",`${m.allocation.length} asset${m.allocation.length===1?"":"s"}`],
-              ].map(x=><div key={x[0]} style={{display:"flex",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid var(--border)",fontSize:13}}><span className="muted">{x[0]}</span><b className="mono">{x[1]}</b></div>))}
-            </div></div>
-            {myManaged.length>0&&myManaged.map(m=>(
-              <React.Fragment key={m.portfolioId}>
-                <div className="stitle" style={{marginTop:24}}>Managed portfolio allocation</div>
-                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
-                  {m.allocation.map((a,i)=>(
-                    <div className="plate" key={a.symbol}>
-                      <div className="plate-index-stamp"><span>{a.symbol}</span><span>ALLOCATION</span></div>
-                      <div className="kpi-value" style={{margin:"10px 0 4px"}}>{a.pct.toFixed(1)}%</div>
-                      <div className="muted mono" style={{fontSize:12,marginBottom:10}}>{cur(a.value)}</div>
-                      <div className="admin-progress-track"><div className="admin-progress-fill" style={{width:`${a.pct}%`,background:["var(--signal-teal)","var(--brass-rule)","var(--signal-vermilion)"][i%3]}}/></div>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))"}}>
+                  {Object.keys(COINS).map(s=>{const p=prices[s],up=(p?.change24h||0)>=0;return (
+                    <a key={s} href={`https://www.tradingview.com/symbols/${s}USD/`} target="_blank" rel="noreferrer" style={{padding:"14px 18px",borderInlineEnd:"1px solid var(--border)",borderBlockEnd:"1px solid var(--border)",textDecoration:"none",color:"inherit"}}>
+                      <b className="mono" style={{fontSize:12,color:"var(--ink-2)"}}>{s}/USD</b>
+                      <div className="mono" style={{fontSize:16,fontWeight:700,color:"var(--ink)",margin:"6px 0"}}>{cur(p?.price||0)}</div>
+                      <span className={`mono ${up?"positive":"negative"}`} style={{fontSize:11.5,fontWeight:600}}>{up?"+":""}{(p?.change24h||0).toFixed(2)}% · TradingView</span>
+                    </a>
+                  );})}
+                </div>
+              </div>
+
+              <div>
+                <h2 className="section-heading" style={{marginBottom:12}}>Featured investment plans</h2>
+                <div className="grid-3-col">
+                  {[
+                    ["Foundation","$250","Conservative","Diversified income, bonds & global ETFs."],
+                    ["Momentum","$1,000","Balanced","Growth-focused stocks, crypto & alternatives."],
+                    ["Legacy","$10,000","Growth","Bespoke multi-asset strategy with advisor access."],
+                  ].map((x,idx)=>(
+                    <div key={x[0]} className="surface-panel" style={{display:"flex",flexDirection:"column",gap:10}}>
+                      <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}>
+                        <span className="meta-tag">Plan 0{idx+1}</span>
+                        <span className="meta-tag">{x[2]}</span>
+                      </div>
+                      <b style={{fontSize:17,color:"var(--ink)"}}>{x[0]}</b>
+                      <p className="text-secondary" style={{fontSize:13.5,lineHeight:1.5,flex:1}}>{x[3]}</p>
+                      <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>Minimum {x[1]}</div>
+                      <button type="button" className="btn btn-primary btn-full" onClick={()=>chargeCashBalance(`${x[0]} plan`, FEATURED_PLAN_PRICES[x[0]] || 0)}>Choose plan</button>
                     </div>
                   ))}
                 </div>
-              </React.Fragment>
-            ))}
-            <div className="plate" style={{marginTop:18}}><div className="stitle">VIP &amp; Inner Circle</div><div className="plate-grid-3">{[["VIP Monthly","$149 / month"],["VIP Lifetime","$1,499 once"],["Inner Circle","By invitation"]].map((x,idx)=><div key={x[0]} className="survey-plate-item"><div className="plate-index-stamp"><span>TIER 0{idx+1}</span></div><b>{x[0]}</b><div className="mono" style={{fontSize:18,fontWeight:700,margin:"8px 0"}}>{x[1]}</div><p className="muted" style={{fontSize:12}}>Premium signals, market briefings and priority support.</p><button type="button" className="btn btn-secondary btn-sm" style={{marginTop:12}} onClick={()=>toast2(`${x[0]} interest registered.`)}>Register interest</button></div>)}</div></div></>}
+              </div>
+
+              <div>
+                <h2 className="section-heading" style={{marginBottom:12}}>Investment categories</h2>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(165px,1fr))",gap:10}}>
+                  {["Stocks","ETFs","Mutual Funds","Bonds & Commodities","Options International","Precious Metals","Crypto","DeFi","NFTs","Real Estate","Oil & Gas","Renewable Energy","Web3","Medical Cannabis","Loans & Grants","Financial Planning","Retirement Planning"].map(x=>(
+                    <button type="button" key={x} className="holding-plate" onClick={()=>toast2(`${x} added to your investment interests.`)} style={{fontSize:13.5,fontWeight:600,color:"var(--ink)"}}>
+                      <span>{x}</span>
+                      <ObservatoryIcons.Plus size={14} aria-hidden="true" style={{color:"var(--ink-2)"}}/>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>}
+
+            {page==="copy"&&<>
+              <div className="service-intro-band">
+                <span className="meta-tag">Signal Copier</span>
+                <h2 style={{fontFamily:"var(--font-display)",fontSize:"clamp(1.45rem, 1.15rem + 0.9vw, 1.95rem)",fontWeight:700,color:"var(--ink)"}}>
+                  Copy strategies. Stay in control.
+                </h2>
+                <p className="text-secondary" style={{fontSize:14,lineHeight:1.55}}>
+                  Mirror admin-managed strategies proportionally into your own account — every trade recorded here settles live.
+                </p>
+              </div>
+
+              {copierLoading?<div className="surface-panel"><PanelLoading rows={3} label="Loading copier portfolio"/></div>:<>
+                {strategies.filter(s=>!myCopiers.some(c=>c.strategyId===s.id)).length>0&&(
+                  <div className="surface-panel">
+                    <div className="panel-header"><h2 className="panel-title">Available strategies</h2></div>
+                    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
+                      {strategies.filter(s=>!myCopiers.some(c=>c.strategyId===s.id)).map(s=>(
+                        <div key={s.id} style={{padding:16,border:"1px solid var(--border)",borderRadius:"var(--radius-md)",background:"var(--bg-subtle)",display:"flex",flexDirection:"column",gap:10}}>
+                          <b style={{color:"var(--ink)"}}>{s.name}</b>
+                          <p className="text-secondary" style={{fontSize:13,lineHeight:1.5,flex:1}}>{s.description}</p>
+                          <button type="button" className="btn btn-primary btn-sm btn-full" onClick={()=>handleConnectStrategy(s.id,s.name)}>Connect — ${s.fee.toLocaleString()}</button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {strategies.length===0&&myCopiers.length===0&&(
+                  <EmptyState title="No strategies available yet" description="New curated strategies will appear here once opened for allocation."/>
+                )}
+
+                {myCopiers.map(c=>(
+                  <div key={c.portfolioId} style={{display:"flex",flexDirection:"column",gap:14}}>
+                    <div className="kpi-strip">
+                      {[
+                        ["Balance",cur(c.totalValue),"var(--ink)"],
+                        ["Contributed",cur(c.contributed),"var(--ink)"],
+                        [c.unrealizedPnl>=0?"Unrealized gain":"Unrealized loss",`${c.unrealizedPnl>=0?"+":""}${cur(c.unrealizedPnl)}`,c.unrealizedPnl>=0?"var(--success-ink)":"var(--error-ink)"],
+                        ["Open positions",String(c.holdings.length),"var(--ink)"],
+                      ].map((x,i)=>(
+                        <div className="kpi-cell" key={i}>
+                          <div className="kpi-label">{c.strategyName} — {x[0]}</div>
+                          <div className="kpi-value" style={{color:x[2]}}>{x[1]}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="surface-panel-flush">
+                      <div className="panel-header"><h3 className="panel-title">{c.strategyName} — mirrored trades</h3></div>
+                      <div className="table-wrapper" tabIndex={0} role="region" aria-label={`${c.strategyName} mirrored trades`}>
+                        <table className="wave-table wave-table-responsive">
+                          <thead><tr><th scope="col">Instrument</th><th scope="col">Direction</th><th scope="col">Amount</th><th scope="col">Value</th><th scope="col">Opened</th></tr></thead>
+                          <tbody>
+                            {c.trades.length===0
+                              ?<tr><td colSpan={5} className="text-secondary" style={{textAlign:"center",padding:24}}>No trades mirrored yet — trades appear here once the strategy makes a move.</td></tr>
+                              :c.trades.map((t,i)=>(
+                                <tr key={i}>
+                                  <th scope="row" data-label="Instrument">{t.symbol}</th>
+                                  <td data-label="Direction" className={t.side==="buy"?"positive":"negative"} style={{fontWeight:700,textTransform:"capitalize"}}>{t.side}</td>
+                                  <td data-label="Amount" className="mono">{t.amount}</td>
+                                  <td data-label="Value" className="mono">{cur(t.value)}</td>
+                                  <td data-label="Opened" className="text-secondary mono" style={{fontSize:12}}>{new Date(t.createdAt).toLocaleString()}</td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </>}
+            </>}
+
+            {page==="managed"&&<>
+              <div className="grid-main-aside">
+                <div className="service-intro-band">
+                  <span className="meta-tag">Private Account Management</span>
+                  <h2 style={{fontFamily:"var(--font-display)",fontSize:"clamp(1.45rem, 1.15rem + 0.9vw, 2rem)",fontWeight:700,lineHeight:1.18,color:"var(--ink)"}}>
+                    Your ambitions, professionally managed.
+                  </h2>
+                  <p className="text-secondary" style={{fontSize:14,lineHeight:1.6}}>
+                    A tailored allocation across traditional, alternative and digital assets.
+                  </p>
+                  <button type="button" className="btn btn-primary" onClick={()=>toast2("Consultation request sent.")}>
+                    Request a consultation
+                  </button>
+                </div>
+                <div className="surface-panel">
+                  <div className="panel-header"><h2 className="panel-title">Account Snapshot</h2></div>
+                  {managedLoading?<PanelLoading rows={3} label="Loading managed accounts"/>
+                  :myManaged.length===0?<p className="text-secondary" style={{fontSize:13.5}}>No managed account yet — request a consultation to get started.</p>
+                  :myManaged.map(m=>[
+                    ["Managed value",cur(m.totalValue)],
+                    ["Cash",cur(m.cashBalance)],
+                    ["Allocation",`${m.allocation.length} asset${m.allocation.length===1?"":"s"}`],
+                  ].map(x=>(
+                    <div key={x[0]} className="coin-mini-row">
+                      <span className="text-secondary">{x[0]}</span>
+                      <b className="mono" style={{color:"var(--ink)"}}>{x[1]}</b>
+                    </div>
+                  )))}
+                </div>
+              </div>
+
+              {myManaged.length>0&&myManaged.map(m=>(
+                <React.Fragment key={m.portfolioId}>
+                  <h2 className="section-heading">Managed portfolio allocation</h2>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
+                    {m.allocation.map((a,i)=>(
+                      <div className="surface-panel" key={a.symbol}>
+                        <div style={{display:"flex",justifyContent:"space-between",gap:8,marginBottom:8}}>
+                          <span className="meta-tag">{a.symbol}</span>
+                          <span className="meta-tag">Allocation</span>
+                        </div>
+                        <div className="kpi-value" style={{marginBottom:4}}>{a.pct.toFixed(1)}%</div>
+                        <div className="text-secondary mono" style={{fontSize:12.5,marginBottom:10}}>{cur(a.value)}</div>
+                        <div className="admin-progress-track">
+                          <div className="admin-progress-fill" style={{width:`${a.pct}%`,background:["var(--accent)","var(--success)","#2F5D8C"][i%3]}}/>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </React.Fragment>
+              ))}
+
+              <div className="surface-panel">
+                <div className="panel-header"><h2 className="panel-title">VIP &amp; Inner Circle</h2></div>
+                <div className="grid-3-col">
+                  {[["VIP Monthly","$149 / month"],["VIP Lifetime","$1,499 once"],["Inner Circle","By invitation"]].map((x,idx)=>(
+                    <div key={x[0]} style={{padding:16,border:"1px solid var(--border)",borderRadius:"var(--radius-md)",background:"var(--bg-subtle)",display:"flex",flexDirection:"column",gap:8}}>
+                      <span className="meta-tag" style={{alignSelf:"flex-start"}}>Tier 0{idx+1}</span>
+                      <b style={{color:"var(--ink)"}}>{x[0]}</b>
+                      <div className="mono" style={{fontSize:18,fontWeight:700,color:"var(--ink)"}}>{x[1]}</div>
+                      <p className="text-secondary" style={{fontSize:13,lineHeight:1.45,flex:1}}>Premium signals, market briefings and priority support.</p>
+                      <button type="button" className="btn btn-secondary btn-sm" style={{alignSelf:"flex-start",marginTop:4}} onClick={()=>toast2(`${x[0]} interest registered.`)}>Register interest</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>}
           </div>
         )}
 
@@ -2575,29 +2979,27 @@ export default function App(){
         {/* ══ REFERRALS ══ */}
         {page==="referrals"&&<ReferralsPage data={referralData} loading={referralLoading} mobile={mob} notify={message=>toast2(message)}/>}
 
-
         {/* ══ HISTORY ══ */}
         {page==="history"&&<HistoryPage transactions={txs} mobile={mob}/>}
 
-
         {/* ══ SETTINGS ══ */}
         {page==="settings"&&(
-          <div className="com-styler product-settings-page workspace-settings-page" style={{}}>
+          <div className="workspace-content-frame settings-layout product-settings-page">
             {/* Profile banner */}
-            <div className="plate" style={{marginBottom:18}}>
-              <div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}>
-                <div onClick={()=>{setEditName(user.name);setAvatarPreview(null);setEditOpen(true);}} style={{cursor:"pointer",borderRadius:"50%",border:"2px solid var(--brass-rule)"}}>
-                  <AvatarDisplay size={72} fontSize={26}/>
-                </div>
+            <div className="surface-panel">
+              <div className="settings-profile-head">
+                <button type="button" onClick={()=>{setEditName(user.name);setAvatarPreview(null);setEditOpen(true);}} aria-label="Edit profile avatar" style={{borderRadius:"50%",border:"2px solid var(--border-strong)",lineHeight:0}}>
+                  <AvatarDisplay size={68} fontSize={24}/>
+                </button>
                 <div style={{flex:1}}>
-                  <div style={{fontFamily:"var(--font-display)",fontWeight:600,fontSize:22,color:"var(--ink)"}}>{user.name}</div>
-                  <div className="muted" style={{fontSize:13,marginTop:2}}>{user.email}</div>
-                  {user.phone&&<div className="muted mono" style={{fontSize:12,marginTop:2}}>{user.phone}</div>}
+                  <div style={{fontFamily:"var(--font-display)",fontWeight:700,fontSize:21,color:"var(--ink)"}}>{user.name}</div>
+                  <div className="text-secondary" style={{fontSize:13.5,marginTop:2}}>{user.email}</div>
+                  {user.phone&&<div className="text-secondary mono" style={{fontSize:12.5,marginTop:2}}>{user.phone}</div>}
                   <div style={{display:"flex",alignItems:"center",gap:8,marginTop:10,flexWrap:"wrap"}}>
                     <span className="status-pill status-pill-ok"><ObservatoryIcons.CheckCircle2 size={12} aria-hidden="true"/><span>Account Verified</span></span>
                     {kycStatus.phone==="verified"&&<span className="status-pill status-pill-ok"><ObservatoryIcons.Smartphone size={12} aria-hidden="true"/><span>Phone Verified</span></span>}
                     {kycStatus.id==="verified"&&<span className="status-pill status-pill-ok"><ObservatoryIcons.ShieldCheck size={12} aria-hidden="true"/><span>ID Verified</span></span>}
-                    {tierInfo&&tierInfo.tier&&<span className="plate-tag">{tierInfo.tierName}{tierInfo.tier==="platinum"?" · VIP":""}</span>}
+                    {tierInfo&&tierInfo.tier&&<span className="meta-tag">{tierInfo.tierName}{tierInfo.tier==="platinum"?" · VIP":""}</span>}
                   </div>
                 </div>
                 <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
@@ -2607,25 +3009,25 @@ export default function App(){
               </div>
             </div>
 
-            {tierInfo&&<div className="plate" style={{marginBottom:18}}>
+            {tierInfo&&<div className="surface-panel">
               <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
                 <ObservatoryIcons.Shield size={22} className="positive" aria-hidden="true"/>
                 <div>
                   <div style={{fontSize:16,fontWeight:700,color:"var(--ink)"}}>{tierInfo.tier?`${tierInfo.tierName} member`:"Standard tier"}</div>
-                  <div className="muted mono" style={{fontSize:12}}>Based on ${tierInfo.lifetimeDeposits.toLocaleString()} in lifetime deposits</div>
+                  <div className="text-secondary mono" style={{fontSize:12.5}}>Based on ${tierInfo.lifetimeDeposits.toLocaleString()} in lifetime deposits</div>
                 </div>
               </div>
               {tierInfo.next?<>
                 <div className="admin-progress-track" style={{marginBottom:8}}>
                   <div className="admin-progress-fill" style={{width:`${Math.min(100,(tierInfo.lifetimeDeposits/tierInfo.next.min)*100)}%`}}/>
                 </div>
-                <div className="muted" style={{fontSize:12}}>${tierInfo.next.remaining.toLocaleString()} more in deposits to reach <b>{tierInfo.next.tierName}</b></div>
-              </>:<div className="muted" style={{fontSize:12}}>You have reached the highest tier.</div>}
-              {tierInfo.tier==="platinum"&&<div style={{marginTop:14,paddingTop:14,borderTop:"1px solid var(--border)",fontSize:12,lineHeight:1.6}}>
+                <div className="text-secondary" style={{fontSize:12.5}}>${tierInfo.next.remaining.toLocaleString()} more in deposits to reach <b style={{color:"var(--ink)"}}>{tierInfo.next.tierName}</b></div>
+              </>:<div className="text-secondary" style={{fontSize:12.5}}>You have reached the highest tier.</div>}
+              {tierInfo.tier==="platinum"&&<div style={{marginTop:14,paddingTop:14,borderTop:"1px solid var(--border)",fontSize:12.5,lineHeight:1.6,color:"var(--ink)"}}>
                 <b>VIP benefits active:</b> zero deposit/withdrawal fees, plus a 12% deposit bonus.
               </div>}
               {tierInfo.lockedBonus>0&&<div style={{marginTop:14,paddingTop:14,borderTop:"1px solid var(--border)"}}>
-                <div style={{fontSize:12,display:"flex",alignItems:"center",gap:6}}>
+                <div style={{fontSize:12.5,display:"flex",alignItems:"center",gap:6,color:"var(--ink)"}}>
                   <ObservatoryIcons.Lock size={13} aria-hidden="true"/>
                   <span>
                     <b>{cur(tierInfo.lockedBonus)}</b> in bonus funds — usable for trading now
@@ -2637,23 +3039,23 @@ export default function App(){
 
             <div className="settings-grid">
               {/* Security */}
-              <div className="gcard">
-                <div className="plate-header">
+              <div className="surface-panel">
+                <div className="panel-header">
                   <div>
-                    <div className="stitle" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.Lock size={15} aria-hidden="true"/><span>Security</span></div>
-                    <div className="muted" style={{fontSize:12}}>Manage your account security</div>
+                    <h2 className="panel-title" style={{display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.Lock size={15} aria-hidden="true"/><span>Security</span></h2>
+                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>Manage your account security</div>
                   </div>
                 </div>
                 <div className="setting-row">
                   <div><div className="setting-label">Two-Factor Auth</div><div className="setting-desc">{user?.totpEnabled?"Enabled — an authenticator app is required at login":"Require an authenticator app code at login"}</div></div>
-                  <Toggle on={!!user?.totpEnabled} onToggle={()=>{user?.totpEnabled?setTwoFADisableOpen(true):startTwoFASetup();}}/>
+                  <Toggle label="Two-factor authentication" on={!!user?.totpEnabled} onToggle={()=>{user?.totpEnabled?setTwoFADisableOpen(true):startTwoFASetup();}}/>
                 </div>
                 {([
                   {key:"notifications",label:"Login Notifications", desc:"Email alert on new sign-in"},
                 ] as const).map(s=>(
                   <div key={s.key} className="setting-row">
                     <div><div className="setting-label">{s.label}</div><div className="setting-desc">{s.desc}</div></div>
-                    <Toggle on={appSettings[s.key as keyof AppSettings] as boolean} onToggle={()=>{
+                    <Toggle label={s.label} on={appSettings[s.key as keyof AppSettings] as boolean} onToggle={()=>{
                       const newVal=!appSettings[s.key as keyof AppSettings];
                       setAppSettings(p=>({...p,[s.key]:newVal}));
                       toast2(`${s.label} ${newVal?"enabled":"disabled"}`);
@@ -2663,11 +3065,11 @@ export default function App(){
               </div>
 
               {/* Preferences */}
-              <div className="gcard">
-                <div className="plate-header">
+              <div className="surface-panel">
+                <div className="panel-header">
                   <div>
-                    <div className="stitle" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.SlidersHorizontal size={15} aria-hidden="true"/><span>{t("preferences")}</span></div>
-                    <div className="muted" style={{fontSize:12}}>Customise your Wave experience</div>
+                    <h2 className="panel-title" style={{display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.SlidersHorizontal size={15} aria-hidden="true"/><span>{t("preferences")}</span></h2>
+                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>Customise your Wave experience</div>
                   </div>
                 </div>
                 {[
@@ -2677,7 +3079,7 @@ export default function App(){
                 ].map((s,i)=>(
                   <div key={i} className="setting-row">
                     <div><div className="setting-label">{s.label}</div><div className="setting-desc">{s.desc}</div></div>
-                    <select className="sel" style={{inlineSize:140}} aria-label={s.label}
+                    <select className="select" style={{width:140}} aria-label={s.label}
                       value={appSettings[s.key as keyof AppSettings] as string}
                       onChange={e=>{
                         setAppSettings(p=>({...p,[s.key]:e.target.value}));
@@ -2691,11 +3093,11 @@ export default function App(){
               </div>
 
               {/* KYC */}
-              <div className="gcard">
-                <div className="plate-header">
+              <div className="surface-panel">
+                <div className="panel-header">
                   <div>
-                    <div className="stitle" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.FileCheck2 size={15} aria-hidden="true"/><span>KYC Verification</span></div>
-                    <div className="muted" style={{fontSize:12}}>Increase your limits by verifying your identity</div>
+                    <h2 className="panel-title" style={{display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.FileCheck2 size={15} aria-hidden="true"/><span>KYC Verification</span></h2>
+                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>Increase your limits by verifying your identity</div>
                   </div>
                 </div>
                 {[
@@ -2716,11 +3118,11 @@ export default function App(){
               </div>
 
               {/* Account */}
-              <div className="gcard">
-                <div className="plate-header">
+              <div className="surface-panel">
+                <div className="panel-header">
                   <div>
-                    <div className="stitle" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.User size={15} aria-hidden="true"/><span>{t("account")}</span></div>
-                    <div className="muted" style={{fontSize:12}}>Manage your account and data</div>
+                    <h2 className="panel-title" style={{display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.User size={15} aria-hidden="true"/><span>{t("account")}</span></h2>
+                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>Manage your account and data</div>
                   </div>
                 </div>
                 <div style={{display:"flex",flexDirection:"column",gap:10}}>
@@ -2763,26 +3165,26 @@ export default function App(){
           onRevokeDeviceTrust={revokeDeviceTrust}
           onLogout={doLogout}
         />}
-
-
-      </div>
+      </main>
 
       {/* Bottom nav */}
-      <div className="bnav">
+      <nav className="bnav" aria-label="Mobile quick navigation">
         <div className="bnavr">
           {NAV.filter(n=>n.id==="dashboard"||n.id==="stocks").map(n=>(
-            <div key={n.id} className={`bni ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} onKeyDown={e=>onActivate(e,()=>nav(n.id))} role="button" tabIndex={0} aria-current={page===n.id?"page":undefined}>
+            <button type="button" key={n.id} className={`bni ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined}>
               <span className="bni-icon"><AppIcon name={n.icon} size={19}/></span><span>{n.short}</span>
-            </div>
+            </button>
           ))}
-          <div className="bnav-fab" onClick={()=>nav("trade")} onKeyDown={e=>onActivate(e,()=>nav("trade"))} role="button" tabIndex={0} aria-label="Quick trade">+</div>
+          <button type="button" className="bnav-fab" onClick={()=>nav("trade")} aria-label="Quick trade">
+            <ObservatoryIcons.Plus size={20} aria-hidden="true"/>
+          </button>
           {NAV.filter(n=>n.id==="portfolio"||n.id==="history").map(n=>(
-            <div key={n.id} className={`bni ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} onKeyDown={e=>onActivate(e,()=>nav(n.id))} role="button" tabIndex={0} aria-current={page===n.id?"page":undefined}>
+            <button type="button" key={n.id} className={`bni ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined}>
               <span className="bni-icon"><AppIcon name={n.icon} size={19}/></span><span>{n.short}</span>
-            </div>
+            </button>
           ))}
         </div>
-      </div>
+      </nav>
 
       {/* Toast */}
       {toast&&(

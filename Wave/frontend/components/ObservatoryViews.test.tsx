@@ -31,6 +31,8 @@ import { LegalDocumentView } from "./LegalDocumentView";
 import { DashboardPage } from "../pages/DashboardPage";
 import { PortfolioPage } from "../pages/PortfolioPage";
 import { NotificationsPage } from "../pages/NotificationsPage";
+import { HistoryPage } from "../pages/HistoryPage";
+import { ReferralsPage } from "../pages/ReferralsPage";
 
 afterEach(cleanup);
 
@@ -61,7 +63,7 @@ describe("Wave Observatory Redesigned Views", () => {
       />
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: /Invest along every market tide/i })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: /One account for crypto and U\.S\. stocks\./i })).toBeTruthy();
     expect(screen.getByText(/Live market prices/i)).toBeTruthy();
     expect(screen.queryByText(/Live market prize/i)).toBeNull();
     expect(screen.getByText("$2.4B+")).toBeTruthy();
@@ -72,8 +74,8 @@ describe("Wave Observatory Redesigned Views", () => {
     expect(screen.getByText("Jordan L.")).toBeTruthy();
     expect(screen.getByText("Samira K.")).toBeTruthy();
     expect(document.querySelector(".wave-logo-mark")).toBeTruthy();
-    expect(document.querySelector(".wave-tilt-3d")).toBeTruthy();
-    expect(document.querySelector(".figma-bento-grid")).toBeTruthy();
+    expect(document.querySelector(".capabilities-split")).toBeTruthy();
+    expect(document.querySelector(".figma-bento-grid")).toBeNull();
 
     const menuBtn = screen.getByRole("button", { name: /Toggle navigation menu/i });
     expect(menuBtn.getAttribute("aria-expanded")).toBe("false");
@@ -85,7 +87,7 @@ describe("Wave Observatory Redesigned Views", () => {
     fireEvent.click(tickerBtn);
     expect(screen.getByRole("button", { name: /Play live ticker stream/i })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /Preview Order/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue with this trade/i }));
     expect(onNavigateAuth).toHaveBeenCalledWith("signup", {
       symbol: "BTC",
       amountUsd: "1000.00",
@@ -277,5 +279,42 @@ describe("Wave Observatory Redesigned Views", () => {
     const initial = tradeSwitch.getAttribute("aria-checked");
     fireEvent.click(tradeSwitch);
     expect(tradeSwitch.getAttribute("aria-checked")).not.toBe(initial);
+  });
+
+  it("supports History filtering by type/search/date and Referrals invitation copy", () => {
+    const notify = vi.fn();
+    render(
+      <>
+        <HistoryPage
+          mobile={false}
+          transactions={[
+            { id: 1, type: "buy", symbol: "BTC", amount: 0.1, price: 90000, total: 9000, status: "completed", created_at: "2026-04-01T10:00:00Z" },
+            { id: 2, type: "deposit", symbol: "USD", amount: 500, price: 1, total: 500, status: "pending", created_at: "2026-04-05T12:00:00Z" },
+          ]}
+        />
+        <ReferralsPage
+          loading={false}
+          mobile={false}
+          notify={notify}
+          data={{
+            code: "WAVE2026",
+            refereeBonus: 5,
+            referrerBonus: 10,
+            depositThreshold: 100,
+            totalEarned: 20,
+            referrals: [{ id: 1, name: "Alex R.", status: "rewarded", created_at: "2026-04-02T00:00:00Z" }],
+          }}
+        />
+      </>
+    );
+
+    expect(screen.getByText(/Showing 2 of 2 ledger records/i)).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText(/Search asset, type, or ID/i), { target: { value: "BTC" } });
+    expect(screen.getByText(/Showing 1 of 2 ledger records/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Clear/i }));
+    expect(screen.getByText(/Showing 2 of 2 ledger records/i)).toBeTruthy();
+
+    expect(screen.getByText("WAVE2026")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Copy$/i })).toBeTruthy();
   });
 });

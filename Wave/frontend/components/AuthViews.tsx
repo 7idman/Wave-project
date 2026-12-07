@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Turnstile } from "./Turnstile";
 import { LegalDocumentView, type LegalDocKind } from "./LegalDocumentView";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
-import { Tilt3DSurface } from "./Tilt3DSurface";
 
 export interface PhoneCountry {
   code: string;
@@ -137,22 +136,18 @@ export function AuthViews(p: AuthViewsProps) {
         Skip to authentication form
       </a>
 
-      {/* Brand panel: quiet, high-contrast context for the account flow */}
       <aside className="auth-aside" aria-label="Platform Overview">
-        <div style={{ position: "relative", zIndex: 2 }}>
+        <div>
           <a
             href="/"
             className="brand-lockup"
-            style={{ color: "var(--ledger-ink)", marginBottom: 32 }}
             onClick={(e) => {
               e.preventDefault();
               p.onChangeRoute("landing");
             }}
           >
-            <WaveLogo size={30} />
-            <span className="brand-wordmark" style={{ color: "var(--ledger-ink)" }}>
-              WAVE
-            </span>
+            <WaveLogo size={28} />
+            <span className="brand-wordmark">Wave</span>
           </a>
 
           <h2 className="auth-aside-title">
@@ -160,17 +155,31 @@ export function AuthViews(p: AuthViewsProps) {
               ? "Invest in both markets from one account."
               : "Welcome back to Wave."}
           </h2>
-          <p style={{ color: "var(--ledger-muted)", fontSize: "0.96rem", lineHeight: 1.6, maxWidth: "44ch" }}>
-            Manage your crypto and U.S. stock positions, set recurring investments, and keep your account protected.
+          <p className="auth-aside-desc">
+            Manage your crypto and U.S. stock positions, set recurring investments, and keep your custody controls unified.
           </p>
+
+          <div className="auth-aside-points">
+            <div className="auth-aside-point">
+              <ObservatoryIcons.ShieldCheck size={16} className="positive" aria-hidden="true" />
+              <span>TOTP authenticator 2FA and single-use backup codes</span>
+            </div>
+            <div className="auth-aside-point">
+              <ObservatoryIcons.Lock size={16} style={{ color: "var(--accent-text)" }} aria-hidden="true" />
+              <span>Dual verification required on outbound withdrawals</span>
+            </div>
+            <div className="auth-aside-point">
+              <ObservatoryIcons.Monitor size={16} style={{ color: "var(--ink-2)" }} aria-hidden="true" />
+              <span>Instant trusted-session inspection and revocation</span>
+            </div>
+          </div>
         </div>
 
-        <p style={{ position: "relative", zIndex: 2, fontSize: "0.8rem", color: "var(--ledger-muted)", marginTop: 28 }}>
-          Protected by TOTP two-factor verification, Cloudflare Turnstile screening, and per-session device revocation.
+        <p className="auth-aside-foot">
+          Protected by Cloudflare Turnstile screening, encrypted token rotation, and real-time account alerts.
         </p>
       </aside>
 
-      {/* Right Form Panel */}
       <main id="auth-main-panel" className="auth-main">
         <div className="auth-top-bar">
           <button
@@ -185,6 +194,7 @@ export function AuthViews(p: AuthViewsProps) {
           <button
             type="button"
             className="theme-cycle-btn"
+            style={{ display: "inline-flex" }}
             onClick={p.onCycleTheme}
             aria-label={`Theme: ${p.theme}`}
           >
@@ -193,8 +203,7 @@ export function AuthViews(p: AuthViewsProps) {
           </button>
         </div>
 
-        <Tilt3DSurface className="auth-card" intensity={3}>
-          {/* Prefill Ticket Callout if coming from Hero Calculator */}
+        <div className="auth-card">
           {p.prefillOrder?.symbol && (
             <div className="wave-alert wave-alert-ok" style={{ marginBottom: 16 }}>
               <ObservatoryIcons.Compass size={16} aria-hidden="true" />
@@ -205,11 +214,10 @@ export function AuthViews(p: AuthViewsProps) {
             </div>
           )}
 
-          {/* Reset Password Flow (triggered via email link ?resetToken=...) */}
           {p.resetPwToken ? (
             <div>
               <h1 className="auth-heading">Set New Password</h1>
-              <p className="muted" style={{ fontSize: "0.9rem", marginBottom: 18 }}>
+              <p className="auth-sub">
                 Enter a new passphrase for your Wave account (minimum 8 characters).
               </p>
 
@@ -292,10 +300,9 @@ export function AuthViews(p: AuthViewsProps) {
               )}
             </div>
           ) : p.showForgotPw ? (
-            /* Forgot Password Inline Card */
             <div>
               <h1 className="auth-heading">Password Recovery</h1>
-              <p className="muted" style={{ fontSize: "0.9rem", marginBottom: 18 }}>
+              <p className="auth-sub">
                 We will email a time-limited reset link if your address matches a registered Wave profile.
               </p>
 
@@ -356,7 +363,6 @@ export function AuthViews(p: AuthViewsProps) {
               )}
             </div>
           ) : (
-            /* Primary Sign In / Create Account Switch */
             <>
               <div className="auth-mode-switch" role="tablist" aria-label="Account mode">
                 <button
@@ -414,7 +420,6 @@ export function AuthViews(p: AuthViewsProps) {
 
               {!isSignUp ? (
                 p.pendingMfaToken ? (
-                  /* 3-Factor MFA Challenge */
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -422,7 +427,7 @@ export function AuthViews(p: AuthViewsProps) {
                     }}
                   >
                     <h1 className="auth-heading">Multi-Factor Check</h1>
-                    <p className="muted" style={{ fontSize: "0.88rem", marginBottom: 16 }}>
+                    <p className="auth-sub">
                       {p.pendingMfaFactors.includes("sms")
                         ? "Enter both your SMS verification code and your emailed confirmation code."
                         : "Enter the verification code sent to your email address."}
@@ -450,7 +455,7 @@ export function AuthViews(p: AuthViewsProps) {
                           onChange={(e) => p.setTwoFACode(e.target.value)}
                           required
                         />
-                        <div style={{ display: "flex", gap: 12, marginTop: 4 }}>
+                        <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
@@ -498,7 +503,6 @@ export function AuthViews(p: AuthViewsProps) {
                     </div>
                   </form>
                 ) : p.pending2FAToken || p.pendingRiskOtpToken ? (
-                  /* Authenticator 2FA or Risk OTP */
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -508,7 +512,7 @@ export function AuthViews(p: AuthViewsProps) {
                     <h1 className="auth-heading">
                       {p.pending2FAToken ? "Two-Factor Verification" : "Device Security Check"}
                     </h1>
-                    <p className="muted" style={{ fontSize: "0.88rem", marginBottom: 16 }}>
+                    <p className="auth-sub">
                       {p.pending2FAToken
                         ? "Enter the 6-digit code from your authenticator app or an 8-character backup code."
                         : "Enter the verification code sent to confirm this sign-in."}
@@ -539,7 +543,6 @@ export function AuthViews(p: AuthViewsProps) {
                     </div>
                   </form>
                 ) : (
-                  /* Standard Email + Password Sign In */
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -547,7 +550,7 @@ export function AuthViews(p: AuthViewsProps) {
                     }}
                   >
                     <h1 className="auth-heading">Sign In to Wave</h1>
-                    <p className="muted" style={{ fontSize: "0.88rem", marginBottom: 18 }}>
+                    <p className="auth-sub">
                       Enter your verified email and password to access your portfolio.
                     </p>
 
@@ -571,13 +574,13 @@ export function AuthViews(p: AuthViewsProps) {
                     </div>
 
                     <div className="field-group">
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                         <label htmlFor="login-password" className="field-label">
                           Password
                         </label>
                         <button
                           type="button"
-                          style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--accent-brass)" }}
+                          style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--accent-text)" }}
                           onClick={() => {
                             p.setForgotPwEmail(p.email);
                             p.setShowForgotPw(true);
@@ -592,12 +595,12 @@ export function AuthViews(p: AuthViewsProps) {
                           name="password"
                           type={showLoginPw ? "text" : "password"}
                           className="input"
-                          style={{ paddingInlineEnd: 48 }}
+                          style={{ paddingInlineEnd: 44 }}
                           autoComplete="current-password"
                           required
                           value={p.pw}
                           onChange={(e) => p.setPw(e.target.value)}
-                          placeholder="••••••••"
+                          placeholder="Enter password"
                         />
                         <button
                           type="button"
@@ -606,17 +609,17 @@ export function AuthViews(p: AuthViewsProps) {
                           onClick={() => setShowLoginPw((v) => !v)}
                           style={{
                             position: "absolute",
-                            insetInlineEnd: 8,
+                            insetInlineEnd: 6,
                             insetBlockStart: "50%",
                             transform: "translateY(-50%)",
                             padding: 6,
-                            color: "var(--ink-3)",
+                            color: "var(--ink-2)",
                           }}
                         >
                           {showLoginPw ? (
-                            <ObservatoryIcons.EyeOff size={17} aria-hidden="true" />
+                            <ObservatoryIcons.EyeOff size={16} aria-hidden="true" />
                           ) : (
-                            <ObservatoryIcons.Eye size={17} aria-hidden="true" />
+                            <ObservatoryIcons.Eye size={16} aria-hidden="true" />
                           )}
                         </button>
                       </div>
@@ -632,7 +635,7 @@ export function AuthViews(p: AuthViewsProps) {
                       </div>
                     )}
 
-                    <button type="submit" className="btn btn-primary btn-full" disabled={p.loading}>
+                    <button type="submit" className="btn btn-primary btn-lg btn-full" disabled={p.loading}>
                       <span>{p.loading ? "Signing in…" : "Sign In"}</span>
                       <ObservatoryIcons.ArrowRight size={15} aria-hidden="true" />
                     </button>
@@ -641,7 +644,7 @@ export function AuthViews(p: AuthViewsProps) {
 
                     <button
                       type="button"
-                      className="btn btn-secondary btn-full"
+                      className="btn btn-secondary btn-lg btn-full"
                       onClick={() => p.onOAuthClick("Google")}
                     >
                       <ObservatoryIcons.Globe size={15} aria-hidden="true" />
@@ -650,7 +653,6 @@ export function AuthViews(p: AuthViewsProps) {
                   </form>
                 )
               ) : (
-                /* Dedicated Create Account Form */
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -658,11 +660,11 @@ export function AuthViews(p: AuthViewsProps) {
                   }}
                 >
                   <h1 className="auth-heading">Open Your Account</h1>
-                  <p className="muted" style={{ fontSize: "0.88rem", marginBottom: 18 }}>
+                  <p className="auth-sub">
                     Create your unified crypto and U.S. equities account in minutes.
                   </p>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <div className="auth-grid-2">
                     <div className="field-group">
                       <label htmlFor="reg-first" className="field-label">
                         First Name
@@ -714,7 +716,7 @@ export function AuthViews(p: AuthViewsProps) {
                     />
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <div className="auth-grid-2">
                     <div className="field-group">
                       <label htmlFor="reg-dob" className="field-label">
                         Date of Birth
@@ -748,12 +750,11 @@ export function AuthViews(p: AuthViewsProps) {
                     </div>
                   </div>
 
-                  {/* Phone Number + OTP Verification */}
                   <div className="field-group">
                     <label htmlFor="reg-phone-num" className="field-label">
                       Phone Number Verification
                     </label>
-                    <div style={{ display: "grid", gridTemplateColumns: "128px 1fr auto", gap: 6 }}>
+                    <div className="auth-phone-row">
                       <select
                         aria-label="Phone country code"
                         className="select"
@@ -776,6 +777,9 @@ export function AuthViews(p: AuthViewsProps) {
                         onChange={(e) => p.setRegPhone(e.target.value)}
                         placeholder="5550109988"
                       />
+                    </div>
+
+                    <div style={{ display: "flex", gap: 12, marginTop: 6, alignItems: "center", flexWrap: "wrap" }}>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -784,8 +788,7 @@ export function AuthViews(p: AuthViewsProps) {
                       >
                         {p.phoneVerifyBusy ? "Sending…" : "Send Code"}
                       </button>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 4, alignItems: "center" }}>
+
                       <label className="checkbox-row" style={{ fontSize: "0.78rem" }}>
                         <input
                           type="radio"
@@ -836,7 +839,6 @@ export function AuthViews(p: AuthViewsProps) {
                     )}
                   </div>
 
-                  {/* Passphrase */}
                   <div className="field-group">
                     <label htmlFor="reg-pw" className="field-label">
                       Password
@@ -847,7 +849,7 @@ export function AuthViews(p: AuthViewsProps) {
                         name="password"
                         type={showRegPw ? "text" : "password"}
                         className="input"
-                        style={{ paddingInlineEnd: 48 }}
+                        style={{ paddingInlineEnd: 44 }}
                         autoComplete="new-password"
                         minLength={8}
                         aria-describedby="reg-pw-hint"
@@ -862,17 +864,17 @@ export function AuthViews(p: AuthViewsProps) {
                         onClick={() => setShowRegPw((v) => !v)}
                         style={{
                           position: "absolute",
-                          insetInlineEnd: 8,
+                          insetInlineEnd: 6,
                           insetBlockStart: "50%",
                           transform: "translateY(-50%)",
                           padding: 6,
-                          color: "var(--ink-3)",
+                          color: "var(--ink-2)",
                         }}
                       >
                         {showRegPw ? (
-                          <ObservatoryIcons.EyeOff size={17} aria-hidden="true" />
+                          <ObservatoryIcons.EyeOff size={16} aria-hidden="true" />
                         ) : (
-                          <ObservatoryIcons.Eye size={17} aria-hidden="true" />
+                          <ObservatoryIcons.Eye size={16} aria-hidden="true" />
                         )}
                       </button>
                     </div>
@@ -925,7 +927,6 @@ export function AuthViews(p: AuthViewsProps) {
                     />
                   </div>
 
-                  {/* Accessible Native Checkbox — Fixes fake <div onClick> checkbox bug */}
                   <div className="field-group">
                     <label htmlFor="reg-agree" className="checkbox-row">
                       <input
@@ -939,7 +940,7 @@ export function AuthViews(p: AuthViewsProps) {
                         I agree to Wave’s{" "}
                         <a
                           href="/terms"
-                          style={{ color: "var(--accent-brass)", fontWeight: 600 }}
+                          style={{ color: "var(--accent-text)", fontWeight: 600 }}
                           onClick={(e) => {
                             e.preventDefault();
                             p.onChangeRoute("terms");
@@ -950,7 +951,7 @@ export function AuthViews(p: AuthViewsProps) {
                         and{" "}
                         <a
                           href="/privacy"
-                          style={{ color: "var(--accent-brass)", fontWeight: 600 }}
+                          style={{ color: "var(--accent-text)", fontWeight: 600 }}
                           onClick={(e) => {
                             e.preventDefault();
                             p.onChangeRoute("privacy");
@@ -963,7 +964,7 @@ export function AuthViews(p: AuthViewsProps) {
                     </label>
                   </div>
 
-                  <button type="submit" className="btn btn-primary btn-full" disabled={p.loading}>
+                  <button type="submit" className="btn btn-primary btn-lg btn-full" disabled={p.loading}>
                     <span>{p.loading ? "Creating account…" : "Create Wave Account"}</span>
                     <ObservatoryIcons.ArrowRight size={15} aria-hidden="true" />
                   </button>
@@ -971,7 +972,7 @@ export function AuthViews(p: AuthViewsProps) {
               )}
             </>
           )}
-        </Tilt3DSurface>
+        </div>
       </main>
     </div>
   );

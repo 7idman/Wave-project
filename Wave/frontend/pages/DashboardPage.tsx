@@ -11,7 +11,6 @@ import { ActivityGlyph } from "../components/ProductIcons";
 import { ObservatoryIcons } from "../components/ObservatoryIcons";
 import { TradingViewTicker } from "../components/TradingViewTicker";
 import { ErrorBoundary } from "../components/ErrorBoundary";
-import { Tilt3DSurface } from "../components/Tilt3DSurface";
 
 type DashboardPageProps = {
   mobile: boolean;
@@ -83,12 +82,12 @@ export function DashboardPage({
   const displayedCoins = showWatchlist ? coinList.filter((c) => watchlist.includes(c.symbol)) : coinList;
 
   return (
-    <div className="workspace-dashboard-page">
+    <div className="workspace-content-frame workspace-dashboard-page">
       {/* Live Market Ticker Strip */}
       <div
-        className="plate dashboard-market-strip"
+        className="surface-panel"
         style={{
-          padding: "10px 14px",
+          padding: "8px 14px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -111,31 +110,31 @@ export function DashboardPage({
         </button>
       </div>
 
-      {/* KPI Strip */}
-      <div className="kpi-grid-4">
-        <Tilt3DSurface className="kpi-plate" intensity={4.5}>
+      {/* Ruled KPI Strip */}
+      <div className="kpi-strip">
+        <div className="kpi-cell">
           <span className="kpi-label">Portfolio Balance</span>
           <span className="kpi-value" title={cur(port.totalValue)}>
             {useCompactStats ? compactCur(port.totalValue) : cur(port.totalValue)}
           </span>
-          <span style={{ fontSize: 12 }} className={dayPnl >= 0 ? "positive mono" : "negative mono"}>
+          <span className={`kpi-sub mono ${dayPnl >= 0 ? "positive" : "negative"}`}>
             {dayPnl >= 0 ? "+" : ""}
             {cur(dayPnl)} ({dayPnlPct >= 0 ? "+" : ""}
             {dayPnlPct.toFixed(2)}% 24h)
           </span>
-        </Tilt3DSurface>
+        </div>
 
-        <Tilt3DSurface className="kpi-plate" intensity={4.5}>
+        <div className="kpi-cell">
           <span className="kpi-label">Invested Holdings</span>
           <span className="kpi-value" title={cur(port.totalPortfolioValue)}>
             {useCompactStats ? compactCur(port.totalPortfolioValue) : cur(port.totalPortfolioValue)}
           </span>
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span className="kpi-sub">
             {activeHoldings.length} active position{activeHoldings.length === 1 ? "" : "s"}
           </span>
-        </Tilt3DSurface>
+        </div>
 
-        <Tilt3DSurface className="kpi-plate" intensity={4.5}>
+        <div className="kpi-cell">
           <span className="kpi-label">Cash Available</span>
           <span className="kpi-value" title={cur(port.cashBalance)}>
             {useCompactStats ? compactCur(port.cashBalance) : cur(port.cashBalance)}
@@ -149,11 +148,11 @@ export function DashboardPage({
             <ObservatoryIcons.Plus size={13} aria-hidden="true" />
             <span>Add Funds</span>
           </button>
-        </Tilt3DSurface>
+        </div>
 
-        <Tilt3DSurface className="kpi-plate" intensity={4.5}>
+        <div className="kpi-cell">
           <span className="kpi-label">Quick Execution</span>
-          <span className="kpi-value" style={{ fontSize: "1.18rem" }}>
+          <span className="kpi-value" style={{ fontSize: "1.15rem" }}>
             {selCoin} · {cur(lp)}
           </span>
           <div style={{ display: "flex", gap: 8, marginTop: 2 }}>
@@ -164,13 +163,13 @@ export function DashboardPage({
               Sell
             </button>
           </div>
-        </Tilt3DSurface>
+        </div>
       </div>
 
       {/* Main Chart + Quick Watchlist/Activity */}
       <div className="grid-main-aside">
-        <div className="plate">
-          <div className="plate-header">
+        <div className="surface-panel">
+          <div className="panel-header">
             <div style={{ display: "flex", alignItems: "center", gap: 10, minInlineSize: 0 }}>
               {COINS[selCoin] ? (
                 <CryptoBadge symbol={selCoin} size={34} />
@@ -178,7 +177,7 @@ export function DashboardPage({
                 <StockLogo symbol={selCoin} size={34} />
               )}
               <div>
-                <h2 className="plate-title">
+                <h2 className="panel-title">
                   {activeMeta?.name || selCoin} ({selCoin})
                 </h2>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
@@ -235,12 +234,13 @@ export function DashboardPage({
               borderTop: "1px solid var(--border)",
             }}
           >
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <div className="seg-tabs" role="group" aria-label="Quick market switcher">
               {coinList.slice(0, 6).map((c) => (
                 <button
                   key={c.symbol}
                   type="button"
                   className={`seg-tab ${selCoin === c.symbol ? "active" : ""}`}
+                  aria-pressed={selCoin === c.symbol}
                   onClick={() => setSelCoin(c.symbol)}
                 >
                   {c.symbol}
@@ -255,10 +255,10 @@ export function DashboardPage({
         </div>
 
         {/* Right Side: Account Dispatches & Activity */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div className="plate">
-            <div className="plate-header">
-              <h2 className="plate-title">Recent Activity</h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <div className="surface-panel">
+            <div className="panel-header">
+              <h2 className="panel-title">Recent Activity</h2>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => nav("history")}>
                 Ledger
               </button>
@@ -272,32 +272,22 @@ export function DashboardPage({
                 description="Executed orders, deposits, and security confirmations will log here."
               />
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div>
                 {activities.slice(0, 5).map((a) => (
-                  <div
-                    key={a.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 10,
-                      paddingBottom: 8,
-                      borderBottom: "1px solid var(--border)",
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, minInlineSize: 0 }}>
+                  <div key={a.id} className="activity-row">
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, minInlineSize: 0 }}>
                       <ActivityGlyph type={a.type} />
                       <div style={{ minInlineSize: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {a.label}
                         </div>
-                        <div className="muted mono" style={{ fontSize: 11 }}>
+                        <div className="text-secondary mono" style={{ fontSize: 11.5 }}>
                           {new Date(a.created_at).toLocaleDateString()}
                         </div>
                       </div>
                     </div>
                     {a.amount ? (
-                      <span className="mono" style={{ fontSize: 12, fontWeight: 600 }}>
+                      <span className="mono" style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
                         {cur(a.amount)}
                       </span>
                     ) : null}
@@ -307,21 +297,21 @@ export function DashboardPage({
             )}
           </div>
 
-          <div className="plate">
-            <div className="plate-header">
-              <h2 className="plate-title">Platform Bulletins</h2>
-              <span className="plate-tag">{siteUpdates.length} Notes</span>
+          <div className="surface-panel">
+            <div className="panel-header">
+              <h2 className="panel-title">Platform Bulletins</h2>
+              <span className="meta-tag">{siteUpdates.length} Notes</span>
             </div>
             {siteUpdates.length === 0 ? (
-              <p className="muted" style={{ fontSize: 13 }}>
+              <p className="text-secondary" style={{ fontSize: 13.5 }}>
                 All execution channels operational.
               </p>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div>
                 {siteUpdates.slice(0, 2).map((u) => (
-                  <div key={u.id} style={{ paddingBottom: 8, borderBottom: "1px solid var(--border)" }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{u.title}</div>
-                    <p className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                  <div key={u.id} className="activity-row" style={{ flexDirection: "column", alignItems: "flex-start", gap: 3 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--ink)" }}>{u.title}</div>
+                    <p className="text-secondary" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
                       {u.body}
                     </p>
                   </div>
@@ -332,10 +322,10 @@ export function DashboardPage({
         </div>
       </div>
 
-      {/* My Holdings Section — Fixes blank state when holdings=0 */}
-      <div className="plate">
-        <div className="plate-header">
-          <h2 className="plate-title">My Holdings</h2>
+      {/* My Holdings Section */}
+      <div className="surface-panel">
+        <div className="panel-header">
+          <h2 className="panel-title">My Holdings</h2>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => nav("portfolio")}>
             Full Allocation
           </button>
@@ -375,17 +365,17 @@ export function DashboardPage({
                       <StockLogo symbol={h.symbol} size={32} />
                     )}
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{h.symbol}</div>
-                      <div className="muted mono" style={{ fontSize: 11 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14, color: "var(--ink)" }}>{h.symbol}</div>
+                      <div className="text-secondary mono" style={{ fontSize: 12 }}>
                         {h.amount.toFixed(4)}
                       </div>
                     </div>
                   </div>
                   <div style={{ textAlign: "end" }}>
-                    <div className="mono" style={{ fontWeight: 600, fontSize: 14 }}>
+                    <div className="mono" style={{ fontWeight: 600, fontSize: 14, color: "var(--ink)" }}>
                       {cur(h.value)}
                     </div>
-                    <div className={`mono ${up ? "positive" : "negative"}`} style={{ fontSize: 11 }}>
+                    <div className={`mono ${up ? "positive" : "negative"}`} style={{ fontSize: 12 }}>
                       {up ? "+" : ""}
                       {h.change24h.toFixed(2)}%
                     </div>
@@ -398,35 +388,27 @@ export function DashboardPage({
       </div>
 
       {/* Live Spot Table */}
-      <div className="plate" style={{ padding: 0, overflow: "hidden" }}>
-        <div
-          style={{
-            padding: mob ? "14px 16px" : "18px 20px",
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            borderBottom: "1px solid var(--border)",
-          }}
-        >
+      <div className="surface-panel-flush">
+        <div className="panel-header">
           <div>
-            <h2 className="plate-title">Digital Asset Survey</h2>
-            <p className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+            <h2 className="panel-title">Digital Asset Survey</h2>
+            <p className="text-secondary" style={{ fontSize: 12.5, marginTop: 2 }}>
               Live calibrated crypto spot index
             </p>
           </div>
-          <div className="seg-tabs">
+          <div className="seg-tabs" role="group" aria-label="Market view filter">
             <button
               type="button"
-              className={`seg-tab ${!showWatchlist ? "active" : ""}`}
+              className="seg-tab"
+              aria-pressed={!showWatchlist}
               onClick={() => setShowWatchlist(false)}
             >
               All Markets ({coinList.length})
             </button>
             <button
               type="button"
-              className={`seg-tab ${showWatchlist ? "active" : ""}`}
+              className="seg-tab"
+              aria-pressed={showWatchlist}
               onClick={() => setShowWatchlist(true)}
             >
               Watchlist ({watchlist.length})
@@ -434,7 +416,7 @@ export function DashboardPage({
           </div>
         </div>
 
-        <div className="table-wrapper" style={{ border: 0 }}>
+        <div className="table-wrapper" tabIndex={0} role="region" aria-label="Live cryptocurrency markets">
           <table className="wave-table wave-table-responsive">
             <caption>Live cryptocurrency market overview</caption>
             <thead>
@@ -461,8 +443,8 @@ export function DashboardPage({
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                         <CryptoBadge symbol={c.symbol} size={30} />
                         <div>
-                          <div style={{ fontWeight: 600 }}>{c.name}</div>
-                          <div className="muted mono" style={{ fontSize: 11 }}>
+                          <div style={{ fontWeight: 600, color: "var(--ink)" }}>{c.name}</div>
+                          <div className="text-secondary mono" style={{ fontSize: 12 }}>
                             {c.symbol}
                           </div>
                         </div>
@@ -497,12 +479,16 @@ export function DashboardPage({
                     >
                       <button
                         type="button"
-                        className="btn btn-secondary btn-sm"
+                        className={`btn btn-sm ${watched ? "btn-dark" : "btn-secondary"}`}
                         aria-pressed={watched}
                         aria-label={watched ? `Remove ${c.symbol} from watchlist` : `Watch ${c.symbol}`}
                         onClick={() => toggleWatch(c.symbol)}
                       >
-                        <ObservatoryIcons.Check size={13} aria-hidden="true" style={{ opacity: watched ? 1 : 0.35 }} />
+                        <ObservatoryIcons.Star
+                          size={13}
+                          aria-hidden="true"
+                          fill={watched ? "currentColor" : "none"}
+                        />
                         <span>{watched ? "Saved" : "Watch"}</span>
                       </button>
                     </td>

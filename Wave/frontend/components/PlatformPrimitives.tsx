@@ -1,11 +1,10 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { COINS } from "../data/market";
-import { ObservatoryIcons, WaveLogo as PreservedWaveLogo } from "./ObservatoryIcons";
+import { ObservatoryIcons, WaveLogo as GeometricWaveLogo } from "./ObservatoryIcons";
 
 export const CoinIcon = ({ symbol, size = 32 }: { symbol: string; size?: number }) => {
   const sym = (symbol || "?").toUpperCase();
   const meta = COINS[sym];
-  const tint = meta?.color || "var(--accent-brass)";
   return (
     <span
       className="coin-icon-circle"
@@ -13,9 +12,9 @@ export const CoinIcon = ({ symbol, size = 32 }: { symbol: string; size?: number 
         width: size,
         height: size,
         fontSize: Math.max(10, Math.round(size * 0.34)),
-        borderColor: tint,
+        borderColor: meta?.color ? `${meta.color}44` : "var(--border-strong)",
         color: "var(--ink)",
-        backgroundColor: "var(--surface-raised)",
+        backgroundColor: "var(--bg-subtle)",
       }}
       aria-hidden="true"
     >
@@ -24,7 +23,7 @@ export const CoinIcon = ({ symbol, size = 32 }: { symbol: string; size?: number 
   );
 };
 
-export const WaveLogo = ({ size = 28 }: { size?: number }) => <PreservedWaveLogo size={size} />;
+export const WaveLogo = ({ size = 28 }: { size?: number }) => <GeometricWaveLogo size={size} />;
 
 export type AppIconName =
   | "dashboard"
@@ -42,7 +41,7 @@ export type AppIconName =
   | "stocks";
 
 export const AppIcon = ({ name, size = 18 }: { name: AppIconName; size?: number }) => {
-  const p = { size, strokeWidth: 1.65, "aria-hidden": true as const };
+  const p = { size, strokeWidth: 1.75, "aria-hidden": true as const };
   switch (name) {
     case "dashboard":
       return <ObservatoryIcons.Compass {...p} />;
@@ -77,10 +76,11 @@ export const CT = ({ active, payload }: any) =>
   active && payload?.length ? (
     <div
       style={{
-        background: "var(--surface-raised)",
+        background: "var(--surface)",
         border: "1px solid var(--border-strong)",
         borderRadius: "var(--radius-sm)",
-        padding: "8px 12px",
+        boxShadow: "var(--shadow-sm)",
+        padding: "7px 11px",
         fontSize: 12,
         color: "var(--ink)",
         fontWeight: 600,
@@ -195,7 +195,7 @@ export const Modal = ({
           onClick={onClose}
           aria-label="Close dialog"
         >
-          <ObservatoryIcons.X size={17} aria-hidden="true" />
+          <ObservatoryIcons.X size={16} aria-hidden="true" />
         </button>
       </div>
       <div className="wave-dialog-body">{children}</div>

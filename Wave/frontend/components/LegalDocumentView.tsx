@@ -84,7 +84,7 @@ export function LegalDocumentView({ kind, onBack, onSwitchDoc }: LegalDocumentVi
         }}
       >
         <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
-          <ObservatoryIcons.ArrowLeft size={15} aria-hidden="true" />
+          <ObservatoryIcons.ArrowLeft size={14} aria-hidden="true" />
           <span>Back</span>
         </button>
 
@@ -119,30 +119,28 @@ export function LegalDocumentView({ kind, onBack, onSwitchDoc }: LegalDocumentVi
             alignItems: "center",
             justifyContent: "space-between",
             paddingBottom: 16,
-            borderBottom: "1px solid var(--border-strong)",
+            borderBottom: "1px solid var(--border)",
           }}
         >
           <div className="brand-lockup">
-            <WaveLogo size={26} />
-            <span className="brand-wordmark" style={{ fontSize: "1rem" }}>
-              WAVE DISCLOSURES
-            </span>
+            <WaveLogo size={24} />
+            <span className="brand-wordmark">Wave Disclosures</span>
           </div>
-          <span className="plate-tag">EFFECTIVE 2026</span>
+          <span className="meta-tag">Effective 2026</span>
         </div>
 
         <h1 className="auth-heading">{title}</h1>
 
         {sections.map((s) => (
           <section key={s.h} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <h2 style={{ fontSize: "1.02rem", fontWeight: 700, color: "var(--ink)" }}>{s.h}</h2>
-            <p style={{ fontSize: "0.94rem", color: "var(--ink-2)", lineHeight: 1.65 }}>{s.t}</p>
+            <h2 style={{ fontSize: "1rem", fontWeight: 600, color: "var(--ink)" }}>{s.h}</h2>
+            <p style={{ fontSize: "0.9rem", color: "var(--ink-2)", lineHeight: 1.65 }}>{s.t}</p>
           </section>
         ))}
 
         <div
           style={{
-            marginTop: 12,
+            marginTop: 8,
             paddingTop: 18,
             borderTop: "1px solid var(--border)",
             display: "flex",
@@ -152,7 +150,7 @@ export function LegalDocumentView({ kind, onBack, onSwitchDoc }: LegalDocumentVi
         >
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className="btn btn-dark btn-sm"
             onClick={() => window.print()}
           >
             <ObservatoryIcons.FileCheck2 size={14} aria-hidden="true" />

@@ -1,113 +1,133 @@
 /* ==========================================================================
-   Wave monochrome design system tokens
-   Light: white paper and near-black ink. Dark: charcoal and white ink.
-   Market movement colours remain semantic, never decorative brand accents.
+   Wave Design System Tokens
+   Predominantly light financial workspace with high-contrast neutral ink,
+   crisp hairline borders, and restrained #6258E8 accent.
    ========================================================================== */
 
-@layer reset, tokens, base, shells, persuader, auth, operate, responsive;
+@layer reset, tokens, base, components, layout, responsive;
 
 @layer tokens {
-  :root {
-    color-scheme: light dark;
+  :root,
+  :root[data-theme="light"] {
+    color-scheme: light;
 
-    /* Self-hosted Font Stacks */
-    --font-display: "Poppins", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    /* Typography */
     --font-sans: "Poppins", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-display: var(--font-sans);
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-    /* Monochrome tonal roles */
-    --wave-mint: var(--ink);
-    --wave-cyan: var(--ink-2);
-    --wave-violet: var(--ink-3);
+    /* Type Scale */
+    --text-xs: 0.75rem;      /* 12px */
+    --text-sm: 0.8125rem;    /* 13px */
+    --text-base: 0.875rem;   /* 14px */
+    --text-md: 0.9375rem;    /* 15px */
+    --text-lg: 1rem;         /* 16px */
+    --text-xl: 1.125rem;     /* 18px */
+    --text-2xl: 1.375rem;    /* 22px */
+    --text-3xl: 1.75rem;     /* 28px */
 
-    --accent-mint-light: var(--ink);
-    --accent-mint-dark: var(--ink);
-    --accent-cyan-light: var(--ink-2);
-    --accent-cyan-dark: var(--ink-2);
-    --accent-violet-light: var(--ink-3);
-    --accent-violet-dark: var(--ink-3);
-
-    --brass-rule: var(--ink);
-    --vermilion-light: #e11d48;
-    --vermilion-dark: #fb7185;
-    --amber-light: #b45309;
-    --amber-dark: #fbbf24;
-
-    /* Light mode: clean white canvas */
+    /* Surfaces */
     --bg: #ffffff;
-    --bg-recessed: #f4f4f4;
+    --bg-subtle: #f7f7f8;
+    --bg-muted: #f0f1f3;
     --surface: #ffffff;
-    --surface-glass: rgba(255, 255, 255, 0.78);
     --surface-raised: #ffffff;
-    --surface-hover: #f5f5f5;
+    --surface-hover: #f3f4f6;
+    --surface-overlay: rgba(255, 255, 255, 0.94);
 
-    --ink: #111111;
-    --ink-2: #4b4b4b;
-    --ink-3: #737373;
+    /* Typography Ink (WCAG AA+ on #ffffff and #f7f7f8) */
+    --ink: #151515;
+    --ink-2: #55565c;
+    --ink-3: #64666f;        /* ~5.77:1 on #fff, ~5.39:1 on #f7f7f8 */
 
-    --border: rgba(17, 17, 17, 0.09);
-    --border-strong: rgba(17, 17, 17, 0.18);
+    /* Borders & Hairlines */
+    --border: #e7e8eb;
+    --border-strong: #d6d8de;
+    --border-control: #c7cad3;
 
-    --accent-brass: var(--ink);
-    --signal-teal: var(--ink);
-    --signal-vermilion: var(--vermilion-light);
-    --signal-amber: var(--amber-light);
+    /* Primary Accent (#6258E8 — restrained) */
+    --accent: #6258e8;
+    --accent-hover: #5248d8;
+    --accent-active: #463cc6;
+    --accent-ink: #ffffff;
+    --accent-text: #5046d6;  /* ~5.96:1 on #fff, ~5.56:1 on #f7f7f8 */
+    --accent-soft: #f1f0fd;
+    --accent-border: #d0ccf9;
 
-    --signal-teal-soft: rgba(127, 127, 127, 0.09);
-    --signal-vermilion-soft: rgba(225, 29, 72, 0.1);
-    --brass-soft: rgba(127, 127, 127, 0.08);
+    /* Primary Neutral CTA */
+    --cta-bg: #151515;
+    --cta-bg-hover: #2a2b30;
+    --cta-ink: #ffffff;
 
-    /* Dark counter-surface */
-    --ledger-bg: #111111;
-    --ledger-ink: #f5f5f5;
-    --ledger-muted: #888888;
-    --ledger-rule: rgba(255, 255, 255, 0.12);
+    /* Semantic Status */
+    --success: #16865a;
+    --success-ink: #116a47;
+    --success-bg: #ecf7f2;
+    --success-border: #b8e0cf;
 
-    --cta-bg: var(--ink);
-    --cta-bg-hover: var(--ink-2);
-    --cta-ink: var(--bg);
+    --warning: #b7791f;
+    --warning-ink: #8a5810;
+    --warning-bg: #fdf6ea;
+    --warning-border: #ebd1a1;
 
-    --caliper-grid: rgba(15, 23, 42, 0.09);
-    --caliper-zero: rgba(127, 127, 127, 0.42);
+    --error: #d14343;
+    --error-ink: #b03030;
+    --error-bg: #fdf1f1;
+    --error-border: #f2c2c2;
 
-    /* Semantic Aliases for Charts & Workspace Surfaces */
-    --text: var(--ink);
-    --text2: var(--ink-2);
-    --text3: var(--ink-3);
-    --bg2: var(--bg-recessed);
-    --surface2: var(--surface-raised);
-    --border2: var(--border-strong);
-    --card: var(--surface);
-    --accent: var(--signal-teal);
-    --accent-dim: var(--signal-teal-soft);
-    --red: var(--signal-vermilion);
-    --green: var(--ink);
-    --gold: var(--ink);
-    --indigo: var(--ink-3);
+    --info-ink: #5046d6;
+    --info-bg: #f1f0fd;
+    --info-border: #d0ccf9;
 
-    /* Generous Concentric Figma Radii Scale */
-    --radius-xs: 10px;
-    --radius-sm: 12px;
-    --radius-md: 16px;
-    --radius-lg: 24px;
-    --radius-xl: 32px;
+    /* Data Visualization */
+    --chart-grid: #eceef2;
+    --chart-axis: #64666f;
+    --chart-zero: #c7cad3;
+    --chart-primary: #6258e8;
+    --chart-secondary: #16865a;
+    --chart-tertiary: #55565c;
+
+    /* Radii */
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
     --radius-pill: 9999px;
 
-    /* Layered Elevation & Rim Light */
-    --shadow-card: 0 0 0 1px rgba(17, 17, 17, 0.06), 0 4px 14px -2px rgba(17, 17, 17, 0.05), 0 14px 30px -10px rgba(17, 17, 17, 0.07);
-    --shadow-card-hover: 0 0 0 1px rgba(17, 17, 17, 0.18), 0 12px 26px -6px rgba(17, 17, 17, 0.1), 0 26px 50px -14px rgba(17, 17, 17, 0.14);
-    --shadow-stage: 0 0 0 1px rgba(15, 23, 42, 0.07), 0 20px 50px -14px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-    --ease-observatory: cubic-bezier(0.16, 1, 0.3, 1);
-    --motion-quick: 120ms;
-    --motion-standard: 180ms;
-    --motion-emphasis: 320ms;
+    /* Spacing & Layout */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --container-max: 1280px;
+    --workspace-max: 1360px;
+    --sidebar-width: 244px;
+    --sidebar-collapsed: 72px;
+    --topbar-height: 60px;
 
-    /* Touch Targets & Browser Native Chrome */
+    /* Elevation (Restrained) */
+    --shadow-xs: 0 1px 2px rgba(21, 21, 21, 0.04);
+    --shadow-sm: 0 1px 2px rgba(21, 21, 21, 0.04), 0 4px 12px rgba(21, 21, 21, 0.05);
+    --shadow-overlay: 0 4px 14px rgba(21, 21, 21, 0.08), 0 18px 40px -10px rgba(21, 21, 21, 0.14);
+
+    /* Motion */
+    --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --duration-fast: 120ms;
+    --duration-base: 180ms;
+    --duration-panel: 220ms;
+
+    /* Form Controls & Native Chrome */
     --target-size: 24px;
-    --scrollbar-track: var(--bg-recessed);
-    --scrollbar-thumb: #888888;
+    --scrollbar-track: #f7f7f8;
+    --scrollbar-thumb: #b4b7c0;
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-    accent-color: var(--signal-teal);
+    accent-color: var(--accent);
   }
 
   @media (pointer: coarse) {
@@ -116,170 +136,96 @@
     }
   }
 
-  /* Respect OS dark mode automatically when theme is "system" */
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      color-scheme: dark;
-      --bg: #090909;
-      --bg-recessed: #111111;
-      --surface: #151515;
-      --surface-glass: rgba(21, 21, 21, 0.72);
-      --surface-raised: #1c1c1c;
-      --surface-hover: #242424;
-
-      --ink: #f5f5f5;
-      --ink-2: #c5c5c5;
-      --ink-3: #909090;
-
-      --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.2);
-
-      --brass-rule: var(--ink);
-      --accent-brass: var(--ink);
-      --signal-teal: var(--ink);
-      --signal-vermilion: var(--vermilion-dark);
-      --signal-amber: var(--amber-dark);
-      --indigo: var(--ink-3);
-
-      --signal-teal-soft: rgba(127, 127, 127, 0.09);
-      --signal-vermilion-soft: rgba(251, 113, 133, 0.14);
-      --brass-soft: rgba(127, 127, 127, 0.08);
-
-      --ledger-bg: #151515;
-      --ledger-ink: #f5f5f5;
-      --ledger-muted: #888888;
-      --ledger-rule: rgba(248, 250, 252, 0.12);
-
-      --cta-bg: var(--ink);
-      --cta-bg-hover: var(--ink-2);
-      --cta-ink: var(--bg);
-
-      --caliper-grid: rgba(248, 250, 252, 0.09);
-      --caliper-zero: rgba(127, 127, 127, 0.42);
-
-      --shadow-card: 0 0 0 1px rgba(248, 250, 252, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      --shadow-card-hover: 0 0 0 1px rgba(127, 127, 127, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 22px 48px -16px rgba(0, 0, 0, 0.7);
-      --shadow-stage: 0 0 0 1px rgba(248, 250, 252, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 28px 64px -18px rgba(0, 0, 0, 0.78);
-
-      --scrollbar-track: #111111;
-      --scrollbar-thumb: #4b4b4b;
-    }
-  }
-
-  /* Explicit manual light override */
-  :root[data-theme="light"] {
-    color-scheme: light;
-    --bg: #ffffff;
-    --bg-recessed: #f4f4f4;
-    --surface: #ffffff;
-    --surface-glass: rgba(255, 255, 255, 0.78);
-    --surface-raised: #ffffff;
-    --surface-hover: #f5f5f5;
-
-    --ink: #111111;
-    --ink-2: #4b4b4b;
-    --ink-3: #737373;
-
-    --border: rgba(15, 23, 42, 0.09);
-    --border-strong: rgba(15, 23, 42, 0.2);
-
-    --brass-rule: var(--ink);
-    --accent-brass: var(--ink);
-    --signal-teal: var(--ink);
-    --signal-vermilion: var(--vermilion-light);
-    --signal-amber: var(--amber-light);
-    --indigo: var(--ink-3);
-
-    --signal-teal-soft: rgba(127, 127, 127, 0.09);
-    --signal-vermilion-soft: rgba(225, 29, 72, 0.1);
-    --brass-soft: rgba(127, 127, 127, 0.08);
-
-    --ledger-bg: #111111;
-    --ledger-ink: #f5f5f5;
-    --ledger-muted: #888888;
-    --ledger-rule: rgba(248, 250, 252, 0.12);
-
-    --cta-bg: var(--ink);
-    --cta-bg-hover: var(--ink-2);
-    --cta-ink: var(--bg);
-
-    --caliper-grid: rgba(15, 23, 42, 0.09);
-    --caliper-zero: rgba(127, 127, 127, 0.42);
-
-    --shadow-card: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 4px 14px -2px rgba(15, 23, 42, 0.05), 0 14px 30px -10px rgba(15, 23, 42, 0.07);
-    --shadow-card-hover: 0 0 0 1px rgba(17, 17, 17, 0.18), 0 12px 26px -6px rgba(15, 23, 42, 0.1), 0 26px 50px -14px rgba(15, 23, 42, 0.14);
-    --shadow-stage: 0 0 0 1px rgba(15, 23, 42, 0.07), 0 20px 50px -14px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-
-    --scrollbar-track: #f4f4f4;
-    --scrollbar-thumb: #888888;
-  }
-
-  /* Explicit manual dark override */
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #090909;
-    --bg-recessed: #111111;
-    --surface: #151515;
-    --surface-glass: rgba(21, 21, 21, 0.72);
-    --surface-raised: #1c1c1c;
-    --surface-hover: #242424;
 
-    --ink: #f5f5f5;
-    --ink-2: #c5c5c5;
-    --ink-3: #909090;
+    --bg: #0e0f12;
+    --bg-subtle: #15171c;
+    --bg-muted: #1e2028;
+    --surface: #14161b;
+    --surface-raised: #1b1e25;
+    --surface-hover: #242731;
+    --surface-overlay: rgba(20, 22, 27, 0.94);
 
-    --border: rgba(248, 250, 252, 0.09);
-    --border-strong: rgba(248, 250, 252, 0.22);
+    --ink: #f4f5f7;
+    --ink-2: #c1c5cf;
+    --ink-3: #9297a5;
 
-    --brass-rule: var(--ink);
-    --accent-brass: var(--ink);
-    --signal-teal: var(--ink);
-    --signal-vermilion: var(--vermilion-dark);
-    --signal-amber: var(--amber-dark);
-    --indigo: var(--ink-3);
+    --border: #262932;
+    --border-strong: #373b47;
+    --border-control: #4a4f5e;
 
-    --signal-teal-soft: rgba(127, 127, 127, 0.09);
-    --signal-vermilion-soft: rgba(251, 113, 133, 0.14);
-    --brass-soft: rgba(127, 127, 127, 0.08);
+    --accent: #6e65f0;
+    --accent-hover: #7f77f5;
+    --accent-active: #5f56e3;
+    --accent-ink: #ffffff;
+    --accent-text: #a59ff8;
+    --accent-soft: rgba(110, 101, 240, 0.16);
+    --accent-border: rgba(165, 159, 248, 0.36);
 
-    --ledger-bg: #151515;
-    --ledger-ink: #f5f5f5;
-    --ledger-muted: #888888;
-    --ledger-rule: rgba(248, 250, 252, 0.12);
+    --cta-bg: #f4f5f7;
+    --cta-bg-hover: #e1e3e8;
+    --cta-ink: #151515;
 
-    --cta-bg: var(--ink);
-    --cta-bg-hover: var(--ink-2);
-    --cta-ink: var(--bg);
+    --success: #35c48d;
+    --success-ink: #4cd49f;
+    --success-bg: rgba(22, 134, 90, 0.16);
+    --success-border: rgba(53, 196, 141, 0.36);
 
-    --caliper-grid: rgba(248, 250, 252, 0.09);
-    --caliper-zero: rgba(127, 127, 127, 0.42);
+    --warning: #e5a83b;
+    --warning-ink: #f0bc5e;
+    --warning-bg: rgba(183, 121, 31, 0.16);
+    --warning-border: rgba(229, 168, 59, 0.36);
 
-    --shadow-card: 0 0 0 1px rgba(248, 250, 252, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    --shadow-card-hover: 0 0 0 1px rgba(127, 127, 127, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 22px 48px -16px rgba(0, 0, 0, 0.7);
-    --shadow-stage: 0 0 0 1px rgba(248, 250, 252, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 28px 64px -18px rgba(0, 0, 0, 0.78);
+    --error: #f06e6e;
+    --error-ink: #f58d8d;
+    --error-bg: rgba(209, 67, 67, 0.16);
+    --error-border: rgba(240, 110, 110, 0.36);
 
-    --scrollbar-track: #111111;
-    --scrollbar-thumb: #4b4b4b;
+    --info-ink: #a59ff8;
+    --info-bg: rgba(110, 101, 240, 0.16);
+    --info-border: rgba(165, 159, 248, 0.36);
+
+    --chart-grid: #242731;
+    --chart-axis: #9297a5;
+    --chart-zero: #4a4f5e;
+    --chart-primary: #8e87f7;
+    --chart-secondary: #35c48d;
+    --chart-tertiary: #c1c5cf;
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+    --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.55);
+
+    --scrollbar-track: #15171c;
+    --scrollbar-thumb: #4a4f5e;
   }
 
-  /* Forced Colors (Windows High Contrast) guarantees */
   @media (forced-colors: active) {
     :root {
       --bg: Canvas;
-      --bg-recessed: Canvas;
+      --bg-subtle: Canvas;
+      --bg-muted: Canvas;
       --surface: Canvas;
-      --surface-glass: Canvas;
       --surface-raised: Canvas;
+      --surface-hover: Canvas;
       --ink: CanvasText;
       --ink-2: CanvasText;
       --ink-3: GrayText;
       --border: ButtonBorder;
       --border-strong: CanvasText;
+      --border-control: CanvasText;
+      --accent: Highlight;
+      --accent-ink: HighlightText;
+      --accent-text: LinkText;
       --cta-bg: Highlight;
       --cta-ink: HighlightText;
-      --signal-teal: LinkText;
-      --signal-vermilion: CanvasText;
-      --accent-brass: Highlight;
+      --success: LinkText;
+      --success-ink: LinkText;
+      --warning: CanvasText;
+      --warning-ink: CanvasText;
+      --error: CanvasText;
+      --error-ink: CanvasText;
     }
   }
 }

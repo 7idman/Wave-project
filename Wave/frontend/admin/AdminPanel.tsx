@@ -27,7 +27,7 @@ function AdminAvatar({name,avatarUrl}:{name:string;avatarUrl?:string}){
   const initials=(name||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
   return avatarUrl
     ? <img src={avatarUrl} alt="" style={{width:32,height:32,borderRadius:"50%",objectFit:"cover",flexShrink:0}}/>
-    : <div style={{width:32,height:32,borderRadius:"50%",background:"var(--surface2)",color:"var(--text2)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,flexShrink:0}}>{initials}</div>;
+    : <div style={{width:32,height:32,borderRadius:"50%",background:"var(--accent-soft)",color:"var(--accent-text)",border:"1px solid var(--border-strong)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,flexShrink:0}}>{initials}</div>;
 }
 const PERMS=["access_admin","manage_requests","manage_roles","manage_members","manage_announcements","ban_users"];
 const blankPerms=()=>Object.fromEntries(PERMS.map(p=>[p,false])) as Record<string,boolean>;
@@ -239,241 +239,250 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     finally{setConfirmBusy(false);}
   };
 
-  if(error)return <div className="gcard admin-denied"><div className="stitle">Admin Center</div><p className="admin-note">{error}</p></div>;
-  return <div className="workspace-admin-page">
+  if(error)return <div className="workspace-content-frame"><div className="surface-panel"><h2 className="section-heading">Admin Center</h2><p className="admin-note" style={{marginTop:6}}>{error}</p></div></div>;
+  return <div className="workspace-content-frame workspace-admin-page">
     <div className="admin-heading">
       <div>
-        <div className="ttl">Admin Center</div>
-        <div className="tdate">Requests, roles, admins, violations, and platform updates.</div>
-        <div style={{display:"flex",alignItems:"center",gap:6,fontSize:11,color:"var(--text3)",marginTop:4}}>
-          <span style={{width:6,height:6,borderRadius:"50%",background:syncing?"#F59E0B":"var(--green)",transition:"background .2s",flexShrink:0}}/>
+        <h1 className="ttl">Admin Center</h1>
+        <div className="text-secondary" style={{fontSize:13,marginTop:2}}>Requests, roles, admins, violations, and platform updates.</div>
+        <div className="admin-note" style={{display:"flex",alignItems:"center",gap:6,marginTop:6}}>
+          <span style={{width:7,height:7,borderRadius:"50%",background:syncing?"var(--warning)":"var(--success)",transition:"background .2s",flexShrink:0}}/>
           {syncing?"Syncing…":lastSynced?`Live · updated ${lastSynced.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}`:"Live"}
         </div>
       </div>
     </div>
 
-    <div className="admin-banner"><b>{pendingCount}</b> pending request(s). Manage device alerts in Settings → Notifications.</div>
+    <div className="admin-banner"><span><b>{pendingCount}</b> pending request(s). Manage device alerts in Settings → Notifications.</span></div>
 
-    <div className="admin-tabs">{(["requests","members","roles","violations","updates","search","strategies","managed","promotions","security","activity"] as Tab[]).map(x=><button key={x} className={`chip ${tab===x?"active":""}`} onClick={()=>setTab(x)}>{x}</button>)}</div>
+    <div className="admin-tabs">{(["requests","members","roles","violations","updates","search","strategies","managed","promotions","security","activity"] as Tab[]).map(x=><button key={x} type="button" className={`chip ${tab===x?"active":""}`} onClick={()=>setTab(x)}>{x}</button>)}</div>
 
-    {loading?<div className="gcard"><PanelLoading rows={5} label="Loading admin data"/></div>:<>
+    {loading?<div className="surface-panel"><PanelLoading rows={5} label="Loading admin data"/></div>:<>
       {tab==="requests"&&<>
-        <div className="admin-tabs" style={{marginBottom:14}}>
-          <button className={`chip ${reqView==="pending"?"active":""}`} onClick={()=>setReqView("pending")}>Pending ({pendingRequests.length})</button>
-          <button className={`chip ${reqView==="reviewed"?"active":""}`} onClick={()=>setReqView("reviewed")}>Reviewed ({reviewedRequests.length})</button>
+        <div className="admin-tabs">
+          <button type="button" className={`chip ${reqView==="pending"?"active":""}`} onClick={()=>setReqView("pending")}>Pending ({pendingRequests.length})</button>
+          <button type="button" className={`chip ${reqView==="reviewed"?"active":""}`} onClick={()=>setReqView("reviewed")}>Reviewed ({reviewedRequests.length})</button>
         </div>
-        {reqView==="pending"&&<div className="gcard admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>User</th><th>Status</th><th>Amount</th><th>Created</th><th></th></tr></thead><tbody>
+        {reqView==="pending"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>User</th><th>Status</th><th>Amount</th><th>Created</th><th></th></tr></thead><tbody>
           {pendingRequests.length===0&&<tr><td colSpan={6}><div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>Nothing pending — you're caught up.</div></td></tr>}
           {pendingRequests.map(r=><tr key={r.id}>
-            <td><b style={{color:"var(--text)"}}>{r.title}</b><div className="admin-note">{r.details||r.type}</div></td>
+            <td><b style={{color:"var(--ink)"}}>{r.title}</b><div className="admin-note">{r.details||r.type}</div></td>
             <td>{r.user_name}<div className="admin-note">{r.user_email}</div></td>
             <td><span className={`admin-status ${r.status}`}>{r.status}</span></td>
-            <td>{r.amount?`$${Number(r.amount).toLocaleString()}`:"-"}</td>
-            <td>{new Date(r.created_at).toLocaleString()}</td>
+            <td className="mono">{r.amount?`$${Number(r.amount).toLocaleString()}`:"-"}</td>
+            <td className="admin-note mono">{new Date(r.created_at).toLocaleString()}</td>
             <td>{can("manage_requests")&&<div style={{display:"flex",gap:8}}>
-              <button className="btn btn-action btn-sm" onClick={()=>approveRequest(r.id)}>Approve</button>
-              <button className="btn btn-danger btn-sm" onClick={()=>openConfirm("reject",r.id,`reject "${r.title}"`)}>Reject</button>
+              <button type="button" className="btn btn-action btn-sm" onClick={()=>approveRequest(r.id)}>Approve</button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("reject",r.id,`reject "${r.title}"`)}>Reject</button>
             </div>}</td>
           </tr>)}
         </tbody></table></div>}
-        {reqView==="reviewed"&&<div className="gcard admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>User</th><th>Outcome</th><th>Reviewed by</th><th>Note</th><th>When</th></tr></thead><tbody>
+        {reqView==="reviewed"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>User</th><th>Outcome</th><th>Reviewed by</th><th>Note</th><th>When</th></tr></thead><tbody>
           {reviewedRequests.length===0&&<tr><td colSpan={6}><div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No reviewed requests yet.</div></td></tr>}
           {reviewedRequests.map(r=><tr key={r.id}>
-            <td><b style={{color:"var(--text)"}}>{r.title}</b><div className="admin-note">{r.details||r.type}</div></td>
+            <td><b style={{color:"var(--ink)"}}>{r.title}</b><div className="admin-note">{r.details||r.type}</div></td>
             <td>{r.user_name}<div className="admin-note">{r.user_email}</div></td>
             <td><span className={`admin-status ${r.status}`}>{r.status}</span></td>
             <td>{r.reviewed_by_email||"—"}</td>
             <td>{r.admin_note||<span className="admin-note">—</span>}</td>
-            <td>{r.reviewed_at?new Date(r.reviewed_at).toLocaleString():"—"}</td>
+            <td className="admin-note mono">{r.reviewed_at?new Date(r.reviewed_at).toLocaleString():"—"}</td>
           </tr>)}
         </tbody></table></div>}
       </>}
 
-      {tab==="members"&&<div className="admin-grid"><div className="gcard admin-table-wrap"><table className="admin-table"><tbody>{members.map(m=>{const isSelfOrOwner=m.role==="owner"||m.id===currentUser?.id;return <tr key={m.id}><td><div style={{display:"flex",alignItems:"center",gap:10}}><AdminAvatar name={m.name} avatarUrl={m.avatar_url}/><div>{m.name}<div className="admin-note">{m.email}</div></div></div></td><td>{m.role}</td><td><span className={`admin-status ${m.account_status}`}>{m.account_status}</span></td><td><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{!isSelfOrOwner&&can("manage_members")&&<button className="btn btn-ghost btn-sm" onClick={()=>openConfirm("revoke",m.id,`revoke ${m.name}'s admin access`)}>Revoke admin</button>}{!isSelfOrOwner&&can("ban_users")&&(m.account_status==="banned"?<button className="btn btn-action btn-sm" onClick={()=>restore(m.id)}>Restore</button>:<button className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",m.id,`ban ${m.name}`)}>Ban</button>)}</div></td></tr>})}</tbody></table></div><div className="gcard"><div className="stitle">Add member</div><div className="admin-form-grid"><input className="inp" placeholder="member@email.com" value={email} onChange={e=>setEmail(e.target.value)}/><select className="sel" value={memberRole} onChange={e=>setMemberRole(e.target.value)}>{roles.filter(r=>!r.is_owner).map(r=><option key={r.role_key} value={r.role_key}>{r.name}</option>)}</select><button className="btn btn-primary admin-plus" onClick={addMember}>+</button></div></div></div>}
+      {tab==="members"&&<div className="admin-grid"><div className="admin-table-wrap"><table className="admin-table"><tbody>{members.map(m=>{const isSelfOrOwner=m.role==="owner"||m.id===currentUser?.id;return <tr key={m.id}><td><div style={{display:"flex",alignItems:"center",gap:10}}><AdminAvatar name={m.name} avatarUrl={m.avatar_url}/><div><span style={{fontWeight:600}}>{m.name}</span><div className="admin-note">{m.email}</div></div></div></td><td>{m.role}</td><td><span className={`admin-status ${m.account_status}`}>{m.account_status}</span></td><td><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{!isSelfOrOwner&&can("manage_members")&&<button type="button" className="btn btn-ghost btn-sm" onClick={()=>openConfirm("revoke",m.id,`revoke ${m.name}'s admin access`)}>Revoke admin</button>}{!isSelfOrOwner&&can("ban_users")&&(m.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(m.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",m.id,`ban ${m.name}`)}>Ban</button>)}</div></td></tr>})}</tbody></table></div><div className="surface-panel"><div className="section-heading" style={{marginBottom:12}}>Add member</div><div className="admin-form-grid"><input className="input" placeholder="member@email.com" value={email} onChange={e=>setEmail(e.target.value)}/><select className="select" value={memberRole} onChange={e=>setMemberRole(e.target.value)}>{roles.filter(r=>!r.is_owner).map(r=><option key={r.role_key} value={r.role_key}>{r.name}</option>)}</select></div><button type="button" className="btn btn-primary" style={{marginTop:12}} onClick={addMember}>Add Member</button></div></div>}
 
-      {tab==="roles"&&<div className="admin-grid"><div className="gcard admin-card-list">{roles.map(r=><div key={r.role_key} className="admin-banner"><b>{r.name}</b><div className="admin-note">{Object.entries(r.permissions||{}).filter(([,v])=>v).map(([k])=>k).join(", ")||"No permissions"}</div></div>)}</div><div className="gcard"><div className="stitle">Create role</div><input className="inp" placeholder="Role name" value={roleName} onChange={e=>setRoleName(e.target.value)}/><div className="admin-perms">{PERMS.map(p=><label key={p} className="admin-perm"><input type="checkbox" checked={!!rolePerms[p]} onChange={e=>setRolePerms(v=>({...v,[p]:e.target.checked}))}/>{p}</label>)}</div><button className="btn btn-primary" style={{marginTop:14,width:"100%"}} onClick={createRole} disabled={!can("manage_roles")}>Create role</button></div></div>}
+      {tab==="roles"&&<div className="admin-grid"><div className="surface-panel admin-card-list">{roles.map(r=><div key={r.role_key} className="admin-banner"><div><b>{r.name}</b><div className="admin-note">{Object.entries(r.permissions||{}).filter(([,v])=>v).map(([k])=>k).join(", ")||"No permissions"}</div></div></div>)}</div><div className="surface-panel"><div className="section-heading" style={{marginBottom:12}}>Create role</div><input className="input" placeholder="Role name" value={roleName} onChange={e=>setRoleName(e.target.value)}/><div className="admin-perms">{PERMS.map(p=><label key={p} className="admin-perm"><input type="checkbox" checked={!!rolePerms[p]} onChange={e=>setRolePerms(v=>({...v,[p]:e.target.checked}))}/>{p}</label>)}</div><button type="button" className="btn btn-primary btn-full" style={{marginTop:14}} onClick={createRole} disabled={!can("manage_roles")}>Create role</button></div></div>}
 
-      {tab==="violations"&&<div className="gcard admin-table-wrap"><table className="admin-table"><tbody>{violations.map(v=><tr key={v.id}><td>{v.name}<div className="admin-note">{v.email}</div></td><td>{v.reason}</td><td>{v.severity}</td><td><span className={`admin-status ${v.account_status}`}>{v.account_status}</span></td><td>{can("ban_users")&&(v.account_status==="banned"?<button className="btn btn-action btn-sm" onClick={()=>restore(v.id)}>Restore</button>:<button className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",v.id,`ban ${v.name}`)}>Ban</button>)}</td></tr>)}</tbody></table></div>}
+      {tab==="violations"&&<div className="admin-table-wrap"><table className="admin-table"><tbody>{violations.map(v=><tr key={v.id}><td>{v.name}<div className="admin-note">{v.email}</div></td><td>{v.reason}</td><td>{v.severity}</td><td><span className={`admin-status ${v.account_status}`}>{v.account_status}</span></td><td>{can("ban_users")&&(v.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(v.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",v.id,`ban ${v.name}`)}>Ban</button>)}</td></tr>)}</tbody></table></div>}
 
-      {tab==="updates"&&<div className="admin-grid"><div className="gcard admin-card-list">{updates.map(u=><div className="admin-banner" key={u.id}><b>{u.title}</b><div className="admin-note">{u.body}</div><div className="admin-note">{new Date(u.created_at).toLocaleString()}</div></div>)}</div><div className="gcard"><div className="stitle">Send platform update</div><input className="inp" placeholder="e.g. Faster ACH settlement & Q4 market precision" value={announceTitle} onChange={e=>setAnnounceTitle(e.target.value)} style={{marginBottom:10}}/><textarea className="inp" placeholder="Write the announcement..." value={announceBody} onChange={e=>setAnnounceBody(e.target.value)} style={{minHeight:130,resize:"vertical",marginBottom:12}}/><button className="btn btn-primary" style={{width:"100%"}} onClick={sendAnnouncement} disabled={!can("manage_announcements")}>Send update</button></div></div>}
+      {tab==="updates"&&<div className="admin-grid"><div className="surface-panel admin-card-list">{updates.map(u=><div className="admin-banner" key={u.id} style={{flexDirection:"column",alignItems:"flex-start",gap:4}}><b>{u.title}</b><div className="admin-note">{u.body}</div><div className="admin-note mono">{new Date(u.created_at).toLocaleString()}</div></div>)}</div><div className="surface-panel"><div className="section-heading" style={{marginBottom:12}}>Send platform update</div><div className="field-group"><input className="input" placeholder="e.g. Faster ACH settlement & Q4 market precision" value={announceTitle} onChange={e=>setAnnounceTitle(e.target.value)}/></div><div className="field-group"><textarea className="textarea" placeholder="Write the announcement..." value={announceBody} onChange={e=>setAnnounceBody(e.target.value)}/></div><button type="button" className="btn btn-primary btn-full" onClick={sendAnnouncement} disabled={!can("manage_announcements")}>Send update</button></div></div>}
 
-      {tab==="search"&&<div>
-        <div className="gcard" style={{marginBottom:16}}>
-          <div className="stitle">Search users</div>
+      {tab==="search"&&<div style={{display:"flex",flexDirection:"column",gap:16}}>
+        <div className="surface-panel">
+          <div className="section-heading">Search users</div>
           <div className="admin-note" style={{marginBottom:12}}>Search by email or name. Phone search will work automatically once phone numbers are configured.</div>
-          <input className="inp" placeholder="name@email.com or full name" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)}/>
+          <input className="input" placeholder="name@email.com or full name" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)}/>
         </div>
-        {searching&&<div className="gcard">Searching…</div>}
-        {!searching&&searchQuery.trim()&&searchResults.length===0&&<div className="gcard admin-note" style={{textAlign:"center",padding:"24px 0"}}>No users match "{searchQuery.trim()}".</div>}
-        {!searching&&searchResults.length>0&&<div className="gcard admin-table-wrap"><table className="admin-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr></thead><tbody>
+        {searching&&<div className="surface-panel admin-note">Searching…</div>}
+        {!searching&&searchQuery.trim()&&searchResults.length===0&&<div className="surface-panel admin-note" style={{textAlign:"center",padding:"24px 16px"}}>No users match "{searchQuery.trim()}".</div>}
+        {!searching&&searchResults.length>0&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr></thead><tbody>
           {searchResults.map(u=>{const isSelfOrOwner=u.role==="owner"||u.id===currentUser?.id;return <tr key={u.id}>
             <td><div style={{display:"flex",alignItems:"center",gap:10}}><AdminAvatar name={u.name} avatarUrl={u.avatar_url}/><div>{u.name}<div className="admin-note">{u.email}{u.phone?` · ${u.phone}`:""}</div></div></div></td>
             <td>{u.role}</td>
             <td><span className={`admin-status ${u.account_status}`}>{u.account_status}</span></td>
-            <td>{new Date(u.created_at).toLocaleDateString()}</td>
-            <td>{!isSelfOrOwner&&can("ban_users")&&<div style={{display:"flex",gap:8}}>{u.account_status==="banned"?<button className="btn btn-action btn-sm" onClick={()=>restore(u.id)}>Restore</button>:<button className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",u.id,`ban ${u.name}`)}>Ban</button>}</div>}</td>
+            <td className="admin-note mono">{new Date(u.created_at).toLocaleDateString()}</td>
+            <td>{!isSelfOrOwner&&can("ban_users")&&<div style={{display:"flex",gap:8}}>{u.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(u.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",u.id,`ban ${u.name}`)}>Ban</button>}</div>}</td>
           </tr>})}
         </tbody></table></div>}
       </div>}
 
       {tab==="strategies"&&<div className="admin-grid">
-        <div className="gcard admin-table-wrap">
-          {strategiesLoading?<PanelLoading rows={4} label="Loading strategies"/>:
-          adminStrategies.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No strategies yet — create one.</div>:
+        <div className="admin-table-wrap">
+          {strategiesLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading strategies"/></div>:
+          adminStrategies.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No strategies yet — create one.</div>:
           <table className="admin-table"><thead><tr><th>Strategy</th><th>Fee</th><th>Account value</th><th>Subscribers</th><th></th></tr></thead><tbody>
             {adminStrategies.map(s=><tr key={s.id}>
-              <td><b style={{color:"var(--text)"}}>{s.name}</b><div className="admin-note">{s.description}</div></td>
-              <td>${s.fee.toLocaleString()}</td>
-              <td>${s.totalValue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${s.cashBalance.toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
-              <td>{s.subscribers}</td>
+              <td><b style={{color:"var(--ink)"}}>{s.name}</b><div className="admin-note">{s.description}</div></td>
+              <td className="mono">${s.fee.toLocaleString()}</td>
+              <td className="mono">${s.totalValue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${s.cashBalance.toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
+              <td className="mono">{s.subscribers}</td>
               <td><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                <button className="btn btn-ghost btn-sm" onClick={()=>setFundTarget(s)}>Fund</button>
-                <button className="btn btn-action btn-sm" onClick={()=>setTradeTarget(s)}>Log trade</button>
-                <button className="btn btn-ghost btn-sm" onClick={()=>openTradesView(s)}>History</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={()=>setFundTarget(s)}>Fund</button>
+                <button type="button" className="btn btn-action btn-sm" onClick={()=>setTradeTarget(s)}>Log trade</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={()=>openTradesView(s)}>History</button>
               </div></td>
             </tr>)}
           </tbody></table>}
         </div>
-        <div className="gcard">
-          <div className="stitle">Create strategy</div>
+        <div className="surface-panel">
+          <div className="section-heading">Create strategy</div>
           <div className="admin-note" style={{marginBottom:12}}>Trades you log against a strategy mirror proportionally into every subscriber's own account.</div>
-          <input className="inp" placeholder="Strategy name" value={newStratName} onChange={e=>setNewStratName(e.target.value)} style={{marginBottom:10}}/>
-          <textarea className="inp" placeholder="Description shown to users" value={newStratDesc} onChange={e=>setNewStratDesc(e.target.value)} style={{minHeight:80,resize:"vertical",marginBottom:10}}/>
-          <input className="inp" type="number" placeholder="Connect fee ($)" value={newStratFee} onChange={e=>setNewStratFee(e.target.value)} style={{marginBottom:12}}/>
-          <button className="btn btn-primary" style={{width:"100%"}} onClick={createStrategy}>Create strategy</button>
+          <div className="field-group"><input className="input" placeholder="Strategy name" value={newStratName} onChange={e=>setNewStratName(e.target.value)}/></div>
+          <div className="field-group"><textarea className="textarea" placeholder="Description shown to users" value={newStratDesc} onChange={e=>setNewStratDesc(e.target.value)}/></div>
+          <div className="field-group"><input className="input" type="number" placeholder="Connect fee ($)" value={newStratFee} onChange={e=>setNewStratFee(e.target.value)}/></div>
+          <button type="button" className="btn btn-primary btn-full" onClick={createStrategy}>Create strategy</button>
         </div>
-        <div className="gcard admin-table-wrap" style={{gridColumn:"1 / -1"}}>
-          <div className="stitle">Mirror recovery</div>
+        <div className="surface-panel" style={{gridColumn:"1 / -1"}}>
+          <div className="section-heading">Mirror recovery</div>
           <div className="admin-note" style={{marginBottom:12}}>Failed or skipped subscriber mirrors stay here until reviewed. Fix the balance or holding issue, then retry safely.</div>
           {mirrorRecoveryLoading?<PanelLoading rows={3} label="Loading mirror recovery jobs"/>:
           mirrorRecoveryJobs.length===0?<div className="admin-note" style={{padding:"14px 0",textAlign:"center"}}>All strategy mirrors are healthy.</div>:
-          <table className="admin-table"><thead><tr><th>Strategy</th><th>Trade</th><th>Status</th><th>Reason</th><th></th></tr></thead><tbody>
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Strategy</th><th>Trade</th><th>Status</th><th>Reason</th><th></th></tr></thead><tbody>
             {mirrorRecoveryJobs.map(job=><tr key={job.id}>
-              <td><b style={{color:"var(--text)"}}>{job.strategy_name}</b><div className="admin-note">Portfolio #{job.portfolio_id}</div></td>
+              <td><b style={{color:"var(--ink)"}}>{job.strategy_name}</b><div className="admin-note">Portfolio #{job.portfolio_id}</div></td>
               <td>{job.side.toUpperCase()} {job.symbol}<div className="admin-note">Trade #{job.strategy_trade_id}</div></td>
               <td><span className={`admin-status ${job.status}`}>{job.status}</span><div className="admin-note">{job.attempt_count} attempt{job.attempt_count===1?"":"s"}</div></td>
               <td className="admin-note">{job.last_error||"No error detail"}</td>
-              <td><button className="btn btn-action btn-sm" disabled={retryingMirrorJob===job.id} onClick={()=>retryMirrorJob(job.id)}>{retryingMirrorJob===job.id?"Queuing…":"Retry"}</button></td>
+              <td><button type="button" className="btn btn-action btn-sm" disabled={retryingMirrorJob===job.id} onClick={()=>retryMirrorJob(job.id)}>{retryingMirrorJob===job.id?"Queuing…":"Retry"}</button></td>
             </tr>)}
-          </tbody></table>}
+          </tbody></table></div>}
         </div>
       </div>}
 
       {tab==="managed"&&<div className="admin-grid">
-        <div className="gcard admin-table-wrap">
-          {managedTabLoading?<PanelLoading rows={4} label="Loading managed accounts"/>:
-          adminManaged.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No managed accounts yet — create one for a user.</div>:
+        <div className="admin-table-wrap">
+          {managedTabLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading managed accounts"/></div>:
+          adminManaged.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No managed accounts yet — create one for a user.</div>:
           <table className="admin-table"><thead><tr><th>User</th><th>Account value</th><th></th></tr></thead><tbody>
             {adminManaged.map(m=><tr key={m.portfolioId}>
-              <td><b style={{color:"var(--text)"}}>{m.name}</b><div className="admin-note">{m.email}</div></td>
-              <td>${m.totalValue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${m.cashBalance.toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
+              <td><b style={{color:"var(--ink)"}}>{m.name}</b><div className="admin-note">{m.email}</div></td>
+              <td className="mono">${m.totalValue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${m.cashBalance.toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
               <td><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                <button className="btn btn-ghost btn-sm" onClick={()=>setManagedFundTarget(m)}>Fund</button>
-                <button className="btn btn-action btn-sm" onClick={()=>setManagedAllocTarget(m)}>Allocate</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={()=>setManagedFundTarget(m)}>Fund</button>
+                <button type="button" className="btn btn-action btn-sm" onClick={()=>setManagedAllocTarget(m)}>Allocate</button>
               </div></td>
             </tr>)}
           </tbody></table>}
         </div>
-        <div className="gcard">
-          <div className="stitle">Create managed account</div>
+        <div className="surface-panel">
+          <div className="section-heading">Create managed account</div>
           <div className="admin-note" style={{marginBottom:12}}>Search for a user, then create their managed account. Fund it and allocate real assets from the table on the left.</div>
-          <input className="inp" placeholder="name@email.com or full name" value={managedPickQuery} onChange={e=>setManagedPickQuery(e.target.value)}/>
+          <input className="input" placeholder="name@email.com or full name" value={managedPickQuery} onChange={e=>setManagedPickQuery(e.target.value)}/>
           {managedPicking&&<div className="admin-note" style={{padding:"10px 0"}}>Searching…</div>}
           {!managedPicking&&managedPickQuery.trim()&&managedPickResults.length===0&&<div className="admin-note" style={{padding:"10px 0"}}>No users match "{managedPickQuery.trim()}".</div>}
           {managedPickResults.map(u=><div key={u.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:"1px solid var(--border)"}}>
-            <div><b style={{color:"var(--text)",fontSize:13}}>{u.name}</b><div className="admin-note">{u.email}</div></div>
-            <button className="btn btn-primary btn-sm" onClick={()=>createManagedFor(u)}>Create</button>
+            <div><b style={{color:"var(--ink)",fontSize:13}}>{u.name}</b><div className="admin-note">{u.email}</div></div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={()=>createManagedFor(u)}>Create</button>
           </div>)}
         </div>
       </div>}
 
       {tab==="promotions"&&<div className="admin-grid">
-        <div className="gcard admin-table-wrap">
-          {promotionsLoading?<PanelLoading rows={4} label="Loading promotions"/>:
-          promotions.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No promotions yet.</div>:
+        <div className="admin-table-wrap">
+          {promotionsLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading promotions"/></div>:
+          promotions.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No promotions yet.</div>:
           <table className="admin-table"><thead><tr><th>Promotion</th><th>Terms</th><th>Window</th><th></th></tr></thead><tbody>
             {promotions.map(p=>{const active=new Date(p.end_at)>new Date()&&new Date(p.start_at)<=new Date();return(
               <tr key={p.id}>
-                <td><b style={{color:"var(--text)"}}>{p.name}</b><div className="admin-note" style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:7,height:7,borderRadius:"50%",background:active?"var(--signal-teal)":"var(--ink-3)",display:"inline-block"}}/>{active?"Active":"Ended"}</div></td>
+                <td><b style={{color:"var(--ink)"}}>{p.name}</b><div className="admin-note" style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:7,height:7,borderRadius:"50%",background:active?"var(--success)":"var(--ink-3)",display:"inline-block"}}/>{active?"Active":"Ended"}</div></td>
                 <td>{(p.bonus_pct*100).toFixed(0)}% bonus<div className="admin-note">{p.min_tier}+ tier · ${p.min_deposit.toLocaleString()} min · {p.lock_days}d lock</div></td>
-                <td className="admin-note">{p.start_at.slice(0,10)} → {p.end_at.slice(0,10)}</td>
-                <td>{active&&<button className="btn btn-danger btn-sm" onClick={()=>endPromotion(p.id)}>End now</button>}</td>
+                <td className="admin-note mono">{p.start_at.slice(0,10)} → {p.end_at.slice(0,10)}</td>
+                <td>{active&&<button type="button" className="btn btn-danger btn-sm" onClick={()=>endPromotion(p.id)}>End now</button>}</td>
               </tr>
             );})}
           </tbody></table>}
         </div>
-        <div className="gcard">
-          <div className="stitle">Create promotion</div>
+        <div className="surface-panel">
+          <div className="section-heading">Create promotion</div>
           <div className="admin-note" style={{marginBottom:12}}>Users at/above the minimum tier who deposit at least the minimum amount while this is active get the bonus credited immediately, locked from withdrawal for the lock period.</div>
-          <input className="inp" placeholder="Promotion name" value={promoName} onChange={e=>setPromoName(e.target.value)} style={{marginBottom:10}}/>
-          <input className="inp" type="number" placeholder="Bonus % (e.g. 10 for 10%)" value={promoBonusPct} onChange={e=>setPromoBonusPct(e.target.value)} style={{marginBottom:10}}/>
-          <div className="tlab">Minimum tier</div>
-          <select className="sel" value={promoMinTier} onChange={e=>setPromoMinTier(e.target.value)} style={{width:"100%",marginBottom:10}}>
-            {["bronze","silver","gold","platinum"].map(t=><option key={t} value={t}>{t}</option>)}
-          </select>
-          <input className="inp" type="number" placeholder="Minimum deposit ($)" value={promoMinDeposit} onChange={e=>setPromoMinDeposit(e.target.value)} style={{marginBottom:10}}/>
-          <input className="inp" type="number" placeholder="Lock days" value={promoLockDays} onChange={e=>setPromoLockDays(e.target.value)} style={{marginBottom:10}}/>
-          <div className="tlab">Start</div>
-          <input className="inp" type="datetime-local" value={promoStart} onChange={e=>setPromoStart(e.target.value)} style={{marginBottom:10}}/>
-          <div className="tlab">End</div>
-          <input className="inp" type="datetime-local" value={promoEnd} onChange={e=>setPromoEnd(e.target.value)} style={{marginBottom:12}}/>
-          <button className="btn btn-primary" style={{width:"100%"}} onClick={createPromotion}>Create promotion</button>
+          <div className="field-group"><input className="input" placeholder="Promotion name" value={promoName} onChange={e=>setPromoName(e.target.value)}/></div>
+          <div className="field-group"><input className="input" type="number" placeholder="Bonus % (e.g. 10 for 10%)" value={promoBonusPct} onChange={e=>setPromoBonusPct(e.target.value)}/></div>
+          <div className="field-group">
+            <label htmlFor="admin-promo-tier" className="field-label">Minimum tier</label>
+            <select id="admin-promo-tier" className="select" value={promoMinTier} onChange={e=>setPromoMinTier(e.target.value)}>
+              {["bronze","silver","gold","platinum"].map(t=><option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          <div className="field-group"><input className="input" type="number" placeholder="Minimum deposit ($)" value={promoMinDeposit} onChange={e=>setPromoMinDeposit(e.target.value)}/></div>
+          <div className="field-group"><input className="input" type="number" placeholder="Lock days" value={promoLockDays} onChange={e=>setPromoLockDays(e.target.value)}/></div>
+          <div className="field-group">
+            <label htmlFor="admin-promo-start" className="field-label">Start</label>
+            <input id="admin-promo-start" className="input" type="datetime-local" value={promoStart} onChange={e=>setPromoStart(e.target.value)}/>
+          </div>
+          <div className="field-group">
+            <label htmlFor="admin-promo-end" className="field-label">End</label>
+            <input id="admin-promo-end" className="input" type="datetime-local" value={promoEnd} onChange={e=>setPromoEnd(e.target.value)}/>
+          </div>
+          <button type="button" className="btn btn-primary btn-full" onClick={createPromotion}>Create promotion</button>
         </div>
       </div>}
 
       {tab==="security"&&<div className="admin-grid">
-        <div className="gcard admin-table-wrap">
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
-            <div className="stitle" style={{marginBottom:0}}>Security Events</div>
-            <select className="sel" aria-label="Filter security event type" value={securityTypeFilter} onChange={e=>{setSecurityTypeFilter(e.target.value);refreshSecurityEvents(e.target.value);}} style={{minInlineSize:160,maxInlineSize:"100%"}}>
+        <div className="surface-panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Security Events</h2>
+            <select className="select" style={{width:"auto",minInlineSize:160}} aria-label="Filter security event type" value={securityTypeFilter} onChange={e=>{setSecurityTypeFilter(e.target.value);refreshSecurityEvents(e.target.value);}}>
               <option value="">All types</option>
               {["LOGIN_SUCCESS","LOGIN_FAILED","LOGIN_BLOCKED","TURNSTILE_FAILED","SIGNUP_SUCCESS","SIGNUP_BLOCKED","NEW_DEVICE_LOGIN","RISK_ASSESSED","WITHDRAWAL_COMPLETED","WITHDRAWAL_BLOCKED","PASSWORD_CHANGED","TWOFA_DISABLED","PHONE_VERIFIED","DEVICE_TRUST_REVOKED"].map(t=><option key={t} value={t}>{t}</option>)}
             </select>
           </div>
           {securityLoading?<PanelLoading rows={4} label="Loading security events"/>:
           securityEvents.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No events yet.</div>:
-          <table className="admin-table"><thead><tr><th>Type</th><th>User</th><th>IP</th><th>Details</th><th>When</th></tr></thead><tbody>
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Type</th><th>User</th><th>IP</th><th>Details</th><th>When</th></tr></thead><tbody>
             {securityEvents.map(ev=>(
               <tr key={ev.id}>
-                <td><b style={{color:"var(--text)"}}>{ev.type}</b></td>
+                <td><b style={{color:"var(--ink)"}}>{ev.type}</b></td>
                 <td className="admin-note">{ev.user_email||"—"}</td>
-                <td className="admin-note">{ev.ip||"—"}</td>
+                <td className="admin-note mono">{ev.ip||"—"}</td>
                 <td className="admin-note" style={{maxWidth:280,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{Object.keys(ev.metadata||{}).length?JSON.stringify(ev.metadata):"—"}</td>
-                <td className="admin-note">{new Date(ev.created_at).toLocaleString()}</td>
+                <td className="admin-note mono">{new Date(ev.created_at).toLocaleString()}</td>
               </tr>
             ))}
-          </tbody></table>}
+          </tbody></table></div>}
         </div>
-        <div className="gcard admin-table-wrap">
-          <div className="stitle">Frontend Crash Reports</div>
+        <div className="surface-panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Frontend Crash Reports</h2>
+          </div>
           {clientErrorsLoading?<PanelLoading rows={4} label="Loading client errors"/>:
           clientErrors.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No crashes reported — good sign.</div>:
-          <table className="admin-table"><thead><tr><th>Message</th><th>Boundary</th><th>User</th><th>When</th></tr></thead><tbody>
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Message</th><th>Boundary</th><th>User</th><th>When</th></tr></thead><tbody>
             {clientErrors.map(ce=>(
               <tr key={ce.id}>
                 <td style={{maxWidth:260,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{ce.message||"—"}</td>
                 <td className="admin-note">{ce.boundary||"—"}</td>
                 <td className="admin-note">{ce.user_email||"—"}</td>
-                <td className="admin-note">{new Date(ce.created_at).toLocaleString()}</td>
+                <td className="admin-note mono">{new Date(ce.created_at).toLocaleString()}</td>
               </tr>
             ))}
-          </tbody></table>}
+          </tbody></table></div>}
         </div>
       </div>}
 
       {tab==="activity"&&<div className="admin-grid">
-        <div className="gcard" style={{gridColumn:"1 / -1"}}>
+        <div className="surface-panel" style={{gridColumn:"1 / -1"}}>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}>
             <div>
-              <div className="stitle">Stock Market Data</div>
-              <div className="admin-note" style={{marginTop:6}}>
+              <div className="section-heading">Stock Market Data</div>
+              <div className="admin-note" style={{marginTop:4}}>
                 {stockRefresh
                   ? `${stockRefresh.status} · ${stockRefresh.processed}/${stockRefresh.total} checked · ${stockRefresh.updated} updated · ${stockRefresh.skipped} skipped${stockRefresh.lastSymbol?` · last ${stockRefresh.lastSymbol}`:""}`
                   : "No refresh history yet."}
               </div>
-              {stockRefresh?.error&&<div style={{color:"var(--red)",fontSize:12,marginTop:6}}>{stockRefresh.error}</div>}
+              {stockRefresh?.error&&<div style={{color:"var(--error-ink)",fontSize:12,marginTop:6}}>{stockRefresh.error}</div>}
             </div>
             <button
+              type="button"
               className="btn btn-primary"
               onClick={startStockRefresh}
               disabled={stockRefreshBusy||stockRefresh?.status==="pending"||stockRefresh?.status==="processing"}
@@ -487,69 +496,79 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             </div>
           )}
         </div>
-        <div className="gcard admin-table-wrap">
-          <div className="stitle">Referrals</div>
+        <div className="surface-panel">
+          <div className="panel-header"><h2 className="panel-title">Referrals</h2></div>
           {activityLoading?<PanelLoading rows={4} label="Loading referral activity"/>:
           adminReferrals.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No referrals yet.</div>:
-          <table className="admin-table"><thead><tr><th>Referrer</th><th>Referee</th><th>Status</th><th>When</th></tr></thead><tbody>
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Referrer</th><th>Referee</th><th>Status</th><th>When</th></tr></thead><tbody>
             {adminReferrals.map(r=>(
               <tr key={r.id}>
                 <td>{r.referrer_name}<div className="admin-note">{r.referrer_email}</div></td>
                 <td>{r.referee_name}<div className="admin-note">{r.referee_email}</div></td>
                 <td><span className={`admin-status ${r.status==="completed"?"active":""}`}>{r.status}</span></td>
-                <td className="admin-note">{new Date(r.created_at).toLocaleDateString()}</td>
+                <td className="admin-note mono">{new Date(r.created_at).toLocaleDateString()}</td>
               </tr>
             ))}
-          </tbody></table>}
+          </tbody></table></div>}
         </div>
-        <div className="gcard admin-table-wrap">
-          <div className="stitle">Auto-Invest Plans</div>
+        <div className="surface-panel">
+          <div className="panel-header"><h2 className="panel-title">Auto-Invest Plans</h2></div>
           {activityLoading?<PanelLoading rows={4} label="Loading auto-invest activity"/>:
           adminAutoInvest.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No plans yet.</div>:
-          <table className="admin-table"><thead><tr><th>User</th><th>Plan</th><th>Status</th><th>Next run</th></tr></thead><tbody>
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>User</th><th>Plan</th><th>Status</th><th>Next run</th></tr></thead><tbody>
             {adminAutoInvest.map(p=>(
               <tr key={p.id}>
                 <td className="admin-note">{p.user_email}</td>
-                <td><b style={{color:"var(--text)"}}>${p.weekly_amount}/week</b><div className="admin-note">{p.symbol}</div></td>
+                <td><b style={{color:"var(--ink)"}}>${p.weekly_amount}/week</b><div className="admin-note">{p.symbol}</div></td>
                 <td><span className={`admin-status ${p.status==="active"?"active":""}`}>{p.status}</span></td>
-                <td className="admin-note">{new Date(p.next_run_at).toLocaleDateString()}</td>
+                <td className="admin-note mono">{new Date(p.next_run_at).toLocaleDateString()}</td>
               </tr>
             ))}
-          </tbody></table>}
+          </tbody></table></div>}
         </div>
       </div>}
     </>}
 
     {confirm&&<Modal open={!!confirm} onClose={()=>confirmBusy?null:setConfirm(null)} title={confirm.kind==="ban"?"Ban user":confirm.kind==="revoke"?"Revoke admin access":"Reject request"}>
-      <div style={{fontSize:13,color:"var(--text3)",marginBottom:14,lineHeight:1.5}}>
+      <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>
         You're about to {confirm.label}. {confirm.kind!=="ban"&&"The user will see this reason in their notifications."} This is logged to the admin audit trail.
       </div>
-      <div className="tlab">Reason{confirm.kind==="reject"?" (optional)":""}</div>
-      <textarea className="inp" placeholder="Explain why…" value={confirmReason} onChange={e=>setConfirmReason(e.target.value)} style={{minHeight:90,resize:"vertical",marginBottom:16}}/>
-      <button className="btn btn-danger" style={{width:"100%",justifyContent:"center"}} onClick={submitConfirm} disabled={confirmBusy}>
+      <div className="field-group">
+        <label htmlFor="admin-confirm-reason" className="field-label">Reason{confirm.kind==="reject"?" (optional)":""}</label>
+        <textarea id="admin-confirm-reason" className="textarea" placeholder="Explain why…" value={confirmReason} onChange={e=>setConfirmReason(e.target.value)}/>
+      </div>
+      <button type="button" className="btn btn-danger btn-full" onClick={submitConfirm} disabled={confirmBusy}>
         {confirmBusy?"Submitting…":`Confirm ${confirm.kind==="ban"?"ban":confirm.kind==="revoke"?"revoke":"reject"}`}
       </button>
     </Modal>}
 
     {fundTarget&&<Modal open={!!fundTarget} onClose={()=>fundBusy?null:setFundTarget(null)} title={`Fund ${fundTarget.name}`}>
-      <div style={{fontSize:13,color:"var(--text3)",marginBottom:14,lineHeight:1.5}}>Adds cash to this strategy's own trading account — separate from any user's transfer. Current value: ${fundTarget.totalValue.toLocaleString()}.</div>
-      <div className="tlab">Amount ($)</div>
-      <input className="inp" type="number" placeholder="10000" value={fundAmount} onChange={e=>setFundAmount(e.target.value)} style={{marginBottom:16}}/>
-      <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={submitFund} disabled={fundBusy}>{fundBusy?"Funding…":"Fund strategy"}</button>
+      <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>Adds cash to this strategy's own trading account — separate from any user's transfer. Current value: ${fundTarget.totalValue.toLocaleString()}.</div>
+      <div className="field-group">
+        <label htmlFor="admin-fund-amount" className="field-label">Amount ($)</label>
+        <input id="admin-fund-amount" className="input" type="number" placeholder="10000" value={fundAmount} onChange={e=>setFundAmount(e.target.value)}/>
+      </div>
+      <button type="button" className="btn btn-primary btn-full" onClick={submitFund} disabled={fundBusy}>{fundBusy?"Funding…":"Fund strategy"}</button>
     </Modal>}
 
     {tradeTarget&&<Modal open={!!tradeTarget} onClose={()=>tradeBusy?null:setTradeTarget(null)} title={`Log trade — ${tradeTarget.name}`}>
-      <div style={{fontSize:13,color:"var(--text3)",marginBottom:14,lineHeight:1.5}}>This mirrors proportionally into every subscriber's own copier account. Strategy account value: ${tradeTarget.totalValue.toLocaleString()}.</div>
-      <div className="tlab">Symbol</div>
-      <input className="inp" placeholder="BTC" value={tradeSymbol} onChange={e=>setTradeSymbol(e.target.value)} style={{marginBottom:12,textTransform:"uppercase"}}/>
-      <div className="tlab">Side</div>
-      <div style={{display:"flex",gap:8,marginBottom:12}}>
-        <button className={`chip ${tradeSide==="buy"?"active":""}`} onClick={()=>setTradeSide("buy")} style={{flex:1}}>Buy</button>
-        <button className={`chip ${tradeSide==="sell"?"active":""}`} onClick={()=>setTradeSide("sell")} style={{flex:1}}>Sell</button>
+      <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>This mirrors proportionally into every subscriber's own copier account. Strategy account value: ${tradeTarget.totalValue.toLocaleString()}.</div>
+      <div className="field-group">
+        <label htmlFor="admin-trade-symbol" className="field-label">Symbol</label>
+        <input id="admin-trade-symbol" className="input" placeholder="BTC" value={tradeSymbol} onChange={e=>setTradeSymbol(e.target.value)} style={{textTransform:"uppercase"}}/>
       </div>
-      <div className="tlab">Amount (units of {tradeSymbol.trim()||"the symbol"})</div>
-      <input className="inp" type="number" placeholder="0.02" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)} style={{marginBottom:16}}/>
-      <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={submitTrade} disabled={tradeBusy}>{tradeBusy?"Logging…":"Log trade & mirror"}</button>
+      <div className="field-group">
+        <span className="field-label">Side</span>
+        <div className="order-tabs">
+          <button type="button" className={`order-tab ${tradeSide==="buy"?"active":""}`} onClick={()=>setTradeSide("buy")}>Buy</button>
+          <button type="button" className={`order-tab ${tradeSide==="sell"?"active":""}`} onClick={()=>setTradeSide("sell")}>Sell</button>
+        </div>
+      </div>
+      <div className="field-group">
+        <label htmlFor="admin-trade-amount" className="field-label">Amount (units of {tradeSymbol.trim()||"the symbol"})</label>
+        <input id="admin-trade-amount" className="input" type="number" placeholder="0.02" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/>
+      </div>
+      <button type="button" className="btn btn-primary btn-full" onClick={submitTrade} disabled={tradeBusy}>{tradeBusy?"Logging…":"Log trade & mirror"}</button>
     </Modal>}
 
     {tradesView&&<Modal open={!!tradesView} onClose={()=>setTradesView(null)} title={`${tradesView.name} — trade history`}>
@@ -559,27 +578,33 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         {strategyTrades.map(t=><tr key={t.id}>
           <td>{t.symbol}</td>
           <td style={{textTransform:"capitalize"}}>{t.side}</td>
-          <td>{t.amount}</td>
-          <td>${t.price.toLocaleString()}</td>
-          <td>{new Date(t.created_at).toLocaleString()}</td>
+          <td className="mono">{t.amount}</td>
+          <td className="mono">${t.price.toLocaleString()}</td>
+          <td className="admin-note mono">{new Date(t.created_at).toLocaleString()}</td>
         </tr>)}
       </tbody></table></div>}
     </Modal>}
 
     {managedFundTarget&&<Modal open={!!managedFundTarget} onClose={()=>managedFundBusy?null:setManagedFundTarget(null)} title={`Fund ${managedFundTarget.email}`}>
-      <div style={{fontSize:13,color:"var(--text3)",marginBottom:14,lineHeight:1.5}}>Adds cash to this user's managed account. Current value: ${managedFundTarget.totalValue.toLocaleString()}.</div>
-      <div className="tlab">Amount ($)</div>
-      <input className="inp" type="number" placeholder="20000" value={managedFundAmount} onChange={e=>setManagedFundAmount(e.target.value)} style={{marginBottom:16}}/>
-      <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={submitManagedFund} disabled={managedFundBusy}>{managedFundBusy?"Funding…":"Fund account"}</button>
+      <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>Adds cash to this user's managed account. Current value: ${managedFundTarget.totalValue.toLocaleString()}.</div>
+      <div className="field-group">
+        <label htmlFor="admin-managed-fund" className="field-label">Amount ($)</label>
+        <input id="admin-managed-fund" className="input" type="number" placeholder="20000" value={managedFundAmount} onChange={e=>setManagedFundAmount(e.target.value)}/>
+      </div>
+      <button type="button" className="btn btn-primary btn-full" onClick={submitManagedFund} disabled={managedFundBusy}>{managedFundBusy?"Funding…":"Fund account"}</button>
     </Modal>}
 
     {managedAllocTarget&&<Modal open={!!managedAllocTarget} onClose={()=>managedAllocBusy?null:setManagedAllocTarget(null)} title={`Allocate — ${managedAllocTarget.email}`}>
-      <div style={{fontSize:13,color:"var(--text3)",marginBottom:14,lineHeight:1.5}}>Buys a real asset into this user's managed account using its cash balance. Available cash: ${managedAllocTarget.cashBalance.toLocaleString()}.</div>
-      <div className="tlab">Symbol</div>
-      <input className="inp" placeholder="BTC" value={managedAllocSymbol} onChange={e=>setManagedAllocSymbol(e.target.value)} style={{marginBottom:12,textTransform:"uppercase"}}/>
-      <div className="tlab">Amount (units)</div>
-      <input className="inp" type="number" placeholder="0.2" value={managedAllocAmount} onChange={e=>setManagedAllocAmount(e.target.value)} style={{marginBottom:16}}/>
-      <button className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} onClick={submitManagedAllocate} disabled={managedAllocBusy}>{managedAllocBusy?"Allocating…":"Allocate"}</button>
+      <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>Buys a real asset into this user's managed account using its cash balance. Available cash: ${managedAllocTarget.cashBalance.toLocaleString()}.</div>
+      <div className="field-group">
+        <label htmlFor="admin-managed-symbol" className="field-label">Symbol</label>
+        <input id="admin-managed-symbol" className="input" placeholder="BTC" value={managedAllocSymbol} onChange={e=>setManagedAllocSymbol(e.target.value)} style={{textTransform:"uppercase"}}/>
+      </div>
+      <div className="field-group">
+        <label htmlFor="admin-managed-amount" className="field-label">Amount (units)</label>
+        <input id="admin-managed-amount" className="input" type="number" placeholder="0.2" value={managedAllocAmount} onChange={e=>setManagedAllocAmount(e.target.value)}/>
+      </div>
+      <button type="button" className="btn btn-primary btn-full" onClick={submitManagedAllocate} disabled={managedAllocBusy}>{managedAllocBusy?"Allocating…":"Allocate"}</button>
     </Modal>}
   </div>;
 }

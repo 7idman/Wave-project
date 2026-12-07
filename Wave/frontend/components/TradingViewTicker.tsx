@@ -49,7 +49,7 @@ export function TradingViewTicker({ symbols = DEFAULT_TICKER_SYMBOLS, colorTheme
   }, [symbols, colorTheme]);
 
   return (
-    <div className="tradingview-widget-container" style={{ borderRadius: 12, overflow: "hidden" }}>
+    <div className="tradingview-widget-container" style={{ borderRadius: "var(--radius-sm)", overflow: "hidden" }}>
       <div ref={containerRef} className="tradingview-widget-container__widget" />
     </div>
   );
