@@ -4,7 +4,7 @@
   --workspace-ink: var(--ink);
   --workspace-muted: var(--ink-2);
   --workspace-line: var(--border);
-  --workspace-green: var(--ink);
+  --workspace-accent: var(--ink);
   background: #ffffff;
   color: var(--workspace-ink);
 }
@@ -64,8 +64,8 @@
 .product-main.workspace-page-active .plate-tag {
   border-radius: 999px;
   padding: 5px 9px;
-  background: color-mix(in srgb, var(--workspace-green) 8%, transparent);
-  color: var(--workspace-green);
+  background: color-mix(in srgb, var(--workspace-accent) 8%, transparent);
+  color: var(--workspace-accent);
   font-size: .68rem;
   font-weight: 700;
 }
@@ -161,7 +161,7 @@
   cursor: pointer;
 }
 .product-main.workspace-page-active .wave-table tbody tr[data-clickable="true"]:hover {
-  background: color-mix(in srgb, var(--workspace-green) 4%, transparent);
+  background: color-mix(in srgb, var(--workspace-accent) 4%, transparent);
 }
 .product-main.workspace-page-active .status-pill {
   border-radius: 999px;
@@ -181,9 +181,9 @@
   letter-spacing: -.045em;
 }
 .product-main.workspace-page-active .admin-banner {
-  border: 1px solid color-mix(in srgb, var(--workspace-green) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--workspace-accent) 14%, transparent);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--workspace-green) 6%, transparent);
+  background: color-mix(in srgb, var(--workspace-accent) 6%, transparent);
   padding: 13px 16px;
   margin: 0 0 16px;
   color: var(--workspace-ink);
@@ -205,9 +205,9 @@
   padding: 7px 12px;
 }
 .product-main.workspace-page-active .admin-tabs .chip.active {
-  border-color: color-mix(in srgb, var(--workspace-green) 24%, transparent);
-  background: color-mix(in srgb, var(--workspace-green) 9%, transparent);
-  color: var(--workspace-green);
+  border-color: color-mix(in srgb, var(--workspace-accent) 24%, transparent);
+  background: color-mix(in srgb, var(--workspace-accent) 9%, transparent);
+  color: var(--workspace-accent);
 }
 .product-main.workspace-page-active .admin-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
