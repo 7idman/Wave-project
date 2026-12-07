@@ -33,7 +33,7 @@ The visual reference set is:
 - Brand accent: monochrome ink/surface inversion
 - Positive and negative market movement: semantic status colours only
 
-Wave uses a monochrome identity. Primary actions invert against the active theme (near-black on white; white on charcoal). No green, cyan, violet, neutral ambient lighting, or decorative colour gradients as brand treatments. Market status colours are reserved for financial meaning and must never become decorative brand accents.
+Wave uses a monochrome identity. Primary actions invert against the active theme (near-black on white; white on charcoal). No green, cyan, violet, or coloured ambient lighting as brand treatments; ambient movement stays neutral and low contrast. Market status colours are reserved for financial meaning and must never become decorative brand accents.
 
 ### Typography
 - Poppins is the interface and display family already bundled with the product.
