@@ -622,8 +622,8 @@ export function AuthViews(p: AuthViewsProps) {
                       </div>
                     </div>
 
-                    {p.loginTurnstileRequired && (
-                      <div className="field-group">
+                    {(p.loginTurnstileRequired || p.routeView === "signin") && (
+                      <div className="field-group auth-turnstile-field">
                         <Turnstile
                           key={p.loginTurnstileKey}
                           onVerify={(tok) => p.setLoginTurnstileToken(tok)}
