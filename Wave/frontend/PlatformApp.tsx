@@ -3,8 +3,9 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "rec
 import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/observatory.css";
-import "./styles/responsive-recovery.css";
 import "./styles/editorial-system.css";
+// Keep responsive recovery last so the final design layer cannot override layout breakpoints.
+import "./styles/responsive-recovery.css";
 import { LandingPage } from "./components/LandingPage";
 import { AuthViews } from "./components/AuthViews";
 import { LegalDocumentView } from "./components/LegalDocumentView";
