@@ -189,10 +189,20 @@
     color: var(--ink-3);
   }
 
-  /* ── Hoverable Overlay-Style Scrollbar & Ambient Backdrop ───────────── */
+  /* ── Hoverable Overlay-Style Scrollbar & Subtle Institutional Surface ── */
   html {
     background-color: var(--bg);
     transition: --wave-sb-thumb 240ms var(--ease-standard);
+  }
+
+  body {
+    background-color: var(--bg);
+    background-image: radial-gradient(85% 42% at 50% -6%, rgba(148, 163, 184, 0.075), transparent 70%);
+    background-attachment: fixed;
+  }
+
+  :root[data-theme="light"] body {
+    background-image: radial-gradient(85% 42% at 50% -6%, rgba(94, 106, 210, 0.045), transparent 70%);
   }
 
   @supports selector(::-webkit-scrollbar) {
@@ -235,50 +245,6 @@
       scrollbar-width: thin;
       scrollbar-color: var(--scrollbar-thumb) transparent;
     }
-  }
-
-  .wave-ambient-layer {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    overflow: hidden;
-    background:
-      radial-gradient(60% 45% at 82% 14%, rgba(20, 184, 166, 0.13), transparent 70%),
-      radial-gradient(50% 42% at 22% 86%, rgba(56, 189, 248, 0.10), transparent 72%),
-      var(--bg);
-  }
-
-  :root[data-theme="light"] .wave-ambient-layer {
-    background:
-      radial-gradient(60% 45% at 82% 14%, rgba(14, 165, 233, 0.09), transparent 72%),
-      radial-gradient(50% 42% at 22% 86%, rgba(16, 185, 129, 0.08), transparent 72%),
-      var(--bg);
-  }
-
-  .wave-ambient-canvas {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    display: block;
-  }
-
-  .wave-ambient-scrim {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at 50% 0%, transparent 0%, rgba(7, 10, 16, 0.24) 100%);
-  }
-
-  :root[data-theme="light"] .wave-ambient-scrim {
-    background: radial-gradient(circle at 50% 0%, transparent 0%, rgba(243, 246, 251, 0.25) 100%);
-  }
-
-  #root {
-    position: relative;
-    z-index: 2;
-    isolation: isolate;
-    min-block-size: 100dvh;
   }
 }
 

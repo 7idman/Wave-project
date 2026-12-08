@@ -28,7 +28,6 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { StockLogo } from "./components/StockLogo";
 import { LiveTickerStrip, type TickerItemConfig } from "./components/LiveTickerStrip";
-import { WaveAmbientCanvas } from "./components/WaveAmbientCanvas";
 import { useWorkspaceMotion } from "./components/MotionPrimitives";
 
 const AdminPanel=lazy(()=>import("./admin/AdminPanel"));
@@ -237,16 +236,6 @@ export default function App(){
     }catch{}
     return {USD:1};
   });
-  const[ambientPaused,setAmbientPaused]=useState<boolean>(()=>{
-    try{return localStorage.getItem("wave_motion_paused")==="1";}catch{return false;}
-  });
-  const toggleAmbientMotion=()=>{
-    setAmbientPaused(prev=>{
-      const next=!prev;
-      try{localStorage.setItem("wave_motion_paused",next?"1":"0");}catch{}
-      return next;
-    });
-  };
   const[watchlist,setWatchlist]=useState<string[]>(()=>{
     try{return JSON.parse(localStorage.getItem("wave_watchlist")||"[]").filter((s:string)=>COINS[s]);}catch{return [];}
   });
@@ -375,7 +364,7 @@ export default function App(){
   });
   const resolvedTheme=appSettings.theme==="System"?systemTheme:appSettings.theme==="Light"?"Light":"Dark";
   const workspaceMainRef=useRef<HTMLElement>(null);
-  useWorkspaceMotion(workspaceMainRef, page, !ambientPaused && !!user);
+  useWorkspaceMotion(workspaceMainRef, page, !!user);
   useEffect(()=>{
     let t:number|undefined;
     const markScrolling=()=>{
@@ -1481,7 +1470,6 @@ export default function App(){
   const lcd=charts[selCoin]||[];const lp=prices[selCoin]?.price||lcd[lcd.length-1]?.v||0;
   const selectedHolding=port.holdings.find(h=>h.symbol===selCoin);const selectedMetrics=coinMetrics[selCoin];
   const tcd=tradeCharts[tcoin]||[];const tlp=prices[tcoin]?.price||tcd[tcd.length-1]?.v||0;
-  const avgMomentum=Object.keys(COINS).reduce((acc,s)=>acc+(prices[s]?.change24h||0),0)/Math.max(1,Object.keys(COINS).length);
   const tci=prices[tcoin];
   const tsub=tamt&&tci?(parseFloat(tamt)*tci.price).toFixed(2):"0.00";
   const tfee=tamt&&tci?(parseFloat(tamt)*tci.price*.001).toFixed(2):"0.00";
@@ -1570,26 +1558,22 @@ export default function App(){
   const WorkspaceThemeIcon = appSettings.theme === "Light" ? ObservatoryIcons.Sun : appSettings.theme === "Dark" ? ObservatoryIcons.Moon : ObservatoryIcons.Monitor;
 
   if(authChecking||(accountLoading&&!user)) return(
-    <>
-      <WaveAmbientCanvas theme={resolvedTheme} paused={ambientPaused} momentum={avgMomentum}/>
-      <div className="app app-loading" role="status" aria-live="polite">
-        <div className="loading-shell">
-          <div className="loading-wordmark"><WaveLogo size={30}/><span>Wave</span></div>
-          <div style={{width:"100%"}}>
-            <PanelLoading rows={3} label="Initializing session"/>
-          </div>
-          <p className="loading-copy">
-            <span className="btn-spinner" aria-hidden="true"/>
-            <span>{authChecking?"Restoring your secure session…":"Loading your workspace…"}</span>
-          </p>
+    <div className="app app-loading" role="status" aria-live="polite">
+      <div className="loading-shell">
+        <div className="loading-wordmark"><WaveLogo size={30}/><span>Wave</span></div>
+        <div style={{width:"100%"}}>
+          <PanelLoading rows={3} label="Initializing session"/>
         </div>
+        <p className="loading-copy">
+          <span className="btn-spinner" aria-hidden="true"/>
+          <span>{authChecking?"Restoring your secure session…":"Loading your workspace…"}</span>
+        </p>
       </div>
-    </>
+    </div>
   );
 
   if(!user) return(
     <>
-      <WaveAmbientCanvas theme={resolvedTheme} paused={ambientPaused} momentum={avgMomentum}/>
       {unauthRoute==="landing"?(
         <Suspense fallback={<div className="route-loading" role="status" aria-label="Loading Wave"/>}>
         <LandingPage
@@ -1713,8 +1697,6 @@ export default function App(){
 
   /* ═══════════ APP ═══════════ */
   return(
-    <>
-    <WaveAmbientCanvas theme={resolvedTheme} paused={ambientPaused} momentum={avgMomentum}/>
     <div className="app dashboard-shell">
       <a href="#main-workspace" className="skip-link">Skip to workspace content</a>
       {signingOut&&<div className="signout-overlay" role="status" aria-live="polite"><div className="signout-spinner"/><div className="signout-label">Signing you out…</div></div>}
@@ -1988,9 +1970,6 @@ export default function App(){
             <div className="mlogo">Wave</div>
           </div>
           <div className="mobile-topbar-actions">
-            <button type="button" className="topbar-icon-btn" onClick={toggleAmbientMotion} aria-label={ambientPaused?"Play ambient background":"Pause ambient background"} title={ambientPaused?"Resume ambient shader":"Pause ambient shader"}>
-              {ambientPaused?<ObservatoryIcons.Play size={14} aria-hidden="true"/>:<ObservatoryIcons.Pause size={14} aria-hidden="true"/>}
-            </button>
             <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
               <WorkspaceThemeIcon size={15} aria-hidden="true"/>
             </button>
@@ -2036,9 +2015,6 @@ export default function App(){
             </div>
           </div>
           <div className="product-topbar-actions">
-            <button type="button" className="topbar-icon-btn" onClick={toggleAmbientMotion} aria-label={ambientPaused?"Play ambient background":"Pause ambient background"} title={ambientPaused?"Resume ambient shader":"Pause ambient shader"}>
-              {ambientPaused?<ObservatoryIcons.Play size={15} aria-hidden="true"/>:<ObservatoryIcons.Pause size={15} aria-hidden="true"/>}
-            </button>
             <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
               <WorkspaceThemeIcon size={16} aria-hidden="true"/>
             </button>
@@ -3284,6 +3260,5 @@ export default function App(){
         </div>
       )}
     </div>
-    </>
   );
 }

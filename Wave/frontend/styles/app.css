@@ -627,11 +627,7 @@
   }
 
   .landing-section-subtle {
-    background-color: rgba(15, 19, 28, 0.45);
-  }
-
-  :root[data-theme="light"] .landing-section-subtle {
-    background-color: rgba(240, 244, 251, 0.55);
+    background-color: var(--bg-subtle);
   }
 
   .section-head-row {
@@ -1375,18 +1371,9 @@
   }
 
   .sitem.active {
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(20, 184, 166, 0.08));
+    background-color: var(--bg-muted);
     color: var(--ink);
-    box-shadow:
-      inset 0 0 0 1px var(--accent-border),
-      0 4px 14px -4px rgba(14, 165, 233, 0.25);
-  }
-
-  :root[data-theme="light"] .sitem.active {
-    background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.05));
-    box-shadow:
-      inset 0 0 0 1px var(--accent-border),
-      0 4px 12px -4px rgba(37, 99, 235, 0.2);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
   }
 
   .sitem.active .sicon {
