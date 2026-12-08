@@ -244,15 +244,15 @@
     pointer-events: none;
     overflow: hidden;
     background:
-      radial-gradient(60% 45% at 18% 8%, rgba(116, 107, 246, 0.14), transparent 70%),
-      radial-gradient(45% 40% at 86% 18%, rgba(45, 212, 150, 0.08), transparent 72%),
+      radial-gradient(60% 45% at 82% 14%, rgba(20, 184, 166, 0.13), transparent 70%),
+      radial-gradient(50% 42% at 22% 86%, rgba(56, 189, 248, 0.10), transparent 72%),
       var(--bg);
   }
 
   :root[data-theme="light"] .wave-ambient-layer {
     background:
-      radial-gradient(60% 45% at 18% 8%, rgba(98, 88, 232, 0.10), transparent 72%),
-      radial-gradient(45% 40% at 86% 18%, rgba(56, 189, 248, 0.08), transparent 72%),
+      radial-gradient(60% 45% at 82% 14%, rgba(14, 165, 233, 0.09), transparent 72%),
+      radial-gradient(50% 42% at 22% 86%, rgba(16, 185, 129, 0.08), transparent 72%),
       var(--bg);
   }
 
@@ -267,16 +267,18 @@
   .wave-ambient-scrim {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 0%, transparent 0%, rgba(7, 8, 13, 0.24) 100%);
+    background: radial-gradient(circle at 50% 0%, transparent 0%, rgba(7, 10, 16, 0.24) 100%);
   }
 
   :root[data-theme="light"] .wave-ambient-scrim {
-    background: radial-gradient(circle at 50% 0%, transparent 0%, rgba(244, 246, 251, 0.28) 100%);
+    background: radial-gradient(circle at 50% 0%, transparent 0%, rgba(243, 246, 251, 0.25) 100%);
   }
 
   #root {
     position: relative;
-    z-index: 1;
+    z-index: 2;
+    isolation: isolate;
+    min-block-size: 100dvh;
   }
 }
 
@@ -592,11 +594,12 @@
     cursor: pointer;
   }
 
-  /* ── Surface & Section Containers (Futuristic Frosted Glass) ────────── */
+  /* ── Surface & Section Containers (Isolated Obsidian Frosted Glass) ── */
   .surface-panel {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     background-color: var(--surface);
-    backdrop-filter: blur(20px) saturate(145%);
-    -webkit-backdrop-filter: blur(20px) saturate(145%);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: 20px;
@@ -613,9 +616,10 @@
   }
 
   .surface-panel-flush {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     background-color: var(--surface);
-    backdrop-filter: blur(20px) saturate(145%);
-    -webkit-backdrop-filter: blur(20px) saturate(145%);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-xs);

@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import gsap from "gsap";
 
 export function prefersReducedMotion(): boolean {
@@ -7,18 +7,20 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * Stagger-animates workspace panels and KPI tiles on route transitions using
- * compositor-only properties (`opacity` + `translateY`) and clears inline props
- * once complete so hover/focus states work without layout lock-in.
+ * Stagger-animates workspace panels strictly on page switches (`triggerKey`)
+ * using safe transform + micro-fade (`0.96 -> 1`) so content never hides.
  */
 export function useWorkspaceMotion(
   containerRef: RefObject<HTMLElement | null>,
   triggerKey: string,
   enabled = true
 ) {
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+
   useEffect(() => {
     const root = containerRef.current;
-    if (!root || !enabled || prefersReducedMotion()) return;
+    if (!root || !enabledRef.current || prefersReducedMotion()) return;
 
     const ctx = gsap.context(() => {
       const targets = root.querySelectorAll(
@@ -27,13 +29,13 @@ export function useWorkspaceMotion(
       if (!targets.length) return;
       gsap.fromTo(
         targets,
-        { opacity: 0, y: 14 },
+        { opacity: 0.96, y: 8 },
         {
           opacity: 1,
           y: 0,
-          duration: 0.42,
-          stagger: 0.045,
-          ease: "power3.out",
+          duration: 0.3,
+          stagger: 0.03,
+          ease: "power2.out",
           clearProps: "transform,opacity",
           overwrite: "auto",
         }
@@ -41,45 +43,31 @@ export function useWorkspaceMotion(
     }, root);
 
     return () => ctx.revert();
-  }, [containerRef, triggerKey, enabled]);
+  }, [containerRef, triggerKey]);
 }
 
 /**
- * Entrance choreography for Landing hero & capabilities panels.
+ * Subtle initial hero entrance animation on mount only.
  */
 export function useLandingMotion(containerRef: RefObject<HTMLElement | null>, enabled = true) {
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+
   useEffect(() => {
     const root = containerRef.current;
-    if (!root || !enabled || prefersReducedMotion()) return;
+    if (!root || !enabledRef.current || prefersReducedMotion()) return;
 
     const ctx = gsap.context(() => {
       const heroItems = root.querySelectorAll(".hero-display-title, .hero-aside-copy, .hero-preview-panel");
       if (heroItems.length) {
         gsap.fromTo(
           heroItems,
-          { opacity: 0, y: 16 },
+          { opacity: 0.96, y: 10 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.56,
-            stagger: 0.075,
-            ease: "power3.out",
-            clearProps: "transform,opacity",
-            overwrite: "auto",
-          }
-        );
-      }
-      const metrics = root.querySelectorAll(".landing-metric-cell");
-      if (metrics.length) {
-        gsap.fromTo(
-          metrics,
-          { opacity: 0, y: 10 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.4,
-            stagger: 0.04,
-            delay: 0.14,
+            duration: 0.38,
+            stagger: 0.045,
             ease: "power2.out",
             clearProps: "transform,opacity",
             overwrite: "auto",
@@ -89,5 +77,5 @@ export function useLandingMotion(containerRef: RefObject<HTMLElement | null>, en
     }, root);
 
     return () => ctx.revert();
-  }, [containerRef, enabled]);
+  }, [containerRef]);
 }

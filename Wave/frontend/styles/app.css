@@ -207,9 +207,10 @@
   }
 
   .hero-preview-panel {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     background-color: var(--surface);
-    backdrop-filter: blur(20px) saturate(145%);
-    -webkit-backdrop-filter: blur(20px) saturate(145%);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xl);
     padding: clamp(16px, 2.2vw, 24px);
@@ -484,10 +485,10 @@
 
   /* Proof Metrics Strip (Ruled Typographic Grid — No Nested Cards) */
   .landing-metrics-band {
+    position: relative;
+    z-index: 1;
     border-block-end: 1px solid var(--border);
     background-color: var(--surface);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
   }
 
   .landing-metrics-grid {
@@ -525,10 +526,10 @@
 
   /* Ticker Strip */
   .ticker-strip-shell {
+    position: relative;
+    z-index: 1;
     border-block-end: 1px solid var(--border);
-    background-color: var(--bg-subtle);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background-color: var(--surface);
     padding-block: 8px;
   }
 
@@ -626,9 +627,11 @@
   }
 
   .landing-section-subtle {
-    background-color: var(--bg-subtle);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background-color: rgba(15, 19, 28, 0.45);
+  }
+
+  :root[data-theme="light"] .landing-section-subtle {
+    background-color: rgba(240, 244, 251, 0.55);
   }
 
   .section-head-row {
@@ -658,13 +661,14 @@
 
   /* Two-Column Ruled Architecture (No Bento Boxes) */
   .capabilities-split {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xl);
     background-color: var(--surface);
-    backdrop-filter: blur(20px) saturate(145%);
-    -webkit-backdrop-filter: blur(20px) saturate(145%);
     box-shadow: var(--shadow-sm);
     overflow: hidden;
   }
@@ -831,13 +835,14 @@
 
   /* Member Quotes (Clean Ruled Columns) */
   .quotes-rail {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xl);
     background-color: var(--surface);
-    backdrop-filter: blur(20px) saturate(145%);
-    -webkit-backdrop-filter: blur(20px) saturate(145%);
     box-shadow: var(--shadow-sm);
     overflow: hidden;
   }
@@ -880,10 +885,11 @@
   }
 
   .closing-cta-panel {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     padding: clamp(24px, 3vw, 32px);
     background-color: var(--surface);
-    backdrop-filter: blur(20px) saturate(145%);
-    -webkit-backdrop-filter: blur(20px) saturate(145%);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-sm);
@@ -923,10 +929,10 @@
 
   /* Footer */
   .landing-footer {
+    position: relative;
+    z-index: 1;
     margin-block-start: auto;
-    background-color: var(--surface-overlay);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background-color: var(--surface);
     border-block-start: 1px solid var(--border);
   }
 
@@ -970,9 +976,9 @@
   }
 
   .auth-aside {
+    position: relative;
+    z-index: 1;
     background-color: var(--surface);
-    backdrop-filter: blur(22px) saturate(145%);
-    -webkit-backdrop-filter: blur(22px) saturate(145%);
     border-block-end: 1px solid var(--border);
     padding: clamp(24px, 4vw, 48px);
     display: flex;
@@ -1041,11 +1047,12 @@
   }
 
   .auth-card {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     inline-size: min(460px, 100%);
     padding: clamp(20px, 3vw, 30px);
     background-color: var(--surface-raised);
-    backdrop-filter: blur(24px) saturate(155%);
-    -webkit-backdrop-filter: blur(24px) saturate(155%);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-overlay);
@@ -1130,9 +1137,9 @@
   }
 
   .legal-article {
+    position: relative;
+    z-index: 1;
     background-color: var(--surface);
-    backdrop-filter: blur(20px) saturate(145%);
-    -webkit-backdrop-filter: blur(20px) saturate(145%);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-sm);
@@ -1146,6 +1153,9 @@
      3. Unified Authenticated Workspace Shell
      ======================================================================== */
   .app {
+    position: relative;
+    z-index: 2;
+    isolation: isolate;
     inline-size: 100%;
     min-block-size: 100dvh;
     background-color: transparent;
@@ -1166,8 +1176,6 @@
     border-radius: var(--radius-xl);
     border: 1px solid var(--border-strong);
     background-color: var(--surface-raised);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
     box-shadow: var(--shadow-overlay);
     display: flex;
     flex-direction: column;
@@ -1367,18 +1375,18 @@
   }
 
   .sitem.active {
-    background: linear-gradient(135deg, rgba(116, 107, 246, 0.2), rgba(116, 107, 246, 0.06));
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(20, 184, 166, 0.08));
     color: var(--ink);
     box-shadow:
       inset 0 0 0 1px var(--accent-border),
-      0 4px 14px -4px rgba(116, 107, 246, 0.3);
+      0 4px 14px -4px rgba(14, 165, 233, 0.25);
   }
 
   :root[data-theme="light"] .sitem.active {
-    background: linear-gradient(135deg, rgba(98, 88, 232, 0.14), rgba(98, 88, 232, 0.05));
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.05));
     box-shadow:
       inset 0 0 0 1px var(--accent-border),
-      0 4px 12px -4px rgba(98, 88, 232, 0.2);
+      0 4px 12px -4px rgba(37, 99, 235, 0.2);
   }
 
   .sitem.active .sicon {
@@ -1485,10 +1493,12 @@
 
   /* Main Workspace Column */
   .product-main {
+    position: relative;
+    z-index: 2;
     min-block-size: 100dvh;
     display: flex;
     flex-direction: column;
-    background-color: var(--bg-canvas);
+    background-color: transparent;
     padding-block-end: calc(78px + env(safe-area-inset-bottom, 0px));
   }
 
@@ -1730,15 +1740,16 @@
     gap: 24px;
   }
 
-  /* Ruled KPI Strip (Translucent Glass Telemetry Bar) */
+  /* Ruled KPI Strip (Isolated Obsidian Glass Telemetry Bar) */
   .kpi-strip {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xl);
     background-color: var(--surface);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
     box-shadow: var(--shadow-sm);
     overflow: hidden;
   }
@@ -1812,14 +1823,14 @@
 
   /* Clean List & Holding Rows */
   .holding-plate {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 13px 14px;
     background-color: var(--surface);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-xs);
@@ -2004,11 +2015,11 @@
   }
 
   .stock-card {
+    position: relative;
+    z-index: 1;
     cursor: pointer;
     padding: 14px;
     background-color: var(--surface);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-xs);
@@ -2141,10 +2152,11 @@
 
   /* Referrals / Wealth Services Hero Surface (Futuristic Frosted Glass) */
   .service-intro-band {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     padding: clamp(20px, 3vw, 28px);
     background-color: var(--surface);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-sm);

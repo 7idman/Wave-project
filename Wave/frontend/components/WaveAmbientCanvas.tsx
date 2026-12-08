@@ -6,268 +6,254 @@ interface WaveAmbientCanvasProps {
   momentum?: number;
 }
 
-const VERT_SRC = `#version 300 es
-in vec2 a_pos;
-out vec2 v_uv;
-void main() {
-  v_uv = a_pos * 0.5 + 0.5;
-  gl_Position = vec4(a_pos, 0.0, 1.0);
-}`;
-
-const FRAG_SRC = `#version 300 es
-precision highp float;
-in vec2 v_uv;
-out vec4 fragColor;
-
-uniform vec2 u_res;
-uniform float u_time;
-uniform vec2 u_mouse;
-uniform float u_dark;
-uniform float u_momentum;
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+interface NodeDot {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  hue: "cyan" | "teal" | "gold";
 }
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
-
-float fbm(vec2 p) {
-  float v = 0.0;
-  float a = 0.52;
-  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-  for (int i = 0; i < 4; i++) {
-    v += a * noise(p);
-    p = rot * p * 2.04;
-    a *= 0.5;
-  }
-  return v;
-}
-
-void main() {
-  vec2 uv = gl_FragCoord.xy / max(u_res, vec2(1.0));
-  float aspect = u_res.x / max(u_res.y, 1.0);
-  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
-  vec2 m = vec2((u_mouse.x - 0.5) * aspect, u_mouse.y - 0.5);
-
-  float t = u_time * 0.14;
-  float mouseDist = length(p - m);
-  float cursorField = exp(-mouseDist * 2.6) * 0.24;
-  vec2 warp = p + normalize(p - m + 1e-4) * cursorField * 0.16;
-
-  float q = fbm(warp * 1.65 + vec2(t * 0.55, -t * 0.32));
-  float r = fbm(warp * 2.15 + q * 1.35 + vec2(-t * 0.25, t * 0.42));
-  float waveBand = sin(warp.y * 5.2 + r * 3.8 - warp.x * 2.4 - t * 1.4);
-  float ribbon = smoothstep(-0.35, 0.88, waveBand * 0.5 + 0.5) * smoothstep(1.2, 0.18, length(p * vec2(0.7, 1.0)));
-
-  // Subtle bathymetric micro-grid shimmer responsive to pointer
-  vec2 gridUv = warp * 14.0;
-  vec2 gridCell = abs(fract(gridUv - 0.5) - 0.5) / max(fwidth(gridUv), vec2(0.001));
-  float gridLine = 1.0 - min(min(gridCell.x, gridCell.y), 1.0);
-  float gridMask = gridLine * (0.018 + cursorField * 0.14) * smoothstep(0.95, 0.15, mouseDist);
-
-  float posShift = clamp(u_momentum, -1.0, 1.0);
-  vec3 trendTint = posShift >= 0.0
-    ? mix(vec3(0.09, 0.52, 0.44), vec3(0.14, 0.78, 0.56), posShift)
-    : mix(vec3(0.39, 0.34, 0.91), vec3(0.76, 0.26, 0.36), -posShift * 0.65);
-
-  if (u_dark > 0.5) {
-    vec3 base = vec3(0.028, 0.033, 0.055);
-    vec3 indigo = vec3(0.24, 0.21, 0.68);
-    vec3 cyan = vec3(0.08, 0.36, 0.52);
-    vec3 col = base;
-    col = mix(col, indigo * 0.52, smoothstep(0.25, 0.92, r) * 0.62);
-    col += trendTint * ribbon * 0.24;
-    col += cyan * pow(clamp(q * r, 0.0, 1.0), 1.6) * 0.32;
-    col += vec3(0.45, 0.42, 0.96) * cursorField * 0.28;
-    col += vec3(0.55, 0.62, 0.98) * gridMask;
-    // Slight film grain dithering to eliminate banding on 4K displays
-    float dither = (hash(gl_FragCoord.xy + fract(u_time)) - 0.5) * (1.5 / 255.0);
-    fragColor = vec4(clamp(col + dither, 0.0, 1.0), 1.0);
-  } else {
-    vec3 base = vec3(0.968, 0.974, 0.992);
-    vec3 iris = vec3(0.86, 0.87, 0.98);
-    vec3 pearlCyan = vec3(0.84, 0.94, 0.96);
-    vec3 col = base;
-    col = mix(col, iris, smoothstep(0.32, 0.92, r) * 0.42);
-    col = mix(col, pearlCyan, ribbon * 0.30);
-    col -= vec3(0.04, 0.03, 0.01) * cursorField * 0.35;
-    col = mix(col, vec3(0.38, 0.35, 0.91), gridMask * 0.45);
-    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-  }
-}`;
 
 export function WaveAmbientCanvas({ theme, paused = false, momentum = 0 }: WaveAmbientCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const stateRef = useRef({
-    dark: theme === "Dark" ? 1 : 0,
-    paused,
-    momentum,
-    targetX: 0.5,
-    targetY: 0.58,
-    curX: 0.5,
-    curY: 0.58,
-  });
-
-  useEffect(() => {
-    stateRef.current.dark = theme === "Dark" ? 1 : 0;
-  }, [theme]);
-
-  useEffect(() => {
-    stateRef.current.paused = paused;
-  }, [paused]);
-
-  useEffect(() => {
-    stateRef.current.momentum = momentum;
-  }, [momentum]);
+  const pointerRef = useRef({ x: -9999, y: -9999, active: false });
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext("2d", { alpha: false });
+    } catch {
+      ctx = null;
+    }
+    if (!ctx) return;
 
     const prefersReduced =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    let gl: WebGL2RenderingContext | null = null;
-    try {
-      gl = canvas.getContext("webgl2", {
-        alpha: false,
-        antialias: false,
-        depth: false,
-        stencil: false,
-        powerPreference: "low-power",
-      });
-    } catch {
-      gl = null;
-    }
+    const shouldAnimate = !paused && !prefersReduced;
+    const isDark = theme === "Dark";
 
-    if (!gl) return;
+    let width = Math.max(1, window.innerWidth);
+    let height = Math.max(1, window.innerHeight);
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const compile = (type: number, source: string) => {
-      const sh = gl!.createShader(type);
-      if (!sh) return null;
-      gl!.shaderSource(sh, source);
-      gl!.compileShader(sh);
-      if (!gl!.getShaderParameter(sh, gl!.COMPILE_STATUS)) {
-        gl!.deleteShader(sh);
-        return null;
-      }
-      return sh;
-    };
-
-    const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
-    const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
-    if (!vs || !fs) return;
-
-    const prog = gl.createProgram();
-    if (!prog) return;
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      gl.deleteProgram(prog);
-      return;
-    }
-
-    const vao = gl.createVertexArray();
-    const vbo = gl.createBuffer();
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-
-    const locPos = gl.getAttribLocation(prog, "a_pos");
-    gl.enableVertexAttribArray(locPos);
-    gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
-
-    const uRes = gl.getUniformLocation(prog, "u_res");
-    const uTime = gl.getUniformLocation(prog, "u_time");
-    const uMouse = gl.getUniformLocation(prog, "u_mouse");
-    const uDark = gl.getUniformLocation(prog, "u_dark");
-    const uMomentum = gl.getUniformLocation(prog, "u_momentum");
+    const nodes: NodeDot[] = Array.from({ length: 44 }, (_, idx) => {
+      const seed = (idx + 1) * 9301 + 49297;
+      const rx = ((seed * 73) % 1000) / 1000;
+      const ry = ((seed * 137) % 1000) / 1000;
+      const angle = ((seed * 31) % 360) * (Math.PI / 180);
+      const speed = 0.14 + (idx % 5) * 0.04;
+      const hue = idx % 7 === 0 ? "gold" : idx % 2 === 0 ? "cyan" : "teal";
+      return {
+        x: rx * width,
+        y: ry * height,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 1.1 + (idx % 3) * 0.45,
+        hue,
+      };
+    });
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.max(1, Math.floor(window.innerWidth * dpr));
-      const h = Math.max(1, Math.floor(window.innerHeight * dpr));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+      const prevW = width;
+      const prevH = height;
+      width = Math.max(1, window.innerWidth);
+      height = Math.max(1, window.innerHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      const scaleX = width / Math.max(1, prevW);
+      const scaleY = height / Math.max(1, prevH);
+      for (const n of nodes) {
+        n.x *= scaleX;
+        n.y *= scaleY;
       }
+      if (!shouldAnimate) drawFrame(timeRef);
     };
-    resize();
 
     const onPointerMove = (e: PointerEvent) => {
-      if (window.innerWidth > 0 && window.innerHeight > 0) {
-        stateRef.current.targetX = e.clientX / window.innerWidth;
-        stateRef.current.targetY = 1 - e.clientY / window.innerHeight;
-      }
+      pointerRef.current = { x: e.clientX, y: e.clientY, active: true };
+    };
+    const onPointerLeave = () => {
+      pointerRef.current.active = false;
     };
 
+    let timeRef = 0.6;
+    let rafId = 0;
+
+    const drawFrame = (t: number) => {
+      if (!ctx) return;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // 1. Deep Obsidian or Crisp Pearl Backdrop (zero monochrome purple wash)
+      ctx.fillStyle = isDark ? "#070a10" : "#f3f6fb";
+      ctx.fillRect(0, 0, width, height);
+
+      // 2. Subtle Multi-Tone Oceanic & Champagne Atmospheric Pools
+      const glowA = ctx.createRadialGradient(width * 0.82, height * 0.14, 0, width * 0.82, height * 0.14, width * 0.55);
+      if (isDark) {
+        glowA.addColorStop(0, "rgba(20, 184, 166, 0.13)");
+        glowA.addColorStop(0.5, "rgba(14, 116, 144, 0.06)");
+        glowA.addColorStop(1, "rgba(7, 10, 16, 0)");
+      } else {
+        glowA.addColorStop(0, "rgba(14, 165, 233, 0.10)");
+        glowA.addColorStop(1, "rgba(243, 246, 251, 0)");
+      }
+      ctx.fillStyle = glowA;
+      ctx.fillRect(0, 0, width, height);
+
+      const glowB = ctx.createRadialGradient(width * 0.24, height * 0.86, 0, width * 0.24, height * 0.86, width * 0.5);
+      if (isDark) {
+        glowB.addColorStop(0, momentum < 0 ? "rgba(244, 63, 94, 0.07)" : "rgba(56, 189, 248, 0.10)");
+        glowB.addColorStop(0.55, "rgba(15, 23, 42, 0.04)");
+        glowB.addColorStop(1, "rgba(7, 10, 16, 0)");
+      } else {
+        glowB.addColorStop(0, "rgba(16, 185, 129, 0.08)");
+        glowB.addColorStop(1, "rgba(243, 246, 251, 0)");
+      }
+      ctx.fillStyle = glowB;
+      ctx.fillRect(0, 0, width, height);
+
+      const glowC = ctx.createRadialGradient(width * 0.58, height * 0.52, 0, width * 0.58, height * 0.52, width * 0.36);
+      glowC.addColorStop(0, isDark ? "rgba(245, 158, 11, 0.035)" : "rgba(59, 130, 246, 0.045)");
+      glowC.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glowC;
+      ctx.fillRect(0, 0, width, height);
+
+      // 3. Drifting Precision Dot Matrix Grid
+      const gridStep = 48;
+      ctx.fillStyle = isDark ? "rgba(148, 163, 184, 0.085)" : "rgba(15, 23, 42, 0.06)";
+      for (let gx = (gridStep / 2); gx < width; gx += gridStep) {
+        for (let gy = (gridStep / 2); gy < height; gy += gridStep) {
+          ctx.fillRect(gx, gy, 1, 1);
+        }
+      }
+
+      // 4. Harmonic Wave Ribbons (Signature Wave Motif in Glacier Cyan & Emerald Teal)
+      const waveConfigs = [
+        { amp: height * 0.065, freq: 0.0024, speed: 0.55, yBase: height * 0.36, colorA: "rgba(56, 189, 248, 0.16)", colorB: "rgba(20, 184, 166, 0.06)" },
+        { amp: height * 0.05, freq: 0.0031, speed: -0.42, yBase: height * 0.64, colorA: "rgba(45, 212, 191, 0.13)", colorB: "rgba(59, 130, 246, 0.05)" },
+      ];
+      for (const wv of waveConfigs) {
+        const grad = ctx.createLinearGradient(0, 0, width, 0);
+        grad.addColorStop(0, "transparent");
+        grad.addColorStop(0.25, wv.colorA);
+        grad.addColorStop(0.75, wv.colorB);
+        grad.addColorStop(1, "transparent");
+        ctx.beginPath();
+        for (let x = 0; x <= width; x += 24) {
+          const y =
+            wv.yBase +
+            Math.sin(x * wv.freq + t * wv.speed) * wv.amp +
+            Math.cos(x * wv.freq * 1.65 - t * wv.speed * 0.7) * (wv.amp * 0.38);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = isDark ? 1.25 : 1.1;
+        ctx.stroke();
+      }
+
+      // 5. Interactive Constellation Nodes & Filaments
+      const ptr = pointerRef.current;
+      const maxDist = 148;
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        if (shouldAnimate) {
+          a.x += a.vx;
+          a.y += a.vy;
+          if (a.x < 0) a.x += width;
+          if (a.x > width) a.x -= width;
+          if (a.y < 0) a.y += height;
+          if (a.y > height) a.y -= height;
+        }
+
+        const dxPtr = ptr.active ? ptr.x - a.x : 9999;
+        const dyPtr = ptr.active ? ptr.y - a.y : 9999;
+        const distPtr = Math.hypot(dxPtr, dyPtr);
+        const nearPtr = distPtr < 190;
+
+        if (nearPtr) {
+          const alpha = (1 - distPtr / 190) * (isDark ? 0.24 : 0.18);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(ptr.x, ptr.y);
+          ctx.strokeStyle = isDark ? `rgba(56, 189, 248, ${alpha.toFixed(3)})` : `rgba(14, 165, 233, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (d < maxDist) {
+            const alpha = (1 - d / maxDist) * (isDark ? 0.14 : 0.1);
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = isDark ? `rgba(148, 163, 184, ${alpha.toFixed(3)})` : `rgba(51, 65, 85, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 0.65;
+            ctx.stroke();
+          }
+        }
+
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, nearPtr ? a.r * 1.45 : a.r, 0, Math.PI * 2);
+        ctx.fillStyle =
+          a.hue === "gold"
+            ? isDark ? "rgba(251, 191, 36, 0.42)" : "rgba(217, 119, 6, 0.32)"
+            : a.hue === "cyan"
+            ? isDark ? "rgba(56, 189, 248, 0.45)" : "rgba(2, 132, 199, 0.35)"
+            : isDark ? "rgba(45, 212, 191, 0.42)" : "rgba(13, 148, 136, 0.32)";
+        ctx.fill();
+      }
+
+      ctx.restore();
+    };
+
+    resize();
     window.addEventListener("resize", resize, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerleave", onPointerLeave, { passive: true });
 
-    let rafId = 0;
-    let simTime = 1.8;
     let lastTs = performance.now();
-
-    const renderFrame = (now: number) => {
-      const dt = Math.min(0.06, Math.max(0, (now - lastTs) / 1000));
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
-      const st = stateRef.current;
-      if (!st.paused && !prefersReduced && !document.hidden) {
-        simTime += dt;
+      if (!document.hidden && shouldAnimate) {
+        timeRef += dt;
+        drawFrame(timeRef);
       }
-      st.curX += (st.targetX - st.curX) * 0.08;
-      st.curY += (st.targetY - st.curY) * 0.08;
-
-      gl!.viewport(0, 0, canvas.width, canvas.height);
-      gl!.useProgram(prog);
-      gl!.bindVertexArray(vao);
-      gl!.uniform2f(uRes, canvas.width, canvas.height);
-      gl!.uniform1f(uTime, simTime);
-      gl!.uniform2f(uMouse, st.curX, st.curY);
-      gl!.uniform1f(uDark, st.dark);
-      gl!.uniform1f(uMomentum, Math.max(-1, Math.min(1, st.momentum / 5)));
-      gl!.drawArrays(gl!.TRIANGLE_STRIP, 0, 4);
-
-      if (!prefersReduced) {
-        rafId = window.requestAnimationFrame(renderFrame);
+      if (shouldAnimate) {
+        rafId = window.requestAnimationFrame(tick);
       }
     };
 
     const onVisibility = () => {
       lastTs = performance.now();
-      if (!document.hidden && !prefersReduced) {
-        window.cancelAnimationFrame(rafId);
-        rafId = window.requestAnimationFrame(renderFrame);
-      }
+      if (!document.hidden) drawFrame(timeRef);
     };
-
     document.addEventListener("visibilitychange", onVisibility);
-    rafId = window.requestAnimationFrame(renderFrame);
+
+    drawFrame(timeRef);
+    if (shouldAnimate) {
+      rafId = window.requestAnimationFrame(tick);
+    }
 
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerleave", onPointerLeave);
       document.removeEventListener("visibilitychange", onVisibility);
-      gl?.deleteBuffer(vbo);
-      gl?.deleteVertexArray(vao);
-      gl?.deleteProgram(prog);
-      gl?.deleteShader(vs);
-      gl?.deleteShader(fs);
     };
-  }, []);
+  }, [theme, paused, momentum]);
 
   return (
     <div className="wave-ambient-layer" aria-hidden="true">
