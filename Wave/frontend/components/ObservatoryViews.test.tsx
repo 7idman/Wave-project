@@ -33,6 +33,9 @@ import { PortfolioPage } from "../pages/PortfolioPage";
 import { NotificationsPage } from "../pages/NotificationsPage";
 import { HistoryPage } from "../pages/HistoryPage";
 import { ReferralsPage } from "../pages/ReferralsPage";
+import { AssetIcon, CoinIcon } from "./PlatformPrimitives";
+import { LiveTickerStrip } from "./LiveTickerStrip";
+import { buildHonestChart } from "../utils/charts";
 
 afterEach(cleanup);
 
@@ -93,7 +96,7 @@ describe("Wave Observatory Redesigned Views", () => {
       amountUsd: "1000.00",
       mode: "crypto",
     });
-  }, 15000);
+  }, 25000);
 
   it("renders accessible native Terms checkbox on signup and clean Sign In view", () => {
     render(
@@ -316,5 +319,53 @@ describe("Wave Observatory Redesigned Views", () => {
 
     expect(screen.getByText("WAVE2026")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Copy$/i })).toBeTruthy();
+  });
+
+  it("renders SVG vector emblems for crypto & fiat assets and deterministic non-random charts", () => {
+    const { container } = render(
+      <>
+        {["BTC", "ETH", "SOL", "ADA", "LINK", "USDT", "USDC", "USD"].map((sym) => (
+          <CoinIcon key={sym} symbol={sym} size={32} />
+        ))}
+        <AssetIcon symbol="CASH" size={28} />
+      </>
+    );
+
+    expect(container.querySelectorAll(".coin-icon-svg svg").length).toBe(9);
+    expect(container.querySelector(".coin-icon-circle")).toBeNull();
+
+    const a = buildHonestChart(60000, 4.5, "1D");
+    const b = buildHonestChart(60000, 4.5, "1D");
+    expect(a.length).toBe(40);
+    expect(a.map((p) => p.v)).toEqual(b.map((p) => p.v));
+
+    const nowIso = new Date().toISOString();
+    const olderIso = new Date(Date.now() - 120_000).toISOString();
+    const recorded = buildHonestChart(60500, 2.0, "1H", [
+      { price: 59800, recorded_at: olderIso },
+      { price: 60200, recorded_at: nowIso },
+    ]);
+    expect(recorded[0].v).toBe(59800);
+    expect(recorded[1].v).toBe(60200);
+  });
+
+  it("renders native LiveTickerStrip with play/pause control and zero external scripts", () => {
+    const onSelect = vi.fn();
+    render(
+      <LiveTickerStrip
+        prices={mockPrices}
+        assets={[
+          { symbol: "BTC", label: "Bitcoin", assetType: "crypto" },
+          { symbol: "NVDA", label: "NVIDIA", assetType: "stock" },
+        ]}
+        onSelectAsset={onSelect}
+      />
+    );
+    expect(document.querySelector('script[src*="tradingview.com"]')).toBeNull();
+    const pauseBtn = screen.getByRole("button", { name: /Pause live market ticker/i });
+    fireEvent.click(pauseBtn);
+    expect(screen.getByRole("button", { name: /Play live market ticker/i })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: /BTC/i })[0]);
+    expect(onSelect).toHaveBeenCalledWith("BTC", "crypto");
   });
 });

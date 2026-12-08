@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Price } from "../types";
 import { COINS } from "../data/market";
 import { LANGUAGE_OPTIONS } from "../data/languages";
-import { CoinIcon } from "./PlatformPrimitives";
+import { AssetIcon, CoinIcon } from "./PlatformPrimitives";
 import { StockLogo } from "./StockLogo";
 import { HydrographicPlot } from "./HydrographicPlot";
+import { useLandingMotion } from "./MotionPrimitives";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
 
 const FEATURED_STOCKS = [
@@ -131,6 +132,8 @@ export function LandingPage({
   const [tickerPaused, setTickerPaused] = useState(false);
   const [weeklyAmount, setWeeklyAmount] = useState(250);
   const [simPreset, setSimPreset] = useState<keyof typeof SIMULATOR_PRESETS>("balanced");
+  const landingRef = useRef<HTMLDivElement>(null);
+  useLandingMotion(landingRef, true);
 
   const coinList = Object.values(COINS);
   const modeAssets = calcMode === "crypto" ? coinList : FEATURED_STOCKS;
@@ -138,8 +141,7 @@ export function LandingPage({
     ? calcAsset
     : modeAssets[0]?.symbol || "BTC";
 
-  const activeAssetPriceUsd =
-    prices[activeCalcSymbol]?.price || (calcMode === "crypto" ? 67420.5 : 138.4);
+  const activeAssetPriceUsd = prices[activeCalcSymbol]?.price ?? 0;
   const rateMultiplier = currencyRates[currencyCode] || 1;
   const curSymbol = currencySymbols[currencyCode] || "$";
   const parsedInput = parseFloat(calcAmount.replace(/,/g, "")) || 0;
@@ -148,8 +150,8 @@ export function LandingPage({
 
   const primaryHeroSymbol = calcMode === "crypto" ? activeCalcSymbol : "BTC";
   const secondaryHeroSymbol = calcMode === "stocks" ? activeCalcSymbol : "NVDA";
-  const primaryHeroPrice = prices[primaryHeroSymbol] || { price: 67420.5, change24h: 2.34 };
-  const secondaryHeroPrice = prices[secondaryHeroSymbol] || { price: 138.4, change24h: 2.1 };
+  const primaryHeroPrice = prices[primaryHeroSymbol] || { price: 0, change24h: 0 };
+  const secondaryHeroPrice = prices[secondaryHeroSymbol] || { price: 0, change24h: 0 };
 
   const tickerItems = useMemo(() => {
     const baseCoins = coinList.map((c) => ({
@@ -204,7 +206,7 @@ export function LandingPage({
   const annualContributionUsd = weeklyAmount * 52;
 
   return (
-    <div className="landing-shell">
+    <div ref={landingRef} className="landing-shell">
       <a href="#landing-main" className="skip-link">
         Skip to main content
       </a>
@@ -440,14 +442,14 @@ export function LandingPage({
                   primary={{
                     symbol: primaryHeroSymbol,
                     label: primaryHeroSymbol,
-                    change24h: primaryHeroPrice.change24h ?? 2.34,
-                    priceLabel: formatCurrency(primaryHeroPrice.price ?? 67420.5),
+                    change24h: primaryHeroPrice.change24h ?? 0,
+                    priceLabel: formatCurrency(primaryHeroPrice.price ?? 0),
                   }}
                   secondary={{
                     symbol: secondaryHeroSymbol,
                     label: secondaryHeroSymbol,
-                    change24h: secondaryHeroPrice.change24h ?? 2.1,
-                    priceLabel: formatCurrency(secondaryHeroPrice.price ?? 138.4),
+                    change24h: secondaryHeroPrice.change24h ?? 0,
+                    priceLabel: formatCurrency(secondaryHeroPrice.price ?? 0),
                   }}
                   onSelectSymbol={(sym) => {
                     const isCrypto = Boolean(COINS[sym]);
@@ -617,6 +619,11 @@ export function LandingPage({
                         onNavigateAuth("signin", { symbol: item.symbol, mode: item.assetType });
                       }}
                     >
+                      <AssetIcon
+                        symbol={item.symbol}
+                        size={18}
+                        assetType={item.assetType === "crypto" ? "crypto" : "stock"}
+                      />
                       <span className="mono" style={{ fontWeight: 700 }}>
                         {item.symbol}
                       </span>

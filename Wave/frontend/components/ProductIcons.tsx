@@ -38,16 +38,16 @@ export function ProductIcon({ name, size = 18 }: { name: ProductIconName; size?:
   }
 }
 
-export function ActivityGlyph({ type }: { type: string }) {
+export function ActivityGlyph({ type, size = 16 }: { type: string; size?: number }) {
   const t = String(type || "").toLowerCase();
   if (t.includes("buy") || t.includes("deposit") || t.includes("credit")) {
-    return <ObservatoryIcons.ArrowDownRight size={16} strokeWidth={1.8} className="positive" aria-hidden="true" />;
+    return <ObservatoryIcons.ArrowDownRight size={size} strokeWidth={1.8} className="positive" aria-hidden="true" />;
   }
   if (t.includes("sell") || t.includes("withdraw") || t.includes("debit")) {
-    return <ObservatoryIcons.ArrowUpRight size={16} strokeWidth={1.8} className="negative" aria-hidden="true" />;
+    return <ObservatoryIcons.ArrowUpRight size={size} strokeWidth={1.8} className="negative" aria-hidden="true" />;
   }
   if (t.includes("alert") || t.includes("security") || t.includes("login")) {
-    return <ObservatoryIcons.ShieldCheck size={16} strokeWidth={1.8} aria-hidden="true" />;
+    return <ObservatoryIcons.ShieldCheck size={size} strokeWidth={1.8} aria-hidden="true" />;
   }
-  return <ObservatoryIcons.Activity size={16} strokeWidth={1.8} aria-hidden="true" />;
+  return <ObservatoryIcons.Activity size={size} strokeWidth={1.8} aria-hidden="true" />;
 }

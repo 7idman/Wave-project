@@ -1,31 +1,28 @@
 # Wave — Design System & Architecture
 
-Wave is a multi-asset investing web application for managing cryptocurrency and U.S. equities in one unified ledger. The product uses a predominantly light visual system grounded in Figma UI3, Linear, and Stripe light-mode craft across public, authentication, legal, workspace, and admin routes, with optional Dark and System themes.
+Wave is a multi-asset investing web application for managing cryptocurrency and U.S. equities in one unified ledger. Its visual flagship is an obsidian frosted-glass interface (`data-theme="dark"`) paired with crystalline Light-glass parity across public, authentication, legal, workspace, and admin routes.
 
 ## Foundations
 
 ### Palette (`Wave/frontend/styles/tokens.css`)
-- **Light canvas & surfaces**: Canvas `#F8F9FB`, primary card/surface `#FFFFFF`, secondary `#F7F7F8`, muted/tertiary `#F0F1F3`
-- **Light ink hierarchy (WCAG AA+ on light surfaces)**: Primary `#151515`, secondary `#52545B`, muted metadata `#60636D`
-- **Light borders**: Subtle hairline `#E5E7EC`, strong `#D4D7DF`, form control `#C5C9D3`
-- **Dark theme parity**: Canvas `#0B0C0F`, primary `#0E0F12`, secondary `#15171C`, muted `#1E2028`, primary ink `#F4F5F7`, secondary `#C1C5CF`, muted `#9297A5`
-- **Restrained primary accent**: `#6258E8` (hover `#5248D8`, active `#463CC6`, soft tint `#F1F0FD`, readable text `#5046D6`)
-- **Neutral primary CTA**: `#151515` on white (`#F4F5F7` in dark mode)
-- **Semantic financial status**: Success `#16865A` (ink `#116A47`), Warning `#B7791F` (ink `#8A5810`), Error `#D14343` (ink `#B03030`)
+- **Flagship Obsidian Glass (Dark)**: Canvas `#07080D` over a fixed WebGL2 fluid aurora shader (`WaveAmbientCanvas`), translucent surfaces `rgba(15, 18, 28, 0.68)`, raised `rgba(22, 26, 40, 0.82)`, overlay `rgba(13, 16, 26, 0.74)` with `backdrop-filter: blur(22px) saturate(160%)` and `inset 0 1px 0 rgba(255, 255, 255, 0.12)` highlights.
+- **Dark ink hierarchy (WCAG AAA+ on glass)**: Primary `#F4F6FC`, secondary `#B9C2D6`, muted metadata `#8C96AD`.
+- **Crystal Glass (Light)**: Background `#F4F6FB`, translucent panels `rgba(255, 255, 255, 0.78)`, raised `rgba(255, 255, 255, 0.92)`, ink `#13151E` / `#4B5060` / `#5F6473`.
+- **Restrained primary accent**: `#746BF6` (Dark) / `#6258E8` (Light), with restrained gradient-halo active sidebar state.
+- **Semantic status**: Success `#2DD496` / `#16865A`, Warning `#E5A83B` / `#B7791F`, Error `#F26B7A` / `#D14343`.
 
-### Brand Identity (`WaveLogo` in `ObservatoryIcons.tsx`)
-- Precision dual-crest monochrome geometric wave mark rendered with `stroke="currentColor"`, paired with a clean `Wave` wordmark (never gradient boxes or rounded squares). Scales cleanly from `16px` favicons to desktop sidebars, mobile topbars, and auth screens.
+### Live Ambient Backdrop & Choreography (`WaveAmbientCanvas.tsx`, `MotionPrimitives.tsx`)
+- Full-viewport WebGL2 GLSL fluid aurora shader scaled up to `min(devicePixelRatio, 2)` with pointer reactivity, aggregate 24h momentum chroma shift, tab-visibility auto-pause, `prefers-reduced-motion` static fallback, and a topbar Play/Pause motion control.
+- GSAP route entrance choreography (`useWorkspaceMotion`, `useLandingMotion`) animates compositor-only `opacity` + `translateY` with `clearProps` cleanup, disabled automatically under reduced-motion or user pause.
 
-### Typography (`Wave/frontend/styles/fonts.css`)
-- Self-hosted local `Poppins` (weights 400–800, paired with `Noto Sans Arabic` for RTL layouts) for UI, headings, and tabular currency KPIs (`font-variant-numeric: tabular-nums`).
-- Self-hosted `IBM Plex Mono` (`font-variant-numeric: tabular-nums`) reserved for ticker symbols, transaction IDs/references, referral codes, timestamps, and unit quantities.
-- Consistent `font-weight: 500` across nav states prevents text width jitter (`type-hover-weight-shift`).
+### Floating Glass Chrome & Hoverable Scrollbars (`components.css`, `app.css`)
+- Floating inset frosted-glass headers (`.landing-header`, `.product-topbar`, `.product-mobile-topbar`) and bottom dock (`.bnav`), with desktop navbar hamburger removed in favor of clicking the sidebar crest (`.shead-logo-btn`).
+- Overlay-style `6px` WebKit scrollbars animated cleanly via CSS `@property --wave-sb-thumb` on hover and active scroll, with Firefox `scrollbar-width: thin` scoped inside `@supports not selector(::-webkit-scrollbar)`.
 
-### Layout, Components & Chrome (`components.css` + `app.css`)
-- Cascade order: `@layer reset, tokens, base, components, layout, responsive`.
-- Global `@layer reset` sets `padding: 0` on bare `<button>` elements; circular avatars enforce `.avatar-frame` (`aspect-ratio: 1 / 1; flex-shrink: 0; border-radius: 50%; overflow: hidden`) and `.avatar-img` (`object-fit: cover`, inset outline).
-- Desktop sidebar separates header (`.shead`), compact scrollable nav list (`.sidebar-nav-scroll`), and pinned user footer (`.sbot`), fitting navigation items cleanly without triggering a scrollbar gutter on collapsed (`72px`) rails.
-- Structural panels (`.surface-panel`, `.surface-panel-flush`, `.panel-header`), ruled KPI strips (`.kpi-strip` / `.kpi-cell`), `.service-intro-band` headers, native `<dialog className="wave-dialog">` modals, and `@container data-table` responsive tables (`< 620px` row cards with `data-label`).
+### Authentic Asset Imagery & Live Data Integrity (`PlatformPrimitives.tsx`, `StockLogo.tsx`, `LiveTickerStrip.tsx`, `data/market.ts`, `utils/charts.ts`)
+- Custom per-instance SVG vectors (`CoinIcon`, `AssetIcon`) cover crypto assets (`BTC`, `ETH`, `SOL`, `ADA`, `LINK`, `USDT`, `USDC`, etc.) and fiat/cash ledgers (`USD`, `EUR`, `GBP`, `NGN`, `CASH`), paired with contrast-backed `StockLogo` badges across 46 U.S. equities.
+- Native frosted-glass `LiveTickerStrip` replaces the third-party TradingView iframe widget, eliminating dark-mode white flashes and watermark overlap.
+- Live market metrics, dynamic FX/BTC conversion rates (`fetchLiveFxRates`, live `1 / prices.BTC.price`), and real `/api/prices/:symbol/history` snapshots replace static frontend market caps, stale prices, and `Math.random()` simulated charts.
 
 ## Product Integrity
-Backend APIs, authentication flows (2FA, Risk OTP, MFA, Turnstile, phone verification, password reset), trading/transfer math, and real platform telemetry are preserved untouched.
+Backend APIs, database schemas, authentication flows (2FA, Risk OTP, MFA, Turnstile, phone verification, password reset), trading/transfer math, and admin workflows remain completely intact.

@@ -1,27 +1,138 @@
-import type { Price } from "../types";
+export interface CoinMeta {
+  name: string;
+  color: string;
+  symbol: string;
+  about: string;
+}
 
-export interface CoinMeta { name:string; color:string; symbol:string; }
-export type Range = "1H"|"1D"|"1W"|"1M";
+export interface LiveCoinMetrics {
+  cap: string;
+  vol: string;
+  supply: string;
+  rank: string;
+  ath: string;
+}
 
-export const COINS:Record<string,CoinMeta>={BTC:{name:"Bitcoin",color:"#F7931A",symbol:"BTC"},ETH:{name:"Ethereum",color:"#627EEA",symbol:"ETH"},SOL:{name:"Solana",color:"#9945FF",symbol:"SOL"},ADA:{name:"Cardano",color:"#0D3B9A",symbol:"ADA"},LINK:{name:"Chainlink",color:"#2A5ADA",symbol:"LINK"}};
-export const RANGE_POINTS:Record<Range,number>={"1H":20,"1D":40,"1W":80,"1M":120};
-export const RANGE_VOL:Record<Range,number>={"1H":.003,"1D":.008,"1W":.018,"1M":.035};
-export const FB_PRICES:Record<string,Price>={
-  BTC:{price:67420.50,change24h:2.34,assetType:"crypto"},
-  ETH:{price:3521.80,change24h:-1.12,assetType:"crypto"},
-  SOL:{price:178.40,change24h:5.67,assetType:"crypto"},
-  ADA:{price:0.612,change24h:-0.45,assetType:"crypto"},
-  LINK:{price:18.92,change24h:3.21,assetType:"crypto"},
-  NVDA:{price:138.40,change24h:2.10,assetType:"stock"},
-  AAPL:{price:226.50,change24h:-0.40,assetType:"stock"},
-  MSFT:{price:428.15,change24h:1.24,assetType:"stock"},
-  GOOGL:{price:176.80,change24h:0.92,assetType:"stock"},
-  AMZN:{price:208.35,change24h:1.65,assetType:"stock"},
-  TSLA:{price:248.90,change24h:-1.42,assetType:"stock"},
-  META:{price:589.40,change24h:0.88,assetType:"stock"},
-  JPM:{price:224.60,change24h:0.54,assetType:"stock"},
-  V:{price:298.10,change24h:0.37,assetType:"stock"},
-  COST:{price:912.75,change24h:1.12,assetType:"stock"},
+export type Range = "1H" | "1D" | "1W" | "1M";
+
+export const COINS: Record<string, CoinMeta> = {
+  BTC: {
+    name: "Bitcoin",
+    color: "#F7931A",
+    symbol: "BTC",
+    about: "The original decentralized digital asset, designed for secure peer-to-peer value transfer.",
+  },
+  ETH: {
+    name: "Ethereum",
+    color: "#627EEA",
+    symbol: "ETH",
+    about: "A programmable blockchain powering decentralized apps, digital assets, and smart contracts.",
+  },
+  SOL: {
+    name: "Solana",
+    color: "#9945FF",
+    symbol: "SOL",
+    about: "A high-performance blockchain built for fast, low-cost applications and digital markets.",
+  },
+  ADA: {
+    name: "Cardano",
+    color: "#1D5EFF",
+    symbol: "ADA",
+    about: "A research-led blockchain focused on scalable, secure, and sustainable financial infrastructure.",
+  },
+  LINK: {
+    name: "Chainlink",
+    color: "#375BD2",
+    symbol: "LINK",
+    about: "A decentralized oracle network that connects smart contracts with real-world data.",
+  },
 };
-export const COIN_STATS:Record<string,{cap:string;vol:string;supply:string}>={BTC:{cap:"$1.32T",vol:"$48.2B",supply:"19.7M"},ETH:{cap:"$423B",vol:"$22.1B",supply:"120.2M"},SOL:{cap:"$82B",vol:"$5.4B",supply:"445M"},ADA:{cap:"$22B",vol:"$1.1B",supply:"35.2B"},LINK:{cap:"$11B",vol:"$720M",supply:"587M"}};
-export const COIN_DETAILS:Record<string,{about:string;rank:string;ath:string}>={BTC:{about:"The original decentralized digital asset, designed for secure peer-to-peer value transfer.",rank:"#1",ath:"$73,737"},ETH:{about:"A programmable blockchain powering decentralized apps, digital assets, and smart contracts.",rank:"#2",ath:"$4,878"},SOL:{about:"A high-performance blockchain built for fast, low-cost applications and digital markets.",rank:"#5",ath:"$260"},ADA:{about:"A research-led blockchain focused on scalable, secure, and sustainable financial infrastructure.",rank:"#10",ath:"$3.10"},LINK:{about:"A decentralized oracle network that connects smart contracts with real-world data.",rank:"#15",ath:"$52.88"}};
+
+export const COINGECKO_IDS: Record<string, string> = {
+  BTC: "bitcoin",
+  ETH: "ethereum",
+  SOL: "solana",
+  ADA: "cardano",
+  LINK: "chainlink",
+};
+
+export const RANGE_POINTS: Record<Range, number> = { "1H": 20, "1D": 40, "1W": 60, "1M": 80 };
+export const RANGE_HOURS: Record<Range, number> = { "1H": 1, "1D": 24, "1W": 168, "1M": 720 };
+
+function fmtCompactUsd(n?: number | null): string {
+  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return "—";
+  if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}M`;
+  return `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+}
+
+function fmtCompactSupply(n?: number | null): string {
+  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return "—";
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+}
+
+/**
+ * Fetches live CoinGecko market metrics (cap, volume, supply, rank, ATH).
+ * Returns only live values — never fabricated historical figures.
+ */
+export async function fetchLiveCoinMetrics(signal?: AbortSignal): Promise<Record<string, LiveCoinMetrics>> {
+  try {
+    const ids = Object.values(COINGECKO_IDS).join(",");
+    const url = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&sparkline=false`;
+    const res = await fetch(url, { headers: { Accept: "application/json" }, signal });
+    if (!res.ok) return {};
+    const rows = (await res.json()) as Array<{
+      id: string;
+      market_cap?: number;
+      total_volume?: number;
+      circulating_supply?: number;
+      market_cap_rank?: number;
+      ath?: number;
+    }>;
+    const idToSym = Object.fromEntries(Object.entries(COINGECKO_IDS).map(([sym, id]) => [id, sym]));
+    const out: Record<string, LiveCoinMetrics> = {};
+    for (const row of rows) {
+      const sym = idToSym[row.id];
+      if (!sym) continue;
+      out[sym] = {
+        cap: fmtCompactUsd(row.market_cap),
+        vol: fmtCompactUsd(row.total_volume),
+        supply: fmtCompactSupply(row.circulating_supply),
+        rank: row.market_cap_rank ? `#${row.market_cap_rank}` : "—",
+        ath:
+          typeof row.ath === "number" && row.ath > 0
+            ? `$${row.ath.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
+            : "—",
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Fetches live USD FX reference rates without hardcoded static multipliers.
+ */
+export async function fetchLiveFxRates(signal?: AbortSignal): Promise<Record<string, number>> {
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/USD", {
+      headers: { Accept: "application/json" },
+      signal,
+    });
+    if (!res.ok) return {};
+    const data = (await res.json()) as { rates?: Record<string, number> };
+    const r = data?.rates;
+    if (!r) return {};
+    const next: Record<string, number> = { USD: 1 };
+    if (typeof r.EUR === "number" && r.EUR > 0) next.EUR = r.EUR;
+    if (typeof r.GBP === "number" && r.GBP > 0) next.GBP = r.GBP;
+    if (typeof r.NGN === "number" && r.NGN > 0) next.NGN = r.NGN;
+    return next;
+  } catch {
+    return {};
+  }
+}

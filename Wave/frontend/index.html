@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin />
     <link rel="dns-prefetch" href="//challenges.cloudflare.com" />
     <link rel="preload" href="/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       name="description"
       content="Wave — Spot cryptocurrency and U.S. equities unified in one calibrated portfolio and execution ledger."
@@ -16,18 +16,18 @@
         try {
           var raw = localStorage.getItem("wave_prefs");
           var parsed = raw ? JSON.parse(raw) : null;
-          var pref = parsed && parsed.theme ? parsed.theme : "Light";
+          var pref = parsed && parsed.theme ? parsed.theme : "Dark";
           var resolved =
             pref === "System"
               ? window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
                 ? "dark"
                 : "light"
-              : pref === "Dark"
-              ? "dark"
-              : "light";
+              : pref === "Light"
+              ? "light"
+              : "dark";
           document.documentElement.dataset.theme = resolved;
         } catch (e) {
-          document.documentElement.dataset.theme = "light";
+          document.documentElement.dataset.theme = "dark";
         }
       })();
     </script>

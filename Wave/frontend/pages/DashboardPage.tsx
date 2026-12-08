@@ -4,13 +4,28 @@ import type { Activity, ChartPt, SiteUpdate } from "../types/platform";
 import type { Range } from "../data/market";
 import { COINS } from "../data/market";
 import { StockLogo } from "../components/StockLogo";
-import { CoinIcon as CryptoBadge } from "../components/PlatformPrimitives";
+import { AssetIcon, CoinIcon as CryptoBadge } from "../components/PlatformPrimitives";
 import { MarketSparkline, TerminalChart } from "../components/PlatformCharts";
 import { EmptyState, PanelLoading } from "../components/PlatformFeedback";
 import { ActivityGlyph } from "../components/ProductIcons";
 import { ObservatoryIcons } from "../components/ObservatoryIcons";
-import { TradingViewTicker } from "../components/TradingViewTicker";
+import { LiveTickerStrip } from "../components/LiveTickerStrip";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+
+function resolveActivitySymbol(label: string, type: string, knownPrices: Record<string, Price>): string {
+  const words = String(label || "")
+    .toUpperCase()
+    .match(/\b[A-Z]{2,5}\b/g);
+  if (words) {
+    const known = words.find((w) => COINS[w] || knownPrices[w] || w === "USDT" || w === "USDC");
+    if (known) return known;
+  }
+  const t = String(type || "").toLowerCase();
+  if (t.includes("deposit") || t.includes("withdraw") || t.includes("bonus") || t.includes("transfer")) {
+    return "USD";
+  }
+  return "USD";
+}
 
 type DashboardPageProps = {
   mobile: boolean;
@@ -46,7 +61,7 @@ type DashboardPageProps = {
 
 export function DashboardPage({
   mobile: mob,
-  theme,
+  theme: _theme,
   accountLoading,
   portfolio: port,
   dayPnl,
@@ -96,8 +111,15 @@ export function DashboardPage({
         }}
       >
         <div style={{ flex: 1, minInlineSize: 0, overflow: "hidden" }}>
-          <ErrorBoundary boundaryName="tradingview-ticker" fallback={null}>
-            <TradingViewTicker colorTheme={theme === "Light" ? "light" : "dark"} />
+          <ErrorBoundary boundaryName="live-ticker" fallback={null}>
+            <LiveTickerStrip
+              prices={prices}
+              formatPrice={cur}
+              onSelectAsset={(symbol, assetType) => {
+                if (assetType === "crypto") openCoin(symbol);
+                else nav("stocks");
+              }}
+            />
           </ErrorBoundary>
         </div>
         <div style={{ borderInlineStart: mob ? "none" : "1px solid var(--border)", paddingInlineStart: mob ? 0 : 12, flexShrink: 0 }}>
@@ -276,26 +298,54 @@ export function DashboardPage({
               />
             ) : (
               <div>
-                {activities.slice(0, 5).map((a) => (
-                  <div key={a.id} className="activity-row">
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, minInlineSize: 0 }}>
-                      <ActivityGlyph type={a.type} />
-                      <div style={{ minInlineSize: 0 }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {a.label}
+                {activities.slice(0, 5).map((a) => {
+                  const assetSym = resolveActivitySymbol(a.label, a.type, prices);
+                  const isFiat = assetSym === "USD" || assetSym === "EUR" || assetSym === "GBP" || assetSym === "NGN";
+                  return (
+                    <div key={a.id} className="activity-row">
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, minInlineSize: 0 }}>
+                        <div style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+                          <AssetIcon
+                            symbol={assetSym}
+                            size={32}
+                            assetType={COINS[assetSym] || isFiat ? "crypto" : prices[assetSym]?.assetType}
+                          />
+                          <span
+                            style={{
+                              position: "absolute",
+                              insetInlineEnd: -3,
+                              insetBlockEnd: -2,
+                              inlineSize: 16,
+                              blockSize: 16,
+                              borderRadius: "50%",
+                              backgroundColor: "var(--surface-solid, var(--bg))",
+                              border: "1px solid var(--border-strong)",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                            aria-hidden="true"
+                          >
+                            <ActivityGlyph type={a.type} size={10} />
+                          </span>
                         </div>
-                        <div className="text-secondary mono" style={{ fontSize: 11.5 }}>
-                          {new Date(a.created_at).toLocaleDateString()}
+                        <div style={{ minInlineSize: 0 }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {a.label}
+                          </div>
+                          <div className="text-secondary mono" style={{ fontSize: 11.5 }}>
+                            {new Date(a.created_at).toLocaleDateString()}
+                          </div>
                         </div>
                       </div>
+                      {a.amount ? (
+                        <span className="mono" style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
+                          {cur(a.amount)}
+                        </span>
+                      ) : null}
                     </div>
-                    {a.amount ? (
-                      <span className="mono" style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
-                        {cur(a.amount)}
-                      </span>
-                    ) : null}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

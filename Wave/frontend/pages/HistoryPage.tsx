@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Tx } from "../types";
-import { COINS } from "../data/market";
-import { CoinIcon, Modal } from "../components/PlatformPrimitives";
-import { StockLogo } from "../components/StockLogo";
+import { AssetIcon, Modal } from "../components/PlatformPrimitives";
 import { EmptyState } from "../components/PlatformFeedback";
 import { ActivityGlyph } from "../components/ProductIcons";
 import { ObservatoryIcons } from "../components/ObservatoryIcons";
@@ -248,9 +246,7 @@ export function HistoryPage({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((tx) => {
-                  const isCrypto = Boolean(COINS[tx.symbol]);
-                  return (
+                {filtered.map((tx) => (
                     <tr key={tx.id} data-clickable="true" onClick={() => setSelectedTx(tx)}>
                       <th scope="row" data-label="Type">
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 8, textTransform: "capitalize", fontWeight: 600 }}>
@@ -260,11 +256,7 @@ export function HistoryPage({
                       </th>
                       <td data-label="Asset">
                         <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                          {isCrypto ? (
-                            <CoinIcon symbol={tx.symbol || "USD"} size={24} />
-                          ) : (
-                            <StockLogo symbol={tx.symbol || "USD"} size={24} />
-                          )}
+                          <AssetIcon symbol={tx.symbol || "USD"} size={26} />
                           <span className="mono" style={{ fontWeight: 600 }}>
                             {tx.symbol || "USD"}
                           </span>
@@ -284,8 +276,7 @@ export function HistoryPage({
                       </td>
                       <td data-label="Status">{renderStatus(tx.status)}</td>
                     </tr>
-                  );
-                })}
+                ))}
               </tbody>
             </table>
           </div>

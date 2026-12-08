@@ -12,11 +12,10 @@ import { api } from "./api/client";
 import type { User, Price, Portfolio, Tx, Strategy, CopierPortfolio, ManagedPortfolio, TierInfo, BalancePoint, WalletAnalytics } from "./types";
 import type { AppSettings, SiteUpdate, LoginEvent, Activity, ChartPt } from "./types/platform";
 import { LANG, LANGUAGE_OPTIONS } from "./data/languages";
-import { COINS, RANGE_POINTS, RANGE_VOL, FB_PRICES, COIN_STATS, COIN_DETAILS } from "./data/market";
-import type { Range } from "./data/market";
-import { generateChart as genChart } from "./utils/charts";
+import { COINS, fetchLiveCoinMetrics, fetchLiveFxRates, type LiveCoinMetrics, type Range } from "./data/market";
+import { buildHonestChart, type PriceHistoryRow } from "./utils/charts";
 import { useWindowWidth as useWW } from "./hooks/useWindowWidth";
-import { CoinIcon, WaveLogo, AppIcon, CT, Toggle, Modal } from "./components/PlatformPrimitives";
+import { AssetIcon, CoinIcon, WaveLogo, AppIcon, CT, Toggle, Modal } from "./components/PlatformPrimitives";
 import { Turnstile } from "./components/Turnstile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { WalletBalanceHistoryChart } from "./components/PlatformCharts";
@@ -28,11 +27,13 @@ import { ReferralsPage, type ReferralData } from "./pages/ReferralsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { StockLogo } from "./components/StockLogo";
-import { TradingViewTicker, type TickerSymbol } from "./components/TradingViewTicker";
+import { LiveTickerStrip, type TickerItemConfig } from "./components/LiveTickerStrip";
+import { WaveAmbientCanvas } from "./components/WaveAmbientCanvas";
+import { useWorkspaceMotion } from "./components/MotionPrimitives";
 
 const AdminPanel=lazy(()=>import("./admin/AdminPanel"));
 
-const STOCK_TICKER_SYMBOLS:TickerSymbol[]=["AAPL","MSFT","GOOGL","AMZN","TSLA","NVDA","META","NFLX","ADBE","CRM","ORCL","INTC"].map(symbol=>({proName:`NASDAQ:${symbol}`,title:symbol}));
+const STOCK_TICKER_ASSETS:TickerItemConfig[]=["AAPL","MSFT","GOOGL","AMZN","TSLA","NVDA","META","NFLX","ADBE","CRM","ORCL","INTC"].map(symbol=>({symbol,label:symbol,assetType:"stock"}));
 
 // Shared across every transaction status badge in this file. 'processing'
 // and 'awaiting_review' are mid-flight states (SMS/email verification in
@@ -68,8 +69,8 @@ const keyToBytes=(key:string)=>{const pad="=".repeat((4-key.length%4)%4);const r
 
 
 const getSystemTheme=():"Light"|"Dark"=>{
-  if(typeof window==="undefined"||!window.matchMedia) return "Light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches?"Dark":"Light";
+  if(typeof window==="undefined"||!window.matchMedia) return "Dark";
+  return window.matchMedia("(prefers-color-scheme: light)").matches&&!window.matchMedia("(prefers-color-scheme: dark)").matches?"Light":"Dark";
 };
 /* ════════════════ APP ════════════════ */
 export default function App(){
@@ -223,9 +224,29 @@ export default function App(){
     }catch{}
   },[]);
   const[showTerms,setShowTerms]=useState<string>(""); // "terms"|"privacy"|"" — inline on login page
-  const[prices,setPrices]     =useState<Record<string,Price>>(FB_PRICES);
-  const[priceDir,setPriceDir] =useState<Record<string,boolean>>(Object.fromEntries(Object.keys(FB_PRICES).map(s=>[s,(FB_PRICES[s].change24h||0)>=0])));
-  const priceSnapshot=useRef<Record<string,Price>>(FB_PRICES);
+  const[prices,setPrices]     =useState<Record<string,Price>>({});
+  const[priceDir,setPriceDir] =useState<Record<string,boolean>>({});
+  const priceSnapshot=useRef<Record<string,Price>>({});
+  const priceHistoryCacheRef=useRef<Record<string,PriceHistoryRow[]>>({});
+  const[historyRev,setHistoryRev]=useState(0);
+  const[coinMetrics,setCoinMetrics]=useState<Record<string,LiveCoinMetrics>>({});
+  const[fxRates,setFxRates]=useState<Record<string,number>>(()=>{
+    try{
+      const cached=localStorage.getItem("wave_fx_rates");
+      if(cached) return {USD:1,...JSON.parse(cached)};
+    }catch{}
+    return {USD:1};
+  });
+  const[ambientPaused,setAmbientPaused]=useState<boolean>(()=>{
+    try{return localStorage.getItem("wave_motion_paused")==="1";}catch{return false;}
+  });
+  const toggleAmbientMotion=()=>{
+    setAmbientPaused(prev=>{
+      const next=!prev;
+      try{localStorage.setItem("wave_motion_paused",next?"1":"0");}catch{}
+      return next;
+    });
+  };
   const[watchlist,setWatchlist]=useState<string[]>(()=>{
     try{return JSON.parse(localStorage.getItem("wave_watchlist")||"[]").filter((s:string)=>COINS[s]);}catch{return [];}
   });
@@ -348,11 +369,38 @@ export default function App(){
   const[appSettings,setAppSettings]=useState<AppSettings>(()=>{
     try{
       const saved=localStorage.getItem("wave_prefs");
-      if(saved) return {...{notifications:true,currency:"USD",theme:"Light",language:"English"},...JSON.parse(saved)};
+      if(saved) return {...{notifications:true,currency:"USD",theme:"Dark",language:"English"},...JSON.parse(saved)};
     }catch{}
-    return {notifications:true,currency:"USD",theme:"Light",language:"English"};
+    return {notifications:true,currency:"USD",theme:"Dark",language:"English"};
   });
   const resolvedTheme=appSettings.theme==="System"?systemTheme:appSettings.theme==="Light"?"Light":"Dark";
+  const workspaceMainRef=useRef<HTMLElement>(null);
+  useWorkspaceMotion(workspaceMainRef, page, !ambientPaused && !!user);
+  useEffect(()=>{
+    let t:number|undefined;
+    const markScrolling=()=>{
+      document.documentElement.classList.add("is-scrolling");
+      if(t!==undefined) window.clearTimeout(t);
+      t=window.setTimeout(()=>document.documentElement.classList.remove("is-scrolling"),900);
+    };
+    window.addEventListener("scroll",markScrolling,{passive:true});
+    return()=>{
+      window.removeEventListener("scroll",markScrolling);
+      if(t!==undefined) window.clearTimeout(t);
+      document.documentElement.classList.remove("is-scrolling");
+    };
+  },[]);
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    fetchLiveCoinMetrics(ctrl.signal).then(m=>{if(Object.keys(m).length)setCoinMetrics(m);});
+    fetchLiveFxRates(ctrl.signal).then(r=>{
+      if(Object.keys(r).length>1){
+        setFxRates(r);
+        try{localStorage.setItem("wave_fx_rates",JSON.stringify(r));}catch{}
+      }
+    });
+    return()=>ctrl.abort();
+  },[]);
   useEffect(()=>{
     if(!window.matchMedia) return;
     const query=window.matchMedia("(prefers-color-scheme: dark)");
@@ -420,39 +468,40 @@ export default function App(){
   // financial notation before a value can spill out of its card.
   const useCompactStats=mob||W<1480;
 
-  // Build charts per range
+  // Build honest charts per range from recorded backend snapshots + current spot price
   const buildCharts=(range:Range)=>{
     const d:Record<string,ChartPt[]>={};
-    Object.keys(COINS).forEach(s=>{d[s]=genChart(prices[s]?.price||100,RANGE_POINTS[range],RANGE_VOL[range]);});
+    Object.keys(COINS).forEach(s=>{
+      const q=prices[s];
+      d[s]=buildHonestChart(q?.price||0,q?.change24h||0,range,priceHistoryCacheRef.current[s]||[]);
+    });
     return d;
   };
 
   useEffect(()=>{
-    setCharts(buildCharts(chartRange));
-    const iv=setInterval(()=>{
-      setCharts(p=>{
-        const n={...p};
-        const dirs:Record<string,boolean>={};
-        Object.keys(COINS).forEach(s=>{
-          const l=p[s]?.[p[s].length-1]?.v||100;
-          const v=parseFloat((l*(1+(Math.random()-.49)*.008)).toFixed(2));
-          dirs[s]=v>=l; // true = went up (green), false = went down (red)
-          n[s]=[...(p[s]||[]).slice(1),{t:Date.now(),v}];
-        });
-        setPriceDir(dirs);
-        return n;
-      });
-    },3000);
-    return()=>clearInterval(iv);
-  },[chartRange,prices]);
+    let cancelled=false;
+    const syms=Object.keys(COINS);
+    Promise.allSettled(syms.map(async sym=>{
+      const d=await api.get(`/prices/${sym}/history`);
+      if(!cancelled && Array.isArray(d?.points)) priceHistoryCacheRef.current[sym]=d.points;
+    })).then(()=>{if(!cancelled)setHistoryRev(r=>r+1);});
+    return()=>{cancelled=true;};
+  },[selCoin,tcoin]);
 
-  // Trade chart is separate — regens on tradeRange change
+  useEffect(()=>{
+    setCharts(buildCharts(chartRange));
+  },[chartRange,prices,historyRev]);
+
+  // Trade chart is synced separately to `tradeRange`
   const[tradeCharts,setTradeCharts]=useState<Record<string,ChartPt[]>>({});
   useEffect(()=>{
     const d:Record<string,ChartPt[]>={};
-    Object.keys(COINS).forEach(s=>{d[s]=genChart(prices[s]?.price||100,RANGE_POINTS[tradeRange],RANGE_VOL[tradeRange]);});
+    Object.keys(COINS).forEach(s=>{
+      const q=prices[s];
+      d[s]=buildHonestChart(q?.price||0,q?.change24h||0,tradeRange,priceHistoryCacheRef.current[s]||[]);
+    });
     setTradeCharts(d);
-  },[tradeRange,tcoin,prices]);
+  },[tradeRange,tcoin,prices,historyRev]);
 
   useEffect(()=>{document.body.style.overflow=sbOpen?"hidden":"";return()=>{document.body.style.overflow="";};},[sbOpen]);
 
@@ -518,7 +567,7 @@ export default function App(){
         Object.entries(p).forEach(([sym,v]:any)=>{
           mapped[sym]={price:v.price||0,change24h:v.change24h||0,assetType:v.assetType||"crypto"};
         });
-        const nextPrices={...FB_PRICES,...mapped};
+        const nextPrices=mapped;
         const directions:Record<string,boolean>={};
         Object.entries(nextPrices).forEach(([sym,next])=>{
           directions[sym]=(next.price??0)>=(priceSnapshot.current[sym]?.price??next.price??0);
@@ -1389,21 +1438,23 @@ export default function App(){
   };
   const STOCK_BADGE_PALETTE=["#0F766E","#C88A2E","#B93829","#1E3A5F","#3F6251","#6C584C","#2D5A7B","#7A4E2D"];
   const stockColor=(sym:string)=>STOCK_BADGE_PALETTE[[...sym].reduce((a,c)=>a+c.charCodeAt(0),0)%STOCK_BADGE_PALETTE.length];
-  const CURRENCY_RATES:Record<string,number>={USD:1,EUR:0.92,GBP:0.79,NGN:1580,BTC:0.0000148};
+  const liveBtcRate=prices.BTC?.price&&prices.BTC.price>0?1/prices.BTC.price:0;
+  const CURRENCY_RATES:Record<string,number>={USD:1,EUR:fxRates.EUR??1,GBP:fxRates.GBP??1,NGN:fxRates.NGN??1,BTC:liveBtcRate};
+  const effectiveCurrency=appSettings.currency==="USD"?appSettings.currency:((appSettings.currency==="BTC"?liveBtcRate>0:Boolean(fxRates[appSettings.currency]))?appSettings.currency:"USD");
   const cur=(usd:number)=>{
-    const sym=CURRENCY_SYMBOLS[appSettings.currency]||"$";
-    const rate=CURRENCY_RATES[appSettings.currency]||1;
+    const sym=CURRENCY_SYMBOLS[effectiveCurrency]||"$";
+    const rate=CURRENCY_RATES[effectiveCurrency]||1;
     const val=usd*rate;
-    if(appSettings.currency==="BTC") return `${sym}${val.toFixed(6)}`;
+    if(effectiveCurrency==="BTC") return `${sym}${val.toFixed(6)}`;
     return `${sym}${val.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
   };
   // Full precision belongs in detail views, but a phone header or compact stat
   // card cannot safely fit a long currency string. Use familiar financial
   // notation there while retaining the exact value in the accessible label.
   const compactCur=(usd:number)=>{
-    const sym=CURRENCY_SYMBOLS[appSettings.currency]||"$";
-    const val=usd*(CURRENCY_RATES[appSettings.currency]||1);
-    if(appSettings.currency==="BTC") return cur(usd);
+    const sym=CURRENCY_SYMBOLS[effectiveCurrency]||"$";
+    const val=usd*(CURRENCY_RATES[effectiveCurrency]||1);
+    if(effectiveCurrency==="BTC") return cur(usd);
     const abs=Math.abs(val);
     const units:[[number,string],[number,string],[number,string]]=[[1_000_000_000,"B"],[1_000_000,"M"],[1_000,"K"]];
     const unit=units.find(([threshold])=>abs>=threshold);
@@ -1427,9 +1478,10 @@ export default function App(){
   const dayPnlPct=dayPnlBase>0?(dayPnl/dayPnlBase)*100:0;
 
   /* Derived */
-  const lcd=charts[selCoin]||[];const lp=lcd[lcd.length-1]?.v||prices[selCoin]?.price||0;
-  const selectedHolding=port.holdings.find(h=>h.symbol===selCoin);const selectedStats=COIN_STATS[selCoin];const selectedDetails=COIN_DETAILS[selCoin];
-  const tcd=tradeCharts[tcoin]||[];const tlp=tcd[tcd.length-1]?.v||prices[tcoin]?.price||0;
+  const lcd=charts[selCoin]||[];const lp=prices[selCoin]?.price||lcd[lcd.length-1]?.v||0;
+  const selectedHolding=port.holdings.find(h=>h.symbol===selCoin);const selectedMetrics=coinMetrics[selCoin];
+  const tcd=tradeCharts[tcoin]||[];const tlp=prices[tcoin]?.price||tcd[tcd.length-1]?.v||0;
+  const avgMomentum=Object.keys(COINS).reduce((acc,s)=>acc+(prices[s]?.change24h||0),0)/Math.max(1,Object.keys(COINS).length);
   const tci=prices[tcoin];
   const tsub=tamt&&tci?(parseFloat(tamt)*tci.price).toFixed(2):"0.00";
   const tfee=tamt&&tci?(parseFloat(tamt)*tci.price*.001).toFixed(2):"0.00";
@@ -1508,21 +1560,7 @@ export default function App(){
     </div>;
   };
 
-  /* ═══════════ LOGIN ═══════════ */
-  if(authChecking||(accountLoading&&!user)) return(
-    <div className="app app-loading" role="status" aria-live="polite">
-      <div className="loading-shell">
-        <div className="loading-wordmark"><WaveLogo size={30}/><span>Wave</span></div>
-        <div style={{width:"100%"}}>
-          <PanelLoading rows={3} label="Initializing session"/>
-        </div>
-        <p className="loading-copy">
-          <span className="btn-spinner" aria-hidden="true"/>
-          <span>{authChecking?"Restoring your secure session…":"Loading your workspace…"}</span>
-        </p>
-      </div>
-    </div>
-  );
+  /* ═══════════ LOGIN & RENDER TREE ═══════════ */
   const cycleTheme = () => {
     const order: ("Light" | "Dark" | "System")[] = ["Light", "Dark", "System"];
     const next = order[(order.indexOf(appSettings.theme as any) + 1) % order.length];
@@ -1531,8 +1569,27 @@ export default function App(){
   };
   const WorkspaceThemeIcon = appSettings.theme === "Light" ? ObservatoryIcons.Sun : appSettings.theme === "Dark" ? ObservatoryIcons.Moon : ObservatoryIcons.Monitor;
 
+  if(authChecking||(accountLoading&&!user)) return(
+    <>
+      <WaveAmbientCanvas theme={resolvedTheme} paused={ambientPaused} momentum={avgMomentum}/>
+      <div className="app app-loading" role="status" aria-live="polite">
+        <div className="loading-shell">
+          <div className="loading-wordmark"><WaveLogo size={30}/><span>Wave</span></div>
+          <div style={{width:"100%"}}>
+            <PanelLoading rows={3} label="Initializing session"/>
+          </div>
+          <p className="loading-copy">
+            <span className="btn-spinner" aria-hidden="true"/>
+            <span>{authChecking?"Restoring your secure session…":"Loading your workspace…"}</span>
+          </p>
+        </div>
+      </div>
+    </>
+  );
+
   if(!user) return(
     <>
+      <WaveAmbientCanvas theme={resolvedTheme} paused={ambientPaused} momentum={avgMomentum}/>
       {unauthRoute==="landing"?(
         <Suspense fallback={<div className="route-loading" role="status" aria-label="Loading Wave"/>}>
         <LandingPage
@@ -1656,6 +1713,8 @@ export default function App(){
 
   /* ═══════════ APP ═══════════ */
   return(
+    <>
+    <WaveAmbientCanvas theme={resolvedTheme} paused={ambientPaused} momentum={avgMomentum}/>
     <div className="app dashboard-shell">
       <a href="#main-workspace" className="skip-link">Skip to workspace content</a>
       {signingOut&&<div className="signout-overlay" role="status" aria-live="polite"><div className="signout-spinner"/><div className="signout-label">Signing you out…</div></div>}
@@ -1859,10 +1918,10 @@ export default function App(){
       {/* Sidebar */}
       <nav ref={sidebarRef} tabIndex={0} aria-label="Sidebar navigation" className={`product-sidebar ${sbOpen?"open":""} ${sbCollapsed?"collapsed":""}`} onKeyDown={onSidebarKeyDown} onTouchStart={onSidebarTouchStart} onTouchMove={onSidebarTouchMove} onTouchEnd={onSidebarTouchEnd}>
         <div className="shead">
-          <div style={{display:"flex",alignItems:"center",gap:9,flexShrink:0}}>
+          <button type="button" className="shead-logo-btn" onClick={()=>setSbCollapsed(c=>!c)} aria-label={sbCollapsed?"Expand navigation":"Wave"} title={sbCollapsed?"Expand navigation":"Toggle sidebar"}>
             <WaveLogo size={24}/>
             <span className="slogo slogo-text">Wave</span>
-          </div>
+          </button>
           {(!sbCollapsed || mob) && (
             <button type="button" className="sb-close" onClick={()=>{setSbOpen(false);setSbCollapsed(true);}} title="Collapse navigation" aria-label="Collapse navigation">
               <ObservatoryIcons.ChevronLeft size={16} aria-hidden="true"/>
@@ -1919,16 +1978,19 @@ export default function App(){
       <div className={`overlay ${sbOpen?"open":""}`} onClick={()=>setSbOpen(false)} aria-hidden="true"/>
 
       {/* Main */}
-      <main id="main-workspace" className={`product-main ${sbCollapsed?"sb-collapsed":""}`}>
+      <main ref={workspaceMainRef} id="main-workspace" className={`product-main ${sbCollapsed?"sb-collapsed":""}`}>
         {/* Mobile topbar */}
         <header className="product-mobile-topbar">
           <div className="mlogo-row">
             <button type="button" className="mmenu" onClick={()=>setSbOpen(true)} aria-label="Open navigation menu">
-              <ObservatoryIcons.Menu size={18} aria-hidden="true"/>
+              <WaveLogo size={20}/>
             </button>
-            <WaveLogo size={22}/><div className="mlogo">Wave</div>
+            <div className="mlogo">Wave</div>
           </div>
           <div className="mobile-topbar-actions">
+            <button type="button" className="topbar-icon-btn" onClick={toggleAmbientMotion} aria-label={ambientPaused?"Play ambient background":"Pause ambient background"} title={ambientPaused?"Resume ambient shader":"Pause ambient shader"}>
+              {ambientPaused?<ObservatoryIcons.Play size={14} aria-hidden="true"/>:<ObservatoryIcons.Pause size={14} aria-hidden="true"/>}
+            </button>
             <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
               <WorkspaceThemeIcon size={15} aria-hidden="true"/>
             </button>
@@ -1958,12 +2020,9 @@ export default function App(){
           )
         )}
 
-        {/* Desktop topbar */}
+        {/* Desktop floating glass navbar */}
         <header className="product-topbar">
           <div className="product-topbar-intro" style={{display:"flex",alignItems:"center",gap:12}}>
-            {sbCollapsed&&<button type="button" className="sb-open" onClick={()=>setSbCollapsed(false)} title="Expand navigation" aria-label="Expand navigation">
-              <ObservatoryIcons.Menu size={17} aria-hidden="true"/>
-            </button>}
             <div className="product-greeting-block">
               <h1 className="app-topbar-title">
                 {page==="dashboard"
@@ -1977,6 +2036,9 @@ export default function App(){
             </div>
           </div>
           <div className="product-topbar-actions">
+            <button type="button" className="topbar-icon-btn" onClick={toggleAmbientMotion} aria-label={ambientPaused?"Play ambient background":"Pause ambient background"} title={ambientPaused?"Resume ambient shader":"Pause ambient shader"}>
+              {ambientPaused?<ObservatoryIcons.Play size={15} aria-hidden="true"/>:<ObservatoryIcons.Pause size={15} aria-hidden="true"/>}
+            </button>
             <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
               <WorkspaceThemeIcon size={16} aria-hidden="true"/>
             </button>
@@ -2127,11 +2189,11 @@ export default function App(){
 
             <div className="coin-stat-grid">
               {[
-                {label:"Market cap",value:selectedStats?.cap||"—"},
-                {label:"24h volume",value:selectedStats?.vol||"—"},
-                {label:"Circulating supply",value:selectedStats?.supply||"—"},
-                {label:"All-time high",value:selectedDetails?.ath||"—"},
-                {label:"Market rank",value:selectedDetails?.rank||"—"},
+                {label:"Market cap",value:selectedMetrics?.cap||"—"},
+                {label:"24h volume",value:selectedMetrics?.vol||"—"},
+                {label:"Circulating supply",value:selectedMetrics?.supply||"—"},
+                {label:"All-time high",value:selectedMetrics?.ath||"—"},
+                {label:"Market rank",value:selectedMetrics?.rank||"—"},
               ].map(item=>(
                 <div className="surface-panel" style={{padding:"14px 16px"}} key={item.label}>
                   <div className="kpi-label">{item.label}</div>
@@ -2142,7 +2204,7 @@ export default function App(){
 
             <div className="surface-panel">
               <div className="panel-header"><h2 className="panel-title">About {COINS[selCoin]?.name}</h2></div>
-              <p className="text-secondary" style={{maxWidth:740,fontSize:14,lineHeight:1.7}}>{selectedDetails?.about}</p>
+              <p className="text-secondary" style={{maxWidth:740,fontSize:14,lineHeight:1.7}}>{COINS[selCoin]?.about}</p>
             </div>
           </div>
         )}
@@ -2243,10 +2305,14 @@ export default function App(){
                   </AreaChart>
                 </ResponsiveContainer>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:12,marginTop:20,paddingTop:16,borderTop:"1px solid var(--border)"}}>
-                  {Object.entries(COIN_STATS[tcoin]||{cap:"—",vol:"—",supply:"—"}).map(([k,v])=>(
-                    <div key={k} style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",padding:"10px 12px"}}>
-                      <div className="kpi-label" style={{marginBottom:4}}>{k==="cap"?"Market Cap":k==="vol"?"24h Volume":"Circulating"}</div>
-                      <div className="mono" style={{fontSize:14,fontWeight:700,color:"var(--ink)"}}>{v}</div>
+                  {([
+                    ["Market Cap",coinMetrics[tcoin]?.cap||"—"],
+                    ["24h Volume",coinMetrics[tcoin]?.vol||"—"],
+                    ["Circulating",coinMetrics[tcoin]?.supply||"—"],
+                  ] as const).map(([label,val])=>(
+                    <div key={label} style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",padding:"10px 12px"}}>
+                      <div className="kpi-label" style={{marginBottom:4}}>{label}</div>
+                      <div className="mono" style={{fontSize:14,fontWeight:700,color:"var(--ink)"}}>{val}</div>
                     </div>
                   ))}
                 </div>
@@ -2266,8 +2332,8 @@ export default function App(){
               <span className="stocks-market-status"><i aria-hidden="true"/> Live market data</span>
             </div>
             <div className="surface-panel" style={{padding:"8px 14px",overflow:"hidden"}}>
-              <ErrorBoundary boundaryName="stocks-tradingview-ticker" fallback={null}>
-                <TradingViewTicker symbols={STOCK_TICKER_SYMBOLS} colorTheme={resolvedTheme==="Light"?"light":"dark"}/>
+              <ErrorBoundary boundaryName="stocks-live-ticker" fallback={null}>
+                <LiveTickerStrip prices={prices} assets={STOCK_TICKER_ASSETS} formatPrice={cur} onSelectAsset={(sym)=>setSelStock(sym)}/>
               </ErrorBoundary>
             </div>
             <div className="stock-search-wrap">
@@ -2522,7 +2588,10 @@ export default function App(){
                         <div className="field-label" style={{marginBottom:6}}>Coin</div>
                         <div className="quick-pills" style={{marginBottom:12}}>
                           {depositMethods.crypto.coins.map(c=>(
-                            <button type="button" key={c.symbol} className={`qpill ${depositCoin===c.symbol?"act":""}`} onClick={()=>setDepositCoin(c.symbol)}>{c.symbol}</button>
+                            <button type="button" key={c.symbol} className={`qpill ${depositCoin===c.symbol?"act":""}`} style={{display:"inline-flex",alignItems:"center",gap:6}} onClick={()=>setDepositCoin(c.symbol)}>
+                              <AssetIcon symbol={c.symbol} size={16} assetType="crypto"/>
+                              <span>{c.symbol}</span>
+                            </button>
                           ))}
                         </div>
                         {depositMethods.crypto.coins.filter(c=>c.symbol===depositCoin).map(c=>(
@@ -2795,13 +2864,16 @@ export default function App(){
                   <span className="panel-title">Live market pulse</span>
                   <span className="status-pill status-pill-ok">Live pricing</span>
                 </div>
-                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))"}}>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))"}}>
                   {Object.keys(COINS).map(s=>{const p=prices[s],up=(p?.change24h||0)>=0;return (
-                    <a key={s} href={`https://www.tradingview.com/symbols/${s}USD/`} target="_blank" rel="noreferrer" style={{padding:"14px 18px",borderInlineEnd:"1px solid var(--border)",borderBlockEnd:"1px solid var(--border)",textDecoration:"none",color:"inherit"}}>
-                      <b className="mono" style={{fontSize:12,color:"var(--ink-2)"}}>{s}/USD</b>
-                      <div className="mono" style={{fontSize:16,fontWeight:700,color:"var(--ink)",margin:"6px 0"}}>{cur(p?.price||0)}</div>
-                      <span className={`mono ${up?"positive":"negative"}`} style={{fontSize:11.5,fontWeight:600}}>{up?"+":""}{(p?.change24h||0).toFixed(2)}% · TradingView</span>
-                    </a>
+                    <button type="button" key={s} onClick={()=>openCoin(s)} style={{textAlign:"start",padding:"16px 18px",borderInlineEnd:"1px solid var(--border)",borderBlockEnd:"1px solid var(--border)",color:"inherit",transition:"background-color var(--duration-fast) var(--ease-standard)"}}>
+                      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
+                        <AssetIcon symbol={s} size={24} assetType="crypto"/>
+                        <b className="mono" style={{fontSize:12,color:"var(--ink-2)"}}>{s}/USD</b>
+                      </div>
+                      <div className="mono" style={{fontSize:16,fontWeight:700,color:"var(--ink)",margin:"4px 0"}}>{cur(p?.price||0)}</div>
+                      <span className={`mono ${up?"positive":"negative"}`} style={{fontSize:11.5,fontWeight:600}}>{up?"+":""}{(p?.change24h||0).toFixed(2)}% · Live spot</span>
+                    </button>
                   );})}
                 </div>
               </div>
@@ -2896,7 +2968,12 @@ export default function App(){
                               ?<tr><td colSpan={5} className="text-secondary" style={{textAlign:"center",padding:24}}>No trades mirrored yet — trades appear here once the strategy makes a move.</td></tr>
                               :c.trades.map((t,i)=>(
                                 <tr key={i}>
-                                  <th scope="row" data-label="Instrument">{t.symbol}</th>
+                                  <th scope="row" data-label="Instrument">
+                                    <div style={{display:"inline-flex",alignItems:"center",gap:8}}>
+                                      <AssetIcon symbol={t.symbol} size={24} assetType={COINS[t.symbol]?"crypto":"stock"}/>
+                                      <span>{t.symbol}</span>
+                                    </div>
+                                  </th>
                                   <td data-label="Direction" className={t.side==="buy"?"positive":"negative"} style={{fontWeight:700,textTransform:"capitalize"}}>{t.side}</td>
                                   <td data-label="Amount" className="mono">{t.amount}</td>
                                   <td data-label="Value" className="mono">{cur(t.value)}</td>
@@ -2949,8 +3026,11 @@ export default function App(){
                   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
                     {m.allocation.map((a,i)=>(
                       <div className="surface-panel" key={a.symbol}>
-                        <div style={{display:"flex",justifyContent:"space-between",gap:8,marginBottom:8}}>
-                          <span className="meta-tag">{a.symbol}</span>
+                        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:8}}>
+                          <div style={{display:"inline-flex",alignItems:"center",gap:8}}>
+                            <AssetIcon symbol={a.symbol==="Cash"?"USD":a.symbol} size={24} assetType={COINS[a.symbol]||a.symbol==="Cash"?"crypto":"stock"}/>
+                            <span className="meta-tag">{a.symbol}</span>
+                          </div>
                           <span className="meta-tag">Allocation</span>
                         </div>
                         <div className="kpi-value" style={{marginBottom:4}}>{a.pct.toFixed(1)}%</div>
@@ -3204,5 +3284,6 @@ export default function App(){
         </div>
       )}
     </div>
+    </>
   );
 }

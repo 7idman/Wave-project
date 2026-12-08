@@ -1,8 +1,7 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { Portfolio } from "../types";
 import { COINS } from "../data/market";
-import { StockLogo } from "../components/StockLogo";
-import { CoinIcon } from "../components/PlatformPrimitives";
+import { AssetIcon } from "../components/PlatformPrimitives";
 import { EmptyState } from "../components/PlatformFeedback";
 import { ObservatoryIcons } from "../components/ObservatoryIcons";
 
@@ -113,11 +112,7 @@ export function PortfolioPage({
                       <tr key={h.symbol} data-clickable="true" onClick={() => openCoin(h.symbol)}>
                         <th scope="row" data-label="Asset">
                           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                            {COINS[h.symbol] ? (
-                              <CoinIcon symbol={h.symbol} size={30} />
-                            ) : (
-                              <StockLogo symbol={h.symbol} size={30} />
-                            )}
+                            <AssetIcon symbol={h.symbol} size={30} />
                             <div>
                               <div style={{ fontWeight: 600, color: "var(--ink)" }}>{h.symbol}</div>
                               <div className="text-secondary" style={{ fontSize: 12 }}>
