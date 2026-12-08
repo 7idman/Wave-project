@@ -18,10 +18,10 @@
 
   .landing-header {
     position: sticky;
-    inset-block-start: 12px;
+    inset-block-start: 10px;
     z-index: 60;
-    margin: 12px clamp(12px, 3vw, 28px) 0;
-    border-radius: var(--radius-xl);
+    margin: 10px 12px 0;
+    border-radius: 15px;
     background-color: var(--surface-overlay);
     backdrop-filter: blur(22px) saturate(165%);
     -webkit-backdrop-filter: blur(22px) saturate(165%);
@@ -36,12 +36,12 @@
   .landing-header-inner {
     inline-size: min(var(--container-max), 100%);
     margin-inline: auto;
-    min-block-size: 64px;
-    padding-inline: clamp(16px, 3vw, 32px);
+    min-block-size: 52px;
+    padding-inline: 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px;
   }
 
   .landing-nav-links,
@@ -1502,8 +1502,8 @@
     justify-content: space-between;
     gap: 10px;
     margin: 10px 12px 0;
-    padding: 9px 14px;
-    border-radius: var(--radius-xl);
+    padding: 8px 12px;
+    border-radius: 15px;
     background-color: var(--surface-overlay);
     backdrop-filter: blur(22px) saturate(165%);
     -webkit-backdrop-filter: blur(22px) saturate(165%);
@@ -1511,27 +1511,24 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .mlogo-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .mmenu {
+  .mmenu-brand {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    inline-size: 36px;
-    block-size: 36px;
+    gap: 8px;
+    padding: 5px 10px 5px 7px;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong);
-    background-color: var(--surface);
     color: var(--ink);
+    min-block-size: 34px;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+
+  .mmenu-brand:hover {
+    background-color: var(--bg-subtle);
   }
 
   .mlogo {
     font-weight: 700;
-    font-size: 1rem;
+    font-size: 0.98rem;
     letter-spacing: -0.02em;
     color: var(--ink);
   }
@@ -1565,7 +1562,9 @@
   }
 
   .mobile-balance-chip {
-    max-inline-size: min(44vw, 175px);
+    max-inline-size: min(44vw, 155px);
+    padding: 5px 10px;
+    border-radius: var(--radius-pill);
     overflow: hidden;
   }
 
@@ -1690,9 +1689,9 @@
     align-items: center;
     justify-content: center;
     gap: 3px;
-    min-block-size: 56px;
+    min-block-size: 52px;
     padding-inline: 4px;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 500;
     color: var(--ink-2);
     cursor: pointer;
@@ -1704,8 +1703,8 @@
 
   .bnav-fab {
     justify-self: center;
-    inline-size: 40px;
-    block-size: 40px;
+    inline-size: 36px;
+    block-size: 36px;
     border-radius: var(--radius-pill);
     display: grid;
     place-items: center;
@@ -2446,12 +2445,6 @@
     }
   }
 
-  @media (min-width: 480px) {
-    .theme-cycle-btn {
-      display: inline-flex;
-    }
-  }
-
   @media (min-width: 560px) {
     .auth-grid-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2463,11 +2456,6 @@
   }
 
   @media (min-width: 640px) {
-    .desktop-signin-btn,
-    .theme-btn-text {
-      display: inline-flex;
-    }
-
     .landing-metrics-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
@@ -2599,6 +2587,17 @@
   }
 
   @media (min-width: 1024px) {
+    .landing-header {
+      inset-block-start: 12px;
+      margin: 12px clamp(16px, 3vw, 28px) 0;
+      border-radius: var(--radius-xl);
+    }
+
+    .landing-header-inner {
+      min-block-size: 62px;
+      padding-inline: clamp(20px, 3vw, 32px);
+    }
+
     .landing-nav-links {
       display: flex;
       align-items: center;
@@ -2615,6 +2614,12 @@
 
     .landing-nav-link:hover {
       color: var(--ink);
+    }
+
+    .theme-cycle-btn,
+    .desktop-signin-btn,
+    .theme-btn-text {
+      display: inline-flex;
     }
 
     .desktop-util-controls {

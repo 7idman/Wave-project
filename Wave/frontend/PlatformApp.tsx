@@ -1534,6 +1534,9 @@ export default function App(){
             <div style={{fontSize:13,fontWeight:600,color:"var(--ink)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.name}</div>
             <div style={{fontSize:11.5,color:"var(--ink-2)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.email}</div>
           </div>
+          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{cycleTheme();}}>
+            <span className="sicon"><WorkspaceThemeIcon size={16} aria-hidden="true"/></span><span>Theme: {appSettings.theme}</span>
+          </button>
           <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{nav("settings");setProfileOpen(false);}}>
             <span className="sicon"><AppIcon name="settings" size={16}/></span><span>Profile &amp; Settings</span>
           </button>
@@ -1961,19 +1964,16 @@ export default function App(){
 
       {/* Main */}
       <main ref={workspaceMainRef} id="main-workspace" className={`product-main ${sbCollapsed?"sb-collapsed":""}`}>
-        {/* Mobile topbar */}
+        {/* Mobile floating glass topbar — decluttered */}
         <header className="product-mobile-topbar">
-          <div className="mlogo-row">
-            <button type="button" className="mmenu" onClick={()=>setSbOpen(true)} aria-label="Open navigation menu">
-              <WaveLogo size={20}/>
-            </button>
-            <div className="mlogo">Wave</div>
-          </div>
+          <button type="button" className="mmenu-brand" onClick={()=>setSbOpen(true)} aria-label="Open navigation menu">
+            <WaveLogo size={20}/>
+            <span className="mlogo">Wave</span>
+          </button>
           <div className="mobile-topbar-actions">
-            <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
-              <WorkspaceThemeIcon size={15} aria-hidden="true"/>
+            <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={`Total balance: ${cur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${cur(port.totalValue)}. Add funds.`}>
+              <strong>{compactCur(port.totalValue)}</strong>
             </button>
-            <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={`Total balance: ${cur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${cur(port.totalValue)}. Add funds.`}><span>Balance</span><strong>{compactCur(port.totalValue)}</strong></button>
             <ProfileMenu size={30} fontSize={12}/>
           </div>
         </header>
