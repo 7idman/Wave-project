@@ -3012,7 +3012,7 @@ export default function App(){
                         <div className="kpi-value" style={{marginBottom:4}}>{a.pct.toFixed(1)}%</div>
                         <div className="text-secondary mono" style={{fontSize:12.5,marginBottom:10}}>{cur(a.value)}</div>
                         <div className="admin-progress-track">
-                          <div className="admin-progress-fill" style={{width:`${a.pct}%`,background:["var(--accent)","var(--success)","#2F5D8C"][i%3]}}/>
+                          <div className="admin-progress-fill" style={{width:`${a.pct}%`,background:["var(--accent)","var(--success)","var(--ink-2)"][i%3]}}/>
                         </div>
                       </div>
                     ))}

@@ -17,11 +17,11 @@ type PortfolioPageProps = {
 
 const PALETTE_SWATCHES = [
   "var(--accent)",
-  "var(--success)",
-  "#2F5D8C",
-  "#B7791F",
-  "#4D7C5F",
-  "#55565C",
+  "var(--ink-2)",
+  "#71717a",
+  "#a1a1aa",
+  "#52525b",
+  "#d4d4d8",
 ];
 
 export function PortfolioPage({

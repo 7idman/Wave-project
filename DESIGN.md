@@ -1,19 +1,17 @@
 # Wave — Design System & Architecture
 
-Wave is a multi-asset investing web application for managing cryptocurrency and U.S. equities in one unified ledger. Its visual flagship is an institutional obsidian-slate dark theme (`data-theme="dark"`) paired with clean Light parity across public, authentication, legal, workspace, and admin routes.
+Wave is a multi-asset investing web application for managing cryptocurrency and U.S. equities in one unified ledger. Its visual system pairs strict monochrome Black & White (`data-theme="dark"`) with crisp White & Black (`data-theme="light"`) across public, authentication, legal, workspace, and admin routes, with zero background animations or ambient gradients.
 
 ## Foundations
 
-### Palette (`Wave/frontend/styles/tokens.css`)
-- **Dark Flagship (Obsidian Slate)**: Background `#0B0D12`, primary card/surface `#11141C`, secondary `#141720`, raised `#171B26`, overlay `rgba(15, 18, 26, 0.84)` with subtle hairline borders `rgba(255, 255, 255, 0.085)`.
-- **Dark ink hierarchy**: Primary `#F5F7FA`, secondary `#A9B1C2`, muted metadata `#838C9E`.
-- **Light Mode**: Background `#F7F8FA`, surface `#FFFFFF`, secondary `#F1F3F7`, ink `#111318` / `#505562` / `#666C7A`, hairline borders `#E4E6EC`.
-- **Restrained institutional accent**: `#5E6AD2` (hover `#6E7AE2`, readable link text `#9EA8F5` dark / `#4653BD` light).
-- **Semantic status**: Success `#22C58B`, Warning `#E5A83B`, Error `#EF5F6B`.
+### Strict Monochrome Palette (`Wave/frontend/styles/tokens.css`)
+- **Dark Mode (Black & White variants)**: Canvas `#000000`, primary surface `#09090b`, subtle surface `#0e0e11`, raised surface `#111114`, muted `#18181b`, hover `#1c1c20`, overlay `rgba(9, 9, 11, 0.86)` with primary ink `#ffffff`, secondary `#a1a1aa`, and muted metadata `#83838d`. Primary UI chrome/CTAs/charts invert cleanly (`--accent: #ffffff`, `--accent-ink: #000000`).
+- **Light Mode (White & Black variants)**: Canvas/surface `#ffffff`, subtle `#f5f5f7`, muted `#ececf0`, hover `#f4f4f6`, overlay `rgba(255, 255, 255, 0.88)` with primary ink `#000000`, secondary `#52525b`, and muted metadata `#71717a`. Primary UI chrome/CTAs/charts invert cleanly (`--accent: #000000`, `--accent-ink: #ffffff`).
+- **Semantic Market & Status Tokens**: Reserved strictly for financial deltas and alerts — Dark (`--success: #16a34a`, `--warning: #d97706`, `--error: #dc2626`), Light (`--success: #15803d`, `--warning: #b45309`, `--error: #dc2626`).
 
 ### Floating Glass Chrome, Transitions & Hoverable Scrollbars (`components.css`, `app.css`, `MotionPrimitives.tsx`)
-- Floating inset frosted-glass headers (`.landing-header`, `.product-topbar`, `.product-mobile-topbar`) and bottom dock (`.bnav`) with desktop navbar hamburger removed — clicking `.shead-logo-btn` toggles sidebar collapse/expand cleanly.
-- Compositor-safe micro-transitions via CSS and GSAP route entrance reveals (`opacity: 0.96 -> 1, y: 8 -> 0`) with zero canvas overlay stacking blockers and full `prefers-reduced-motion` compliance.
+- Floating inset frosted-glass headers (`.landing-header`, `.product-topbar`, `.product-mobile-topbar`) and bottom dock (`.bnav`) with desktop navbar hamburger removed — clicking `.shead-logo-btn` toggles sidebar collapse/expand, and `.mmenu-brand` + compact balance/profile pills declutter mobile viewports.
+- Flat solid `--bg` canvas with zero background animation scripts or body radial gradients; sleek compositor-safe CSS transitions (`150ms–240ms cubic-bezier(0.22, 1, 0.36, 1)`) across theme swaps, cards, buttons, switches, sidebar/bottom navigation items, and GSAP route entrance reveals (`opacity: 0.96 -> 1, y: 8 -> 0`) with full `prefers-reduced-motion` compliance.
 - Overlay-style `6px` WebKit scrollbars transition smoothly via CSS `@property --wave-sb-thumb` on hover and scroll, with Firefox fallback scoped via `@supports not selector(::-webkit-scrollbar)`.
 
 ### Authentic Asset Imagery & Live Data Integrity (`PlatformPrimitives.tsx`, `StockLogo.tsx`, `LiveTickerStrip.tsx`, `data/market.ts`, `utils/charts.ts`)

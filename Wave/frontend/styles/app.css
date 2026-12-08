@@ -500,6 +500,9 @@
     padding: 20px 16px;
     border-inline-end: 1px solid var(--border);
     border-block-end: 1px solid var(--border);
+    transition:
+      background-color var(--duration-base) var(--ease-standard),
+      border-color var(--duration-base) var(--ease-standard);
   }
 
   .landing-metric-cell:nth-child(2n) {
@@ -1233,7 +1236,9 @@
     transform: translateX(-105%);
     transition:
       transform var(--duration-panel) var(--ease-standard),
-      inline-size var(--duration-base) var(--ease-standard);
+      inline-size var(--duration-base) var(--ease-standard),
+      background-color var(--duration-base) var(--ease-standard),
+      border-color var(--duration-base) var(--ease-standard);
   }
 
   .sidebar-nav-scroll {
@@ -1362,7 +1367,13 @@
     flex-shrink: 0;
     transition:
       background-color var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
+      color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
+  }
+
+  .sitem:active {
+    transform: scale(0.99);
   }
 
   .sitem:hover {
@@ -1509,6 +1520,10 @@
     -webkit-backdrop-filter: blur(22px) saturate(165%);
     border: 1px solid var(--border-strong);
     box-shadow: var(--shadow-sm);
+    transition:
+      background-color var(--duration-base) var(--ease-standard),
+      border-color var(--duration-base) var(--ease-standard),
+      box-shadow var(--duration-base) var(--ease-standard);
   }
 
   .mmenu-brand {
@@ -1675,6 +1690,9 @@
     border: 1px solid var(--border-strong);
     box-shadow: var(--shadow-overlay);
     padding-inline: 4px;
+    transition:
+      background-color var(--duration-base) var(--ease-standard),
+      border-color var(--duration-base) var(--ease-standard);
   }
 
   .bnavr {
@@ -1695,6 +1713,13 @@
     font-weight: 500;
     color: var(--ink-2);
     cursor: pointer;
+    transition:
+      color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
+  }
+
+  .bni:active {
+    transform: scale(0.96);
   }
 
   .bni.active {
@@ -1712,6 +1737,21 @@
     color: var(--accent-ink);
     box-shadow: var(--shadow-sm);
     cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .bnav-fab:hover {
+    background-color: var(--accent-hover);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .bnav-fab:active {
+    transform: scale(0.95);
   }
 
   /* ========================================================================
@@ -1748,6 +1788,9 @@
     padding: 16px;
     border-inline-end: 1px solid var(--border);
     border-block-end: 1px solid var(--border);
+    transition:
+      background-color var(--duration-base) var(--ease-standard),
+      border-color var(--duration-base) var(--ease-standard);
   }
 
   .kpi-cell:nth-child(2n) {
@@ -1824,12 +1867,14 @@
     transition:
       border-color var(--duration-fast) var(--ease-standard),
       background-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard),
       transform var(--duration-fast) var(--ease-standard);
   }
 
   .holding-plate:hover {
     border-color: var(--accent-border);
     background-color: var(--surface-raised);
+    box-shadow: var(--shadow-sm);
     transform: translateY(-1px);
   }
 
@@ -1840,6 +1885,9 @@
     gap: 12px;
     padding-block: 11px;
     border-block-end: 1px solid var(--border);
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard);
   }
 
   .activity-row:last-child {
@@ -2016,12 +2064,14 @@
     transition:
       border-color var(--duration-fast) var(--ease-standard),
       background-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard),
       transform var(--duration-fast) var(--ease-standard);
   }
 
   .stock-card:hover {
     border-color: var(--border-strong);
     background-color: var(--surface-raised);
+    box-shadow: var(--shadow-sm);
     transform: translateY(-1px);
   }
 
@@ -2236,6 +2286,10 @@
     padding: 9px 12px;
     min-block-size: 38px;
     text-transform: capitalize;
+    transition:
+      color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard);
   }
 
   .admin-tabs .chip:hover {

@@ -189,7 +189,7 @@
     color: var(--ink-3);
   }
 
-  /* ── Hoverable Overlay-Style Scrollbar & Subtle Institutional Surface ── */
+  /* ── Hoverable Overlay Scrollbar & Solid Monochrome Canvas Transition ─ */
   html {
     background-color: var(--bg);
     transition: --wave-sb-thumb 240ms var(--ease-standard);
@@ -197,12 +197,10 @@
 
   body {
     background-color: var(--bg);
-    background-image: radial-gradient(85% 42% at 50% -6%, rgba(148, 163, 184, 0.075), transparent 70%);
-    background-attachment: fixed;
-  }
-
-  :root[data-theme="light"] body {
-    background-image: radial-gradient(85% 42% at 50% -6%, rgba(94, 106, 210, 0.045), transparent 70%);
+    color: var(--ink);
+    transition:
+      background-color var(--duration-base) var(--ease-standard),
+      color var(--duration-base) var(--ease-standard);
   }
 
   @supports selector(::-webkit-scrollbar) {
@@ -592,6 +590,7 @@
     overflow: hidden;
     min-inline-size: 0;
     transition:
+      background-color var(--duration-base) var(--ease-standard),
       border-color var(--duration-base) var(--ease-standard),
       box-shadow var(--duration-base) var(--ease-standard);
   }
@@ -809,15 +808,19 @@
     background-color: #ffffff;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
     transform: translateX(0);
-    transition: transform var(--duration-base) var(--ease-standard);
+    transition:
+      transform var(--duration-base) var(--ease-standard),
+      background-color var(--duration-base) var(--ease-standard);
   }
 
   .wave-switch[aria-checked="true"] .wave-switch-thumb {
     transform: translateX(20px);
+    background-color: var(--accent-ink);
   }
 
   [dir="rtl"] .wave-switch[aria-checked="true"] .wave-switch-thumb {
     transform: translateX(-20px);
+    background-color: var(--accent-ink);
   }
 
   /* ── Native Dialog Modal ─────────────────────────────────────────────── */
@@ -1254,6 +1257,12 @@
     border: 2px solid var(--border-strong);
     border-top-color: var(--accent);
     border-radius: 50%;
+  }
+
+  .btn-primary .btn-spinner,
+  .btn-dark .btn-spinner {
+    border-color: color-mix(in srgb, var(--accent-ink) 28%, transparent);
+    border-top-color: var(--accent-ink);
   }
 
   .signout-spinner {

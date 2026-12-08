@@ -197,7 +197,7 @@ export const CoinIcon = ({ symbol, size = 32 }: { symbol: string; size?: number 
   }
 
   const meta = COINS[sym];
-  const baseColor = meta?.color || "#6258E8";
+  const baseColor = meta?.color || "#27272A";
   return (
     <span className="coin-icon-svg" style={{ width: size, height: size }} aria-hidden="true">
       <svg viewBox="0 0 40 40" width={size} height={size} fill="none">

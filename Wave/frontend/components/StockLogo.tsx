@@ -15,7 +15,7 @@ const STOCK_DOMAINS:Record<string,string>={
   CAT:"caterpillar.com",GE:"ge.com",T:"att.com",VZ:"verizon.com",
 };
 
-export function StockLogo({symbol,size=40,color="#5b5fe8"}:{symbol:string;size?:number;color?:string}){
+export function StockLogo({symbol,size=40,color="#27272A"}:{symbol:string;size?:number;color?:string}){
   const[failed,setFailed]=useState(false);
   useEffect(()=>setFailed(false),[symbol]);
   const domain=STOCK_DOMAINS[symbol];
