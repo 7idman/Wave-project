@@ -36,6 +36,7 @@ import { ReferralsPage } from "../pages/ReferralsPage";
 import { AssetIcon, CoinIcon } from "./PlatformPrimitives";
 import { LiveTickerStrip } from "./LiveTickerStrip";
 import { buildHonestChart } from "../utils/charts";
+import { formatAdaptiveCurrency, getMetricScale } from "../utils/metrics";
 
 afterEach(cleanup);
 
@@ -367,5 +368,54 @@ describe("Wave Observatory Redesigned Views", () => {
     expect(screen.getByRole("button", { name: /Play live market ticker/i })).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: /BTC/i })[0]);
     expect(onSelect).toHaveBeenCalledWith("BTC", "crypto");
+  });
+
+  it("adapts mobile portfolio metrics in grid form based on balance magnitude", () => {
+    const full = (v: number) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const compact = (v: number) => `$${(v / 1_000_000).toFixed(2)}M`;
+
+    expect(formatAdaptiveCurrency(4200, { full, compact, mobile: true, compactStats: true })).toBe("$4,200.00");
+    expect(formatAdaptiveCurrency(99_961_924.68, { full, compact, mobile: true, compactStats: true })).toBe("$99.96M");
+    expect(getMetricScale("$0.00")).toBe("lg");
+    expect(getMetricScale("$4,200.00")).toBe("md");
+    expect(getMetricScale("0.004250 BTC")).toBe("sm");
+
+    const { rerender } = render(
+      <PortfolioPage
+        portfolio={{
+          cashBalance: 1200,
+          totalPortfolioValue: 2800,
+          totalValue: 4000,
+          holdings: [{ symbol: "BTC", amount: 0.03, price: 93333.33, change24h: 2.1, value: 2800 }],
+        }}
+        mobile={true}
+        tablet={false}
+        compactStats={true}
+        currency={full}
+        compactCurrency={compact}
+        onOpenCoin={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("$4,000.00")).toBeTruthy();
+    expect(screen.getByText("70.0% invested")).toBeTruthy();
+    expect(screen.getByText("Top: BTC (100%)")).toBeTruthy();
+    expect(screen.getByText("30.0% liquid")).toBeTruthy();
+    expect(screen.getByText("Single-asset focus")).toBeTruthy();
+
+    rerender(
+      <PortfolioPage
+        portfolio={{ cashBalance: 0, totalPortfolioValue: 0, totalValue: 0, holdings: [] }}
+        mobile={true}
+        tablet={false}
+        compactStats={true}
+        currency={full}
+        compactCurrency={compact}
+        onOpenCoin={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Ready to fund")).toBeTruthy();
+    expect(screen.getByText("Cash-only ledger")).toBeTruthy();
   });
 });

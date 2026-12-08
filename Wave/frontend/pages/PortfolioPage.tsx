@@ -4,6 +4,7 @@ import { COINS } from "../data/market";
 import { AssetIcon } from "../components/PlatformPrimitives";
 import { EmptyState } from "../components/PlatformFeedback";
 import { ObservatoryIcons } from "../components/ObservatoryIcons";
+import { formatAdaptiveCurrency, getMetricScale } from "../utils/metrics";
 
 type PortfolioPageProps = {
   portfolio: Portfolio;
@@ -33,6 +34,22 @@ export function PortfolioPage({
   onOpenCoin: openCoin,
 }: PortfolioPageProps) {
   const activeHoldings = port.holdings.filter((h) => h.amount > 0);
+  const investedPct =
+    port.totalValue > 0 ? Math.min(100, Math.max(0, (port.totalPortfolioValue / port.totalValue) * 100)) : 0;
+  const cashPct = port.totalValue > 0 ? Math.min(100, Math.max(0, (port.cashBalance / port.totalValue) * 100)) : 0;
+  const topHolding = activeHoldings.reduce<(typeof activeHoldings)[number] | null>(
+    (best, item) => (!best || item.value > best.value ? item : best),
+    null
+  );
+  const topShare =
+    topHolding && port.totalPortfolioValue > 0 ? (topHolding.value / port.totalPortfolioValue) * 100 : 0;
+  const formatMetric = (amountUsd: number) =>
+    formatAdaptiveCurrency(amountUsd, {
+      full: cur,
+      compact: compactCur,
+      mobile: mob,
+      compactStats: useCompactStats,
+    });
   const pieData = activeHoldings.map((h, i) => ({
     name: h.symbol,
     value: h.value,
@@ -46,30 +63,45 @@ export function PortfolioPage({
         {[
           {
             label: "Total Balance",
-            val: useCompactStats ? compactCur(port.totalValue) : cur(port.totalValue),
+            val: formatMetric(port.totalValue),
             full: cur(port.totalValue),
+            sub:
+              port.totalValue <= 0
+                ? "Ready to fund"
+                : port.totalPortfolioValue <= 0
+                  ? "100% cash liquidity"
+                  : `${investedPct.toFixed(1)}% invested`,
           },
           {
             label: "Invested Assets",
-            val: useCompactStats ? compactCur(port.totalPortfolioValue) : cur(port.totalPortfolioValue),
+            val: formatMetric(port.totalPortfolioValue),
             full: cur(port.totalPortfolioValue),
+            sub: topHolding ? `Top: ${topHolding.symbol} (${topShare.toFixed(0)}%)` : "No open positions",
           },
           {
             label: "Settled Cash",
-            val: useCompactStats ? compactCur(port.cashBalance) : cur(port.cashBalance),
+            val: formatMetric(port.cashBalance),
             full: cur(port.cashBalance),
+            sub: port.totalValue > 0 ? `${cashPct.toFixed(1)}% liquid` : "Available cash",
           },
           {
             label: "Positions Held",
             val: String(activeHoldings.length),
             full: undefined,
+            sub:
+              activeHoldings.length === 0
+                ? "Cash-only ledger"
+                : activeHoldings.length === 1
+                  ? "Single-asset focus"
+                  : `${activeHoldings.length} active assets`,
           },
         ].map((stat) => (
           <div key={stat.label} className="kpi-cell">
             <span className="kpi-label">{stat.label}</span>
-            <span className="kpi-value" title={stat.full}>
+            <span className="kpi-value" data-scale={getMetricScale(stat.val)} title={stat.full}>
               {stat.val}
             </span>
+            <span className="kpi-sub">{stat.sub}</span>
           </div>
         ))}
       </div>

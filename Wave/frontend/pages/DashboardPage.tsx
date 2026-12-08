@@ -11,6 +11,7 @@ import { ActivityGlyph } from "../components/ProductIcons";
 import { ObservatoryIcons } from "../components/ObservatoryIcons";
 import { LiveTickerStrip } from "../components/LiveTickerStrip";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { formatAdaptiveCurrency, getMetricScale } from "../utils/metrics";
 
 function resolveActivitySymbol(label: string, type: string, knownPrices: Record<string, Price>): string {
   const words = String(label || "")
@@ -95,6 +96,20 @@ export function DashboardPage({
   const activeChange = prices[selCoin]?.change24h ?? 0;
   const activeHoldings = port.holdings.filter((h) => h.amount > 0);
   const displayedCoins = showWatchlist ? coinList.filter((c) => watchlist.includes(c.symbol)) : coinList;
+  const formatMetric = (amountUsd: number) =>
+    formatAdaptiveCurrency(amountUsd, {
+      full: cur,
+      compact: compactCur,
+      mobile: mob,
+      compactStats: useCompactStats,
+    });
+  const totalBalText = formatMetric(port.totalValue);
+  const investedText = formatMetric(port.totalPortfolioValue);
+  const cashText = formatMetric(port.cashBalance);
+  const pnlText = mob && Math.abs(dayPnl) >= 1_000 ? compactCur(dayPnl) : cur(dayPnl);
+  const spotShortText = mob && lp >= 10_000 ? compactCur(lp) : cur(lp);
+  const quickExecText = `${selCoin} · ${spotShortText}`;
+  const cashSharePct = port.totalValue > 0 ? Math.min(100, Math.max(0, (port.cashBalance / port.totalValue) * 100)) : 0;
 
   return (
     <div className="workspace-content-frame workspace-dashboard-page">
@@ -139,20 +154,23 @@ export function DashboardPage({
       <div className="kpi-strip">
         <div className="kpi-cell">
           <span className="kpi-label">Portfolio Balance</span>
-          <span className="kpi-value" title={cur(port.totalValue)}>
-            {useCompactStats ? compactCur(port.totalValue) : cur(port.totalValue)}
+          <span className="kpi-value" data-scale={getMetricScale(totalBalText)} title={cur(port.totalValue)}>
+            {totalBalText}
           </span>
-          <span className={`kpi-sub mono ${dayPnl >= 0 ? "positive" : "negative"}`}>
+          <span
+            className={`kpi-sub mono ${dayPnl >= 0 ? "positive" : "negative"}`}
+            title={`${dayPnl >= 0 ? "+" : ""}${cur(dayPnl)} (${dayPnlPct >= 0 ? "+" : ""}${dayPnlPct.toFixed(2)}% 24h)`}
+          >
             {dayPnl >= 0 ? "+" : ""}
-            {cur(dayPnl)} ({dayPnlPct >= 0 ? "+" : ""}
-            {dayPnlPct.toFixed(2)}% 24h)
+            {pnlText} ({dayPnlPct >= 0 ? "+" : ""}
+            {dayPnlPct.toFixed(2)}%{mob ? "" : " 24h"})
           </span>
         </div>
 
         <div className="kpi-cell">
           <span className="kpi-label">Invested Holdings</span>
-          <span className="kpi-value" title={cur(port.totalPortfolioValue)}>
-            {useCompactStats ? compactCur(port.totalPortfolioValue) : cur(port.totalPortfolioValue)}
+          <span className="kpi-value" data-scale={getMetricScale(investedText)} title={cur(port.totalPortfolioValue)}>
+            {investedText}
           </span>
           <span className="kpi-sub">
             {activeHoldings.length} active position{activeHoldings.length === 1 ? "" : "s"}
@@ -161,26 +179,32 @@ export function DashboardPage({
 
         <div className="kpi-cell">
           <span className="kpi-label">Cash Available</span>
-          <span className="kpi-value" title={cur(port.cashBalance)}>
-            {useCompactStats ? compactCur(port.cashBalance) : cur(port.cashBalance)}
+          <span className="kpi-value" data-scale={getMetricScale(cashText)} title={cur(port.cashBalance)}>
+            {cashText}
           </span>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            style={{ alignSelf: "flex-start", marginTop: 2 }}
-            onClick={goToDeposit}
-          >
-            <ObservatoryIcons.Plus size={13} aria-hidden="true" />
-            <span>Add Funds</span>
-          </button>
+          <div className="kpi-actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={goToDeposit}
+              title={port.totalValue > 0 ? `${cashSharePct.toFixed(1)}% cash reserve` : undefined}
+            >
+              <ObservatoryIcons.Plus size={13} aria-hidden="true" />
+              <span>Add Funds</span>
+            </button>
+          </div>
         </div>
 
         <div className="kpi-cell">
           <span className="kpi-label">Quick Execution</span>
-          <span className="kpi-value" style={{ fontSize: "1.15rem" }}>
-            {selCoin} · {cur(lp)}
+          <span
+            className="kpi-value kpi-value-quote"
+            data-scale={getMetricScale(quickExecText)}
+            title={`${selCoin} · ${cur(lp)}`}
+          >
+            {quickExecText}
           </span>
-          <div style={{ display: "flex", gap: 8, marginTop: 2 }}>
+          <div className="kpi-actions">
             <button type="button" className="btn btn-primary btn-sm" onClick={() => onTrade("buy")}>
               Buy
             </button>

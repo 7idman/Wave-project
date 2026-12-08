@@ -14,6 +14,7 @@ import type { AppSettings, SiteUpdate, LoginEvent, Activity, ChartPt } from "./t
 import { LANG, LANGUAGE_OPTIONS } from "./data/languages";
 import { COINS, fetchLiveCoinMetrics, fetchLiveFxRates, type LiveCoinMetrics, type Range } from "./data/market";
 import { buildHonestChart, type PriceHistoryRow } from "./utils/charts";
+import { formatAdaptiveCurrency, getMetricScale } from "./utils/metrics";
 import { useWindowWidth as useWW } from "./hooks/useWindowWidth";
 import { AssetIcon, CoinIcon, WaveLogo, AppIcon, CT, Toggle, Modal } from "./components/PlatformPrimitives";
 import { Turnstile } from "./components/Turnstile";
@@ -1449,7 +1450,8 @@ export default function App(){
     const unit=units.find(([threshold])=>abs>=threshold);
     if(!unit) return cur(usd);
     const [threshold,suffix]=unit;
-    const short=(val/threshold).toLocaleString("en-US",{maximumFractionDigits:abs>=threshold*100?0:1});
+    const maxDecimals=abs>=threshold*100?1:threshold>=1_000_000?2:1;
+    const short=(val/threshold).toLocaleString("en-US",{maximumFractionDigits:maxDecimals});
     return `${sym}${short}${suffix}`;
   };
 
@@ -2923,14 +2925,34 @@ export default function App(){
                   <div key={c.portfolioId} style={{display:"flex",flexDirection:"column",gap:14}}>
                     <div className="kpi-strip">
                       {[
-                        ["Balance",cur(c.totalValue),"var(--ink)"],
-                        ["Contributed",cur(c.contributed),"var(--ink)"],
-                        [c.unrealizedPnl>=0?"Unrealized gain":"Unrealized loss",`${c.unrealizedPnl>=0?"+":""}${cur(c.unrealizedPnl)}`,c.unrealizedPnl>=0?"var(--success-ink)":"var(--error-ink)"],
-                        ["Open positions",String(c.holdings.length),"var(--ink)"],
+                        {
+                          label: `${c.strategyName} — Balance`,
+                          val: formatAdaptiveCurrency(c.totalValue, { full: cur, compact: compactCur, mobile: mob, compactStats: useCompactStats }),
+                          full: cur(c.totalValue),
+                          color: "var(--ink)",
+                        },
+                        {
+                          label: `${c.strategyName} — Contributed`,
+                          val: formatAdaptiveCurrency(c.contributed, { full: cur, compact: compactCur, mobile: mob, compactStats: useCompactStats }),
+                          full: cur(c.contributed),
+                          color: "var(--ink)",
+                        },
+                        {
+                          label: `${c.strategyName} — ${c.unrealizedPnl>=0?"Unrealized gain":"Unrealized loss"}`,
+                          val: `${c.unrealizedPnl>=0?"+":""}${formatAdaptiveCurrency(c.unrealizedPnl, { full: cur, compact: compactCur, mobile: mob, compactStats: useCompactStats })}`,
+                          full: `${c.unrealizedPnl>=0?"+":""}${cur(c.unrealizedPnl)}`,
+                          color: c.unrealizedPnl>=0?"var(--success-ink)":"var(--error-ink)",
+                        },
+                        {
+                          label: `${c.strategyName} — Open positions`,
+                          val: String(c.holdings.length),
+                          full: undefined,
+                          color: "var(--ink)",
+                        },
                       ].map((x,i)=>(
                         <div className="kpi-cell" key={i}>
-                          <div className="kpi-label">{c.strategyName} — {x[0]}</div>
-                          <div className="kpi-value" style={{color:x[2]}}>{x[1]}</div>
+                          <div className="kpi-label">{x.label}</div>
+                          <div className="kpi-value" data-scale={getMetricScale(x.val)} title={x.full} style={{color:x.color}}>{x.val}</div>
                         </div>
                       ))}
                     </div>

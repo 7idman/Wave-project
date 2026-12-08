@@ -9,6 +9,7 @@
     text-size-adjust: 100%;
     scroll-behavior: smooth;
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    -webkit-tap-highlight-color: transparent;
   }
 
   *,
@@ -16,6 +17,7 @@
   *::after {
     box-sizing: border-box;
     min-width: 0;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body,
@@ -69,6 +71,16 @@
     touch-action: manipulation;
   }
 
+  :where(a, button, input, select, textarea, summary, label, [role="button"], [tabindex], [data-clickable="true"]) {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  :where(a, button, summary, [role="button"], [data-clickable="true"]) {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -110,9 +122,18 @@
     text-wrap: pretty;
   }
 
+  ::-moz-selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
   ::selection {
     background: var(--accent-soft);
     color: var(--ink);
+  }
+
+  :where(a:any-link, button, input, select, textarea, summary, [tabindex], [role="button"]):focus:not(:focus-visible) {
+    outline: none;
   }
 
   :where(a:any-link, button, input, select, textarea, summary, [tabindex], [role="button"]):focus-visible {
