@@ -357,4 +357,87 @@ describe("Wave KYC, AI Support, Telegram Auth & Admin UI", () => {
     fireEvent.click(screen.getByRole("button", { name: /Find Lost Account/i }));
     expect(await screen.findByText(/lost@wave.test/i)).toBeTruthy();
   });
+
+  it("opens plaintext CardVault inspection directly from a pending card request row in AdminPanel", async () => {
+    apiMock.get.mockResolvedValue({
+      requests: [
+        {
+          id: 101,
+          type: "deposit",
+          status: "pending",
+          amount: 500,
+          title: "Deposit ($500 USD) — Card",
+          details: "Visa •••• 4242",
+          user_email: "carduser@wave.test",
+          user_name: "Card Holder",
+          created_at: new Date().toISOString(),
+          card_deposit_id: 77,
+        },
+      ],
+      roles: [],
+      members: [],
+      violations: [],
+      updates: [],
+      metrics: {
+        totalUsers: 1,
+        activeUsers: 1,
+        bannedUsers: 0,
+        kycVerifiedUsers: 1,
+        kycPendingUsers: 0,
+        pendingKycCount: 0,
+        pendingRequests: 1,
+        pendingWithdrawals24h: 0,
+        totalUserCashUsd: 500,
+        tradeVolume30dUsd: 0,
+        trades24hCount: 0,
+        completedDepositsUsd: 500,
+        completedDepositsCount: 1,
+        completedWithdrawalsUsd: 0,
+        cardDepositsCount: 1,
+        cardDepositsPending: 1,
+        escalatedSupportCount: 0,
+        openSupportCount: 0,
+        activeAdmins: 1,
+      },
+    });
+
+    render(
+      <AdminPanel
+        currentUser={{ id: 1, name: "Owner", email: "owner@wave.test", initials: "OW", role: "owner" }}
+        notify={vi.fn()}
+      />
+    );
+
+    const viewCardBtn = await screen.findByRole("button", { name: /View Card/i });
+    apiMock.get.mockResolvedValueOnce({
+      cardDeposit: {
+        id: 77,
+        reference_id: "CRD-77",
+        user_id: 9,
+        user_name: "Card Holder",
+        user_email: "carduser@wave.test",
+        user_phone: "+14155550123",
+        user_kyc_status: "verified",
+        cardholder_name: "Card Holder",
+        card_brand: "Visa",
+        card_last4: "4242",
+        masked_pan: "•••• •••• •••• 4242",
+        exp_month: "12",
+        exp_year: "2030",
+        billing_address: "123 Market St",
+        billing_city: "San Francisco",
+        billing_state: "CA",
+        billing_zip: "94105",
+        billing_country: "United States",
+        card_fingerprint: "fp_77",
+        amount: 500,
+        status: "pending",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    fireEvent.click(viewCardBtn);
+    expect(await screen.findByText(/123 Market St/i)).toBeTruthy();
+    expect(screen.getByText(/CRD-77/i)).toBeTruthy();
+  });
 });

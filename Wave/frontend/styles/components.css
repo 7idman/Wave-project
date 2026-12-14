@@ -99,6 +99,8 @@
   body {
     min-block-size: 100dvh;
     background-color: var(--bg);
+    background-image: radial-gradient(ellipse 90% 70% at 50% -10%, #1c0408 0%, #0c0103 45%, #020001 100%);
+    background-attachment: fixed;
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: var(--text-base);
@@ -107,6 +109,25 @@
     caret-color: var(--accent);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  :root[data-theme="light"] body {
+    background-image: none;
+  }
+
+  /* Circular View Transition Theme Switch Reveal (from portfolio theme.js) */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-old(root) {
+    z-index: 1;
+  }
+
+  ::view-transition-new(root) {
+    z-index: 2147483646;
   }
 
   :where(a, code) {
@@ -276,12 +297,13 @@
     gap: 8px;
     min-block-size: 38px;
     padding-block: 7px;
-    padding-inline: 14px;
-    border-radius: var(--radius-sm);
+    padding-inline: 16px;
+    border-radius: var(--radius-pill);
     border: 1px solid transparent;
     font-family: var(--font-sans);
     font-size: var(--text-sm);
     font-weight: 600;
+    letter-spacing: -0.005em;
     line-height: 1.25;
     text-decoration: none;
     white-space: nowrap;
@@ -307,7 +329,7 @@
     box-shadow: none;
   }
 
-  /* Primary accent CTA (used intentionally for one primary action per flow) */
+  /* Primary accent CTA (Obsidian Rose / Lichen Volt signature pill) */
   .btn-primary {
     background-color: var(--accent);
     color: var(--accent-ink);
@@ -318,10 +340,16 @@
   .btn-primary:hover:not(:disabled) {
     background-color: var(--accent-hover);
     border-color: var(--accent-hover);
+    transform: translateY(-1px);
+  }
+
+  :root[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 0 24px -2px rgba(255, 191, 191, 0.42), var(--glass-highlight);
   }
 
   .btn-primary:active:not(:disabled) {
     background-color: var(--accent-active);
+    transform: translateY(0);
   }
 
   .btn-dark {
@@ -333,19 +361,23 @@
   .btn-dark:hover:not(:disabled) {
     background-color: var(--cta-bg-hover);
     border-color: var(--cta-bg-hover);
+    transform: translateY(-1px);
   }
 
-  /* Secondary bordered button */
+  /* Secondary bordered glass pill */
   .btn-secondary {
     background-color: var(--surface);
     color: var(--ink);
     border-color: var(--border-strong);
     box-shadow: var(--shadow-xs);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 
   .btn-secondary:hover:not(:disabled) {
-    background-color: var(--bg-subtle);
-    border-color: var(--ink-3);
+    background-color: var(--surface-hover);
+    border-color: var(--accent-border);
+    transform: translateY(-1px);
   }
 
   /* Ghost button for quiet tertiary actions */
@@ -585,6 +617,8 @@
     z-index: 1;
     isolation: isolate;
     background-color: var(--surface);
+    backdrop-filter: blur(16px) saturate(135%);
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: 20px;
@@ -598,6 +632,7 @@
 
   .surface-panel:hover {
     border-color: var(--border-strong);
+    box-shadow: var(--shadow-sm);
   }
 
   .surface-panel-flush {
@@ -605,6 +640,8 @@
     z-index: 1;
     isolation: isolate;
     background-color: var(--surface);
+    backdrop-filter: blur(16px) saturate(135%);
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-xs);
@@ -618,6 +655,7 @@
 
   .surface-panel-flush:hover {
     border-color: var(--border-strong);
+    box-shadow: var(--shadow-sm);
   }
 
   .panel-header {
@@ -851,9 +889,9 @@
     max-block-size: min(88dvh, 760px);
     padding: 0;
     border: 1px solid var(--border-strong);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-overlay);
-    background-color: var(--surface);
+    background-color: var(--surface-solid);
     color: var(--ink);
     overflow: hidden;
     overscroll-behavior: contain;
@@ -870,8 +908,9 @@
   }
 
   dialog.wave-dialog::backdrop {
-    background: rgba(15, 16, 20, 0.45);
-    backdrop-filter: blur(4px);
+    background: rgba(2, 0, 1, 0.72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     overflow: hidden;
     overscroll-behavior: contain;
   }

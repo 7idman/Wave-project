@@ -178,6 +178,14 @@ test("card deposit discards CVV, masks PAN, appears in admin console, and approv
   assert.equal(cardsList.cardDeposits[0].card_brand, "Visa");
   assert.equal(cardsList.cardDeposits[0].cvv, undefined);
 
+  const singleCardRes = await api(`/api/admin/card-deposits/${cardsList.cardDeposits[0].id}`, {
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(singleCardRes.status, 200);
+  const singleCardBody = await singleCardRes.json();
+  assert.equal(singleCardBody.cardDeposit.card_last4, "4242");
+  assert.equal(singleCardBody.cardDeposit.user_email, "newuser@wave.test");
+
   const approveDep = await api(`/api/admin/requests/${cardPayload.requestId}`, {
     method: "PATCH",
     headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
@@ -270,6 +278,10 @@ test("AI support chat answers first, escalates to agent, and surfaces in admin i
   })).json();
   assert.equal(summary.metrics.escalatedSupportCount, 1);
   assert.equal(summary.metrics.kycVerifiedUsers, 2);
+  assert.equal(typeof summary.metrics.totalUserCashUsd, "number");
+  assert.ok(summary.metrics.totalUserCashUsd >= 250);
+  assert.equal(summary.metrics.cardDepositsCount, 1);
+  assert.equal(summary.metrics.pendingWithdrawals24h, 1);
 
   const adminReply = await api(`/api/admin/support/conversations/${escBody.conversation.id}/messages`, {
     method: "POST",

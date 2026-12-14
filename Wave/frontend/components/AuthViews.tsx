@@ -13,7 +13,7 @@ export interface AuthViewsProps {
   routeView: "signin" | "signup" | "terms" | "privacy";
   onChangeRoute: (next: "landing" | "signin" | "signup" | "terms" | "privacy") => void;
   theme: "Light" | "Dark" | "System";
-  onCycleTheme: () => void;
+  onCycleTheme: (e?: any) => void;
   prefillOrder?: { symbol?: string; amountUsd?: string; mode?: "crypto" | "stocks" } | null;
   // Login state
   email: string;

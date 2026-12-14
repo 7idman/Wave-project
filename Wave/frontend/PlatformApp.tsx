@@ -1433,8 +1433,8 @@ export default function App(){
   const[withdrawConfirmEmailCode,setWithdrawConfirmEmailCode]=useState("");
 
   // ── Deposit methods (STRICTLY Card or Crypto) ──────────────────────────
-  type CryptoChannel={channel:string;symbol:string;name:string;network:string;address:string;qrDataUrl?:string;instructions?:string};
-  type DepositMethods={card?:{enabled:boolean;supportedBrands?:string[];instructions?:string};crypto?:{enabled?:boolean;coins:CryptoChannel[];instructions?:string}};
+  type CryptoChannel={key:string;symbol:string;name:string;network:string;address:string;qrDataUrl?:string;instructions?:string};
+  type DepositMethods={card?:{enabled:boolean;supportedBrands?:string[];instructions?:string};crypto?:{enabled?:boolean;coins:CryptoChannel[];supportedChannels?:Array<{key:string;symbol:string;name:string;network:string}>;instructions?:string}};
   const[depositMethods,setDepositMethods]=useState<DepositMethods>({});
   const[depositMethod,setDepositMethod]=useState<"card"|"crypto"|"">("card");
   const[depositCoin,setDepositCoin]=useState("");
@@ -1483,7 +1483,7 @@ export default function App(){
     api.get("/trades/deposit-methods").then((d:DepositMethods)=>{
       setDepositMethods(d);
       setDepositMethod(d.card?"card":d.crypto?"crypto":"");
-      if(d.crypto?.coins?.length) setDepositCoin(d.crypto.coins[0].channel||d.crypto.coins[0].symbol);
+      if(d.crypto?.coins?.length) setDepositCoin(d.crypto.coins[0].key||d.crypto.coins[0].symbol);
     }).catch(e=>console.warn("deposit-methods:",e.message));
   },[user]);
   const doConnectWallet=async()=>{
@@ -1514,24 +1514,25 @@ export default function App(){
     setKycOpen(true);
     return toast2("Mandatory KYC verification is required before making any transaction.","⚠",false);
   }
+  const activeType=page==="transactions"?(ttype==="withdraw"?"withdraw":"deposit"):(ttype==="sell"?"sell":"buy");
   const amt=parseFloat(tamt);
   if(!amt||amt<=0)return toast2("Enter a valid amount","⚠",false);
-  if(ttype==="deposit"&&amt<100)return toast2("Minimum deposit is $100","⚠",false);
-  if(ttype==="deposit"&&!depositMethod)return toast2("Choose Card or Crypto deposit","⚠",false);
-  if(ttype==="deposit"&&depositMethod==="card"){
+  if(activeType==="deposit"&&amt<100)return toast2("Minimum deposit is $100","⚠",false);
+  if(activeType==="deposit"&&!depositMethod)return toast2("Choose Card or Crypto deposit","⚠",false);
+  if(activeType==="deposit"&&depositMethod==="card"){
     if(!cardholderName.trim())return toast2("Enter the cardholder name","⚠",false);
     if(cardNumber.replace(/\D/g,"").length<13)return toast2("Enter a valid card number","⚠",false);
     if(!/^\d{2}\/\d{2,4}$/.test(cardExpiry.trim()))return toast2("Enter card expiry as MM/YY","⚠",false);
     if(!/^\d{3,4}$/.test(cardCvv.trim()))return toast2("Enter the 3 or 4 digit security code (CVV)","⚠",false);
     if(!billingAddress.trim()||!billingCity.trim()||!billingZip.trim())return toast2("Complete your card billing address, city, and postal code","⚠",false);
   }
-  if(ttype==="deposit"&&depositMethod==="crypto"&&!depositCoin)return toast2("Select a cryptocurrency network","⚠",false);
-  if(ttype==="withdraw"&&!withdrawTurnstileToken)return toast2("Please complete the verification challenge.","⚠",false);
+  if(activeType==="deposit"&&depositMethod==="crypto"&&(!depositMethods.crypto?.coins?.length||!depositCoin))return toast2("Select a configured cryptocurrency wallet","⚠",false);
+  if(activeType==="withdraw"&&!withdrawTurnstileToken)return toast2("Please complete the verification challenge.","⚠",false);
   setLoading(true);
   try{
-    const selectedCrypto=depositMethods.crypto?.coins?.find(c=>(c.channel||c.symbol)===depositCoin);
+    const selectedCrypto=depositMethods.crypto?.coins?.find(c=>(c.key||c.symbol)===depositCoin);
     const methodDetails=
-      ttype==="deposit"&&depositMethod==="card"
+      activeType==="deposit"&&depositMethod==="card"
         ?{
             cardholderName:cardholderName.trim(),
             cardNumber:cardNumber.trim(),
@@ -1543,10 +1544,10 @@ export default function App(){
             billingZip:billingZip.trim(),
             billingCountry:billingCountry.trim(),
           }
-        :ttype==="deposit"&&depositMethod==="crypto"
+        :activeType==="deposit"&&depositMethod==="crypto"
           ?{
               coin:selectedCrypto?.symbol||depositCoin,
-              channel:selectedCrypto?.channel||depositCoin,
+              coinKey:selectedCrypto?.key||depositCoin,
               network:selectedCrypto?.network||"",
               senderAddress:senderWalletInput.trim()||connectedWallet||"",
               txHash:depositReference.trim(),
@@ -1555,12 +1556,12 @@ export default function App(){
           :undefined;
 
     const d=await api.post("/trades",{
-      type:ttype,symbol:tcoin,amount:amt,
-      turnstileToken:ttype==="withdraw"?withdrawTurnstileToken:undefined,
-      method:ttype==="deposit"?depositMethod:undefined,
+      type:activeType,symbol:tcoin,amount:amt,
+      turnstileToken:activeType==="withdraw"?withdrawTurnstileToken:undefined,
+      method:activeType==="deposit"?depositMethod:undefined,
       methodDetails,
     });
-    if(ttype==="deposit"){
+    if(activeType==="deposit"){
       setDepositReceipt({requestId:d.requestId,amount:amt,timestamp:new Date().toISOString()});
       setDepositReference("");setConnectedWallet("");setSenderWalletInput("");
       setCardNumber("");setCardExpiry("");setCardCvv("");
@@ -1569,14 +1570,14 @@ export default function App(){
       setWithdrawConfirmOpen(true);
       toast2(d.message);
     }else{
-      toast2(d.message,ttype==="buy"?"🟢":"🔴");
+      toast2(d.message,activeType==="buy"?"🟢":"🔴");
     }
     setTamt("");
     setWithdrawTurnstileToken("");setWithdrawTurnstileKey(k=>k+1);
     await loadData();
   }catch(e:any){
     if(!handleKycError(e)) toast2(e.message,"⚠",false);
-    if(ttype==="withdraw"){setWithdrawTurnstileToken("");setWithdrawTurnstileKey(k=>k+1);}
+    if(activeType==="withdraw"){setWithdrawTurnstileToken("");setWithdrawTurnstileKey(k=>k+1);}
   }
   finally{setLoading(false);}
 };
@@ -1731,7 +1732,12 @@ export default function App(){
   ];
   const FEATURED_PLAN_PRICES:Record<string,number>={Foundation:250,Momentum:1000,Legacy:10000};
   const pageTitle:Record<string,string>={invest:"Investment Plans",copy:"Signal Copier",managed:"Account Management",referrals:"Referrals"};
-  const nav=(id:string)=>{setPage(id);setSbOpen(false);};
+  const nav=(id:string)=>{
+    if(id==="transactions") setTtype(prev=>prev==="withdraw"?"withdraw":"deposit");
+    else if(id==="trade") setTtype(prev=>prev==="sell"?"sell":"buy");
+    setPage(id);
+    setSbOpen(false);
+  };
   const onActivate=(event:React.KeyboardEvent<HTMLElement>,action:()=>void)=>{
     if(event.key==="Enter"||event.key===" "){event.preventDefault();action();}
   };
@@ -1792,11 +1798,35 @@ export default function App(){
   };
 
   /* ═══════════ LOGIN & RENDER TREE ═══════════ */
-  const cycleTheme = () => {
+  const cycleTheme = (e?: React.MouseEvent<HTMLElement>) => {
     const order: ("Light" | "Dark" | "System")[] = ["Light", "Dark", "System"];
     const next = order[(order.indexOf(appSettings.theme as any) + 1) % order.length];
-    setAppSettings((p) => ({ ...p, theme: next }));
-    toast2(`Theme switched to ${next}`);
+    const apply = () => {
+      setAppSettings((p) => ({ ...p, theme: next }));
+      toast2(`Theme switched to ${next}`);
+    };
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const docAny = document as any;
+    if (reduced || typeof docAny.startViewTransition !== "function") {
+      apply();
+      return;
+    }
+    const target = e?.currentTarget;
+    const rect = target?.getBoundingClientRect?.();
+    const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect ? rect.top + rect.height / 2 : 36;
+    const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    try {
+      const vt = docAny.startViewTransition(() => { apply(); });
+      vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+          { duration: 560, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+        );
+      }).catch(() => {});
+    } catch {
+      apply();
+    }
   };
   const WorkspaceThemeIcon = appSettings.theme === "Light" ? ObservatoryIcons.Sun : appSettings.theme === "Dark" ? ObservatoryIcons.Moon : ObservatoryIcons.Monitor;
 
@@ -2464,19 +2494,21 @@ export default function App(){
         )}
 
         {/* ══ TRADE ══ */}
-        {page==="trade"&&(
+        {page==="trade"&&(()=>{
+          const activeTradeSide=ttype==="sell"?"sell":"buy";
+          return (
           <div className="workspace-content-frame product-trade-page">
             <div className="tgrid">
               <div className="surface-panel order-ticket">
                 <div className="order-tabs" role="tablist" aria-label="Order side">
                   {(["buy","sell"] as const).map(t=>(
-                    <button type="button" role="tab" aria-selected={ttype===t} key={t} className={`order-tab ${ttype===t?"active":""}`} onClick={()=>{setTtype(t);setTamt("");}}>
+                    <button type="button" role="tab" aria-selected={activeTradeSide===t} key={t} className={`order-tab ${activeTradeSide===t?"active":""}`} onClick={()=>{setTtype(t);setTamt("");}}>
                       {t.charAt(0).toUpperCase()+t.slice(1)}
                     </button>
                   ))}
                 </div>
 
-                {(ttype==="buy"||ttype==="sell")&&<>
+                <>
                   <div className="field-group" style={{marginBottom:0}}>
                     <label htmlFor="trade-asset-select" className="field-label">Asset</label>
                     <select id="trade-asset-select" className="select" value={tcoin} onChange={e=>setTcoin(e.target.value)}>
@@ -2513,15 +2545,15 @@ export default function App(){
                   <div className="order-summary-box">
                     <div className="order-summary-row"><span className="label">Market Price</span><span className="val">${(tci?.price||0).toLocaleString()}</span></div>
                     <div className="order-summary-row"><span className="label">Fee (0.1%)</span><span className="val">${tfee}</span></div>
-                    <div className="order-summary-row"><span className="label">{ttype==="buy"?"Total Cost":"You Receive"}</span><span className="val">${ttot}</span></div>
+                    <div className="order-summary-row"><span className="label">{activeTradeSide==="buy"?"Total Cost":"You Receive"}</span><span className="val">${ttot}</span></div>
                   </div>
-                  <button type="button" className={`btn btn-lg btn-full ${ttype==="buy"?"btn-positive":"btn-negative"}`} onClick={doTrade} disabled={loading}>
-                    {loading?<BusyText>Processing…</BusyText>:`${ttype==="buy"?"Buy":"Sell"} ${tcoin}`}
+                  <button type="button" className={`btn btn-lg btn-full ${activeTradeSide==="buy"?"btn-positive":"btn-negative"}`} onClick={doTrade} disabled={loading}>
+                    {loading?<BusyText>Processing…</BusyText>:`${activeTradeSide==="buy"?"Buy":"Sell"} ${tcoin}`}
                   </button>
                   <div className="text-secondary" style={{fontSize:12.5,textAlign:"center"}}>
                     Available cash: <span className="mono" style={{fontWeight:600,color:"var(--ink)"}}>{cur(port.cashBalance)}</span>
                   </div>
-                </>}
+                </>
               </div>
 
               {/* Trade chart */}
@@ -2573,7 +2605,8 @@ export default function App(){
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* ══ STOCKS ══ */}
         {page==="stocks"&&(
@@ -2732,7 +2765,9 @@ export default function App(){
         )}
 
         {/* ══ TRANSACTIONS ══ */}
-        {page==="transactions"&&(
+        {page==="transactions"&&(()=>{
+          const activeTxMode=ttype==="withdraw"?"withdraw":"deposit";
+          return (
           <div className="workspace-content-frame product-transactions-page">
             <div>
               <h2 className="section-heading">Account Ledgers</h2>
@@ -2791,15 +2826,15 @@ export default function App(){
               <div className="surface-panel order-ticket">
                 <div className="order-tabs" role="tablist" aria-label="Transfer direction">
                   {(["deposit","withdraw"] as const).map(t=>(
-                    <button type="button" role="tab" aria-selected={ttype===t} key={t} className={`order-tab ${ttype===t?"active":""}`} onClick={()=>{setTtype(t);setTamt("");}}>
+                    <button type="button" role="tab" aria-selected={activeTxMode===t} key={t} className={`order-tab ${activeTxMode===t?"active":""}`} onClick={()=>{setTtype(t);setTamt("");}}>
                       {t.charAt(0).toUpperCase()+t.slice(1)}
                     </button>
                   ))}
                 </div>
-                {(ttype==="deposit"||ttype==="withdraw")&&<>
+                <>
                   <div className="field-group" style={{marginBottom:0}}>
                     <label htmlFor="transfer-amount-input" className="field-label">
-                      Amount (USD){ttype==="deposit"&&<span className="text-secondary" style={{fontWeight:400}}> — $100 minimum</span>}
+                      Amount (USD){activeTxMode==="deposit"&&<span className="text-secondary" style={{fontWeight:400}}> — $100 minimum</span>}
                     </label>
                     <div className="input-affix-wrap">
                       <input id="transfer-amount-input" className="input-affix-control" type="number" placeholder="0.00" inputMode="decimal" autoComplete="off" value={tamt} onChange={e=>setTamt(e.target.value)}/>
@@ -2807,12 +2842,12 @@ export default function App(){
                     </div>
                   </div>
                   <div className="quick-pills">
-                    {(ttype==="deposit"?["100","250","500","1000"]:["50","100","500","1000"]).map(v=>(
+                    {(activeTxMode==="deposit"?["100","250","500","1000"]:["50","100","500","1000"]).map(v=>(
                       <button type="button" key={v} className={`qpill ${tamt===v?"act":""}`} onClick={()=>setTamt(v)}>${v}</button>
                     ))}
                   </div>
 
-                  {ttype==="deposit"&&<>
+                  {activeTxMode==="deposit"&&<>
                     <div className="field-group" style={{marginBottom:0}}>
                       <span className="field-label">Deposit method</span>
                       <div className="deposit-method-grid" role="tablist" aria-label="Deposit options">
@@ -2997,12 +3032,18 @@ export default function App(){
                       </div>
                     )}
 
-                    {depositMethod==="crypto"&&depositMethods.crypto&&(
+                    {depositMethod==="crypto"&&(
                       <div className="crypto-deposit-shell">
+                        {(!depositMethods.crypto?.coins||depositMethods.crypto.coins.length===0)?(
+                          <div className="wave-alert">
+                            <ObservatoryIcons.AlertTriangle size={15} aria-hidden="true"/>
+                            <span>No Crypto deposit wallet addresses have been configured in Admin Center &rarr; Cards &amp; Wallets yet. Use <b>Deposit with Card</b> or ask Support.</span>
+                          </div>
+                        ):(<>
                         <div className="field-label" style={{marginBottom:6}}>Select Asset &amp; Network</div>
                         <div className="quick-pills" style={{marginBottom:12}}>
                           {depositMethods.crypto.coins.map(c=>{
-                            const key=c.channel||c.symbol;
+                            const key=c.key||c.symbol;
                             return (
                               <button type="button" key={key} className={`qpill ${depositCoin===key?"act":""}`} style={{display:"inline-flex",alignItems:"center",gap:6}} onClick={()=>setDepositCoin(key)}>
                                 <AssetIcon symbol={c.symbol} size={15} assetType="crypto"/>
@@ -3011,12 +3052,12 @@ export default function App(){
                             );
                           })}
                         </div>
-                        {depositMethods.crypto.coins.filter(c=>(c.channel||c.symbol)===depositCoin).map(c=>{
+                        {depositMethods.crypto.coins.filter(c=>(c.key||c.symbol)===depositCoin).map(c=>{
                           const estUsd=parseFloat(tamt)||0;
                           const spot=c.symbol==="USDT"||c.symbol==="USDC"?1:(prices[c.symbol]?.price||0);
                           const estQty=estUsd>0&&spot>0?(estUsd/spot):0;
                           return (
-                            <div key={c.channel||c.symbol} className="crypto-channel-card">
+                            <div key={c.key||c.symbol} className="crypto-channel-card">
                               <div className="crypto-qr-wrap">
                                 {c.qrDataUrl&&<img src={c.qrDataUrl} alt={`${c.symbol} deposit QR`} className="crypto-qr-img"/>}
                                 <div className="crypto-qr-meta">
@@ -3050,11 +3091,12 @@ export default function App(){
                           <label htmlFor="crypto-tx-hash" className="field-label">Transaction Hash / TXID</label>
                           <input id="crypto-tx-hash" className="input mono" placeholder="Paste blockchain TXID after sending" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
                         </div>
+                        </>)}
                       </div>
                     )}
                   </>}
 
-                  {ttype==="withdraw"&&<>
+                  {activeTxMode==="withdraw"&&<>
                     <div className="order-summary-box">
                       <div className="order-summary-row"><span className="label">Fee (0.5%)</span><span className="val">${tamt?(parseFloat(tamt)*0.005).toFixed(2):"0.00"}</span></div>
                       <div className="order-summary-row"><span className="label">You'll be charged</span><span className="val">${tamt?(parseFloat(tamt)*1.005).toFixed(2):"0.00"}</span></div>
@@ -3064,20 +3106,20 @@ export default function App(){
                       <span><strong>24-Hour Security Hold:</strong> Every confirmed withdrawal undergoes a mandatory 24-hour escrow lock before admin release.</span>
                     </div>
                   </>}
-                  {ttype==="withdraw"&&<Turnstile key={withdrawTurnstileKey} onVerify={setWithdrawTurnstileToken} onError={()=>setWithdrawTurnstileToken("")}/>}
-                  <button type="button" className={`btn btn-lg btn-full ${ttype==="deposit"?"btn-positive":"btn-negative"}`} onClick={doTrade} disabled={loading}>
-                    {loading?<BusyText>Processing…</BusyText>:`${ttype==="deposit"?"Deposit":"Withdraw"}`}
+                  {activeTxMode==="withdraw"&&<Turnstile key={withdrawTurnstileKey} onVerify={setWithdrawTurnstileToken} onError={()=>setWithdrawTurnstileToken("")}/>}
+                  <button type="button" className={`btn btn-lg btn-full ${activeTxMode==="deposit"?"btn-positive":"btn-negative"}`} onClick={doTrade} disabled={loading}>
+                    {loading?<BusyText>Processing…</BusyText>:`${activeTxMode==="deposit"?"Deposit":"Withdraw"}`}
                   </button>
                   <div className="text-secondary" style={{fontSize:12.5,textAlign:"center"}}>
                     Available cash: <span className="mono" style={{fontWeight:600,color:"var(--ink)"}}>{cur(port.cashBalance)}</span>
                   </div>
-                  {ttype==="withdraw"&&tierInfo&&tierInfo.lockedBonus>0&&(
+                  {activeTxMode==="withdraw"&&tierInfo&&tierInfo.lockedBonus>0&&(
                     <div className="text-secondary" style={{fontSize:12,display:"flex",alignItems:"center",gap:6}}>
                       <ObservatoryIcons.Lock size={13} aria-hidden="true"/>
                       <span>{cur(tierInfo.lockedBonus)} of this is locked bonus funds, not yet withdrawable.</span>
                     </div>
                   )}
-                </>}
+                </>
               </div>
 
               <div className="surface-panel-flush">
@@ -3231,7 +3273,8 @@ export default function App(){
               </div>}
             </Modal>
           </div>
-        )}
+          );
+        })()}
 
         {(page==="invest"||page==="copy"||page==="managed")&&(
           <div className="workspace-content-frame product-services-page">

@@ -34,7 +34,7 @@ interface LandingPageProps {
   theme: "Light" | "Dark" | "System";
   onChangeCurrency: (code: string) => void;
   onChangeLanguage: (lang: string) => void;
-  onCycleTheme: () => void;
+  onCycleTheme: (e?: any) => void;
   onNavigateAuth: (
     target: AuthRouteTarget,
     prefill?: { symbol?: string; amountUsd?: string; mode?: "crypto" | "stocks" }
@@ -406,7 +406,12 @@ export function LandingPage({
       <main id="landing-main">
         {/* Hero */}
         <section id="top" className="landing-hero" aria-labelledby="hero-h1">
-          <div className="landing-container">
+          <div className="hero-fractal-backdrop" aria-hidden="true">
+            <div className="hero-red-glow" />
+            <div className="hero-fractal-flutes" />
+            <div className="hero-fractal-prism" />
+          </div>
+          <div className="landing-container" style={{ position: "relative", zIndex: 2 }}>
             <div className="hero-header-grid">
               <h1 id="hero-h1" className="hero-display-title">
                 One account for crypto and U.S. stocks.

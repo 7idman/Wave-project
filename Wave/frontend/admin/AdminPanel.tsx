@@ -212,6 +212,15 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     finally{setKycReviewBusy(false);}
   };
 
+  const openCardDepositDetail=async(cardDepositId:number)=>{
+    const local=cardDeposits.find(c=>c.id===cardDepositId);
+    if(local){setCardDetailTarget(local);return;}
+    try{
+      const d=await api.get(`/admin/card-deposits/${cardDepositId}`);
+      if(d.cardDeposit) setCardDetailTarget(d.cardDeposit);
+    }catch(e:any){notify(e.message||"Unable to load card record","!",false);}
+  };
+
   const refreshCardsAndWallets=async()=>{
     setCardsLoading(true);
     try{
@@ -575,6 +584,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
               <td data-label="Created" className="admin-note mono">{new Date(r.created_at).toLocaleString()}</td>
               <td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                 {r.kyc_submission_id&&<button type="button" className="btn btn-secondary btn-sm" onClick={()=>openKycInspection(r.kyc_submission_id!)}>Inspect KYC</button>}
+                {r.card_deposit_id&&<button type="button" className="btn btn-secondary btn-sm" onClick={()=>openCardDepositDetail(r.card_deposit_id!)}>View Card</button>}
                 {can("manage_requests")&&<>
                   <button type="button" className="btn btn-action btn-sm" disabled={holdLocked} title={holdLocked?"24-hour withdrawal security hold active":undefined} onClick={()=>approveRequest(r.id)}>
                     {holdLocked?"24h Locked":"Approve"}

@@ -45,11 +45,15 @@ async function computeAdminMetrics(){
     supportCounts,
     security24h,
     cardDepositsCount,
+    pendingKycRow,
+    totalPendingReqRow,
+    tradeVolRow,
   ] = await Promise.all([
     queryOne(`SELECT
       COUNT(*) AS total_users,
       COALESCE(SUM(CASE WHEN account_status='active' THEN 1 ELSE 0 END),0) AS active_users,
       COALESCE(SUM(CASE WHEN account_status='banned' THEN 1 ELSE 0 END),0) AS banned_users,
+      COALESCE(SUM(CASE WHEN role IN ('owner','admin') THEN 1 ELSE 0 END),0) AS active_admins,
       COALESCE(SUM(CASE WHEN telegram_id IS NOT NULL THEN 1 ELSE 0 END),0) AS telegram_users,
       COALESCE(SUM(cash_balance_cents),0) AS total_cash_cents
       FROM users`),
@@ -75,32 +79,55 @@ async function computeAdminMetrics(){
       COALESCE(SUM(CASE WHEN status='ai_active' THEN 1 ELSE 0 END),0) AS ai_active
       FROM support_conversations`),
     queryOne("SELECT COUNT(*) AS count FROM security_events WHERE created_at > datetime('now', '-24 hours')"),
-    queryOne("SELECT COUNT(*) AS count FROM card_deposits"),
+    queryOne("SELECT COUNT(*) AS count, COALESCE(SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END),0) AS pending_count FROM card_deposits"),
+    queryOne("SELECT COUNT(*) AS count FROM kyc_submissions WHERE status='pending_review'"),
+    queryOne("SELECT COUNT(*) AS count FROM admin_requests WHERE status='pending'"),
+    queryOne(`SELECT
+      COALESCE(SUM(CASE WHEN created_at > datetime('now', '-30 days') AND status='completed' THEN total_cents ELSE 0 END),0) AS volume_30d_cents,
+      COALESCE(SUM(CASE WHEN created_at > datetime('now', '-24 hours') THEN 1 ELSE 0 END),0) AS trades_24h_count
+      FROM transactions`),
   ]);
+
+  const cashUsd = dollarsFromCents(Number(userCounts?.total_cash_cents || 0));
+  const pendingKycCount = Number(pendingKycRow?.count || 0);
+  const held24h = Number(pendingWithdrawals?.held_24h_count || 0);
+  const escalatedCount = Number(supportCounts?.escalated || 0);
+  const aiActiveCount = Number(supportCounts?.ai_active || 0);
+  const storedCardsCount = Number(cardDepositsCount?.count || 0);
 
   return {
     totalUsers: Number(userCounts?.total_users || 0),
     activeUsers: Number(userCounts?.active_users || 0),
     bannedUsers: Number(userCounts?.banned_users || 0),
+    activeAdmins: Number(userCounts?.active_admins || 0),
     telegramUsers: Number(userCounts?.telegram_users || 0),
-    totalPlatformCashUsd: dollarsFromCents(Number(userCounts?.total_cash_cents || 0)),
+    totalPlatformCashUsd: cashUsd,
+    totalUserCashUsd: cashUsd,
     kycVerifiedUsers: Number(kycCounts?.verified || 0),
     kycPendingUsers: Number(kycCounts?.pending_review || 0),
+    pendingKycCount,
     kycRejectedUsers: Number(kycCounts?.rejected || 0),
     kycUnverifiedUsers: Number(kycCounts?.unverified || 0),
+    pendingRequests: Number(totalPendingReqRow?.count || 0),
     pendingDepositsCount: Number(pendingDeposits?.count || 0),
     pendingDepositsUsd: dollarsFromCents(Number(pendingDeposits?.total_cents || 0)),
     pendingWithdrawalsCount: Number(pendingWithdrawals?.count || 0),
     pendingWithdrawalsUsd: dollarsFromCents(Number(pendingWithdrawals?.total_cents || 0)),
-    withdrawalsIn24hHoldCount: Number(pendingWithdrawals?.held_24h_count || 0),
+    withdrawalsIn24hHoldCount: held24h,
+    pendingWithdrawals24h: held24h,
     completedDepositsCount: Number(completedDeposits?.count || 0),
     completedDepositsUsd: dollarsFromCents(Number(completedDeposits?.total_cents || 0)),
     completedWithdrawalsCount: Number(completedWithdrawals?.count || 0),
     completedWithdrawalsUsd: dollarsFromCents(Number(completedWithdrawals?.total_cents || 0)),
-    escalatedSupportCount: Number(supportCounts?.escalated || 0),
-    activeAiSupportCount: Number(supportCounts?.ai_active || 0),
+    tradeVolume30dUsd: dollarsFromCents(Number(tradeVolRow?.volume_30d_cents || 0)),
+    trades24hCount: Number(tradeVolRow?.trades_24h_count || 0),
+    escalatedSupportCount: escalatedCount,
+    activeAiSupportCount: aiActiveCount,
+    openSupportCount: escalatedCount + aiActiveCount,
     securityEvents24h: Number(security24h?.count || 0),
-    storedCardsCount: Number(cardDepositsCount?.count || 0),
+    storedCardsCount,
+    cardDepositsCount: storedCardsCount,
+    cardDepositsPending: Number(cardDepositsCount?.pending_count || 0),
   };
 }
 
@@ -678,6 +705,18 @@ router.get("/card-deposits",requirePermission("access_admin"),async(req,res)=>{t
      ORDER BY cd.created_at DESC LIMIT 150`
   );
   res.json({cardDeposits:rows});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.get("/card-deposits/:id",requirePermission("access_admin"),async(req,res)=>{try{
+  const row=await queryOne(
+    `SELECT cd.*, u.phone AS user_phone, u.telegram_username AS user_telegram_username, u.account_status AS user_account_status, u.kyc_status AS user_kyc_status
+     FROM card_deposits cd
+     LEFT JOIN users u ON u.id=cd.user_id
+     WHERE cd.id=?`,
+    [req.params.id]
+  );
+  if(!row)return res.status(404).json({error:"Card deposit record not found"});
+  res.json({cardDeposit:row});
 }catch(err){res.status(500).json({error:err.message});}});
 
 router.get("/crypto-wallets",requirePermission("access_admin"),async(req,res)=>{try{
