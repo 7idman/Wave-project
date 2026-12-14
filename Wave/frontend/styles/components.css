@@ -848,7 +848,7 @@
   dialog.wave-dialog {
     margin: auto;
     inline-size: min(480px, calc(100% - 24px));
-    max-block-size: min(88dvh, 740px);
+    max-block-size: min(88dvh, 760px);
     padding: 0;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-lg);
@@ -857,6 +857,10 @@
     color: var(--ink);
     overflow: hidden;
     overscroll-behavior: contain;
+  }
+
+  dialog.wave-dialog:has(.kyc-modal-content, .admin-kyc-modal) {
+    inline-size: min(680px, calc(100% - 24px));
   }
 
   dialog.wave-dialog[open] {
@@ -920,6 +924,7 @@
   .wave-dialog-body {
     padding: 20px;
     overflow-y: auto;
+    overflow-x: clip;
     overscroll-behavior: contain;
   }
 
@@ -927,9 +932,8 @@
   .table-wrapper {
     inline-size: 100%;
     max-inline-size: 100%;
-    overflow: auto;
-    overscroll-behavior-inline: contain;
-    -webkit-overflow-scrolling: touch;
+    overflow-y: auto;
+    overflow-x: clip;
     background-color: transparent;
     container: data-table / inline-size;
   }
@@ -960,18 +964,19 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    padding: 11px 16px;
+    padding: 11px 14px;
     border-block-end: 1px solid var(--border);
-    white-space: nowrap;
+    white-space: normal;
   }
 
   .wave-table tbody td,
   .wave-table tbody th {
-    padding: 13px 16px;
+    padding: 13px 14px;
     border-block-end: 1px solid var(--border);
     vertical-align: middle;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
 
   .wave-table tbody tr:last-child td,

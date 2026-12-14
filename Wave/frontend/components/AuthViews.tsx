@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Turnstile } from "./Turnstile";
 import { LegalDocumentView, type LegalDocKind } from "./LegalDocumentView";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
@@ -101,6 +101,81 @@ export interface AuthViewsProps {
   setRegTurnstileToken: (v: string) => void;
   regTurnstileKey: number;
   onSubmitRegister: () => void;
+  // Telegram Login + Mandatory Phone Verification Gate
+  telegramEnabled?: boolean;
+  telegramBotUsername?: string;
+  onTelegramAuth?: (tgPayload: Record<string, unknown>) => void;
+  pendingTelegramToken?: string | null;
+  pendingTelegramPreview?: { name?: string; username?: string } | null;
+  tgPhoneCountry?: string;
+  setTgPhoneCountry?: (v: string) => void;
+  tgPhone?: string;
+  setTgPhone?: (v: string) => void;
+  tgPhoneCode?: string;
+  setTgPhoneCode?: (v: string) => void;
+  tgPhoneChannel?: "sms" | "voice";
+  setTgPhoneChannel?: (v: "sms" | "voice") => void;
+  tgEmail?: string;
+  setTgEmail?: (v: string) => void;
+  tgPhoneCodeSent?: boolean;
+  tgPhoneBusy?: boolean;
+  onSendTelegramPhoneCode?: () => void;
+  onSubmitTelegramPhone?: () => void;
+  onCancelTelegramPhone?: () => void;
+}
+
+function TelegramLoginSection({
+  enabled,
+  botUsername,
+  onTelegramAuth,
+  onOAuthClick,
+}: {
+  enabled?: boolean;
+  botUsername?: string;
+  onTelegramAuth?: (tgPayload: Record<string, unknown>) => void;
+  onOAuthClick: (provider: string) => void;
+}) {
+  const widgetHostRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!enabled || !botUsername || !widgetHostRef.current) return;
+    const host = widgetHostRef.current;
+    host.innerHTML = "";
+    (window as any).__waveTelegramAuth = (user: Record<string, unknown>) => {
+      onTelegramAuth?.(user);
+    };
+    const script = document.createElement("script");
+    script.src = "https://telegram.org/js/telegram-widget.js?22";
+    script.async = true;
+    script.setAttribute("data-telegram-login", botUsername);
+    script.setAttribute("data-size", "large");
+    script.setAttribute("data-userpic", "false");
+    script.setAttribute("data-radius", "8");
+    script.setAttribute("data-request-access", "write");
+    script.setAttribute("data-onauth", "__waveTelegramAuth(user)");
+    host.appendChild(script);
+    return () => {
+      host.innerHTML = "";
+      delete (window as any).__waveTelegramAuth;
+    };
+  }, [enabled, botUsername, onTelegramAuth]);
+
+  return (
+    <div className="tg-auth-wrap">
+      {enabled && botUsername ? (
+        <div ref={widgetHostRef} className="tg-widget-slot" />
+      ) : (
+        <button
+          type="button"
+          className="btn btn-secondary btn-lg btn-full tg-fallback-btn"
+          onClick={() => onOAuthClick("Telegram")}
+        >
+          <ObservatoryIcons.Send size={15} aria-hidden="true" />
+          <span>Continue with Telegram</span>
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function AuthViews(p: AuthViewsProps) {
@@ -152,25 +227,25 @@ export function AuthViews(p: AuthViewsProps) {
 
           <h2 className="auth-aside-title">
             {isSignUp
-              ? "Invest in both markets from one account."
+              ? "Private, verified, and fast execution."
               : "Welcome back to Wave."}
           </h2>
           <p className="auth-aside-desc">
-            Manage your crypto and U.S. stock positions, set recurring investments, and keep your custody controls unified.
+            Zero-tracking privacy controls, mandatory encrypted KYC vault screening, and instant Card &amp; Crypto funding from one hardened ledger.
           </p>
 
           <div className="auth-aside-points">
             <div className="auth-aside-point">
               <ObservatoryIcons.ShieldCheck size={16} className="positive" aria-hidden="true" />
-              <span>TOTP authenticator 2FA and single-use backup codes</span>
+              <span>Stealth balance masking, TOTP 2FA &amp; Telegram Auth</span>
             </div>
             <div className="auth-aside-point">
               <ObservatoryIcons.Lock size={16} style={{ color: "var(--accent-text)" }} aria-hidden="true" />
-              <span>Dual verification required on outbound withdrawals</span>
+              <span>24-hour withdrawal security hold + mandatory phone OTP</span>
             </div>
             <div className="auth-aside-point">
-              <ObservatoryIcons.Monitor size={16} style={{ color: "var(--ink-2)" }} aria-hidden="true" />
-              <span>Instant trusted-session inspection and revocation</span>
+              <ObservatoryIcons.FileCheck2 size={16} style={{ color: "var(--ink-2)" }} aria-hidden="true" />
+              <span>AES-256-GCM KYC vault reviewed directly by compliance</span>
             </div>
           </div>
         </div>
@@ -418,7 +493,112 @@ export function AuthViews(p: AuthViewsProps) {
                 </div>
               )}
 
-              {!isSignUp ? (
+              {p.pendingTelegramToken ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    p.onSubmitTelegramPhone?.();
+                  }}
+                >
+                  <h1 className="auth-heading">Verify Your Phone Number</h1>
+                  <p className="auth-sub">
+                    Signed in via Telegram
+                    {p.pendingTelegramPreview?.username ? ` (@${p.pendingTelegramPreview.username})` : ""}. Wave requires SMS or Voice phone verification for every account before access.
+                  </p>
+
+                  <div className="field-group">
+                    <label htmlFor="tg-phone-country" className="field-label">
+                      Country Dial Code &amp; Phone Number
+                    </label>
+                    <div style={{ display: "grid", gridTemplateColumns: "minmax(115px, 135px) 1fr", gap: 8 }}>
+                      <select
+                        id="tg-phone-country"
+                        className="select"
+                        value={p.tgPhoneCountry || "US"}
+                        onChange={(e) => p.setTgPhoneCountry?.(e.target.value)}
+                      >
+                        {p.phoneCountries.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.code} ({c.dial})
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="tel"
+                        className="input"
+                        autoComplete="tel-national"
+                        placeholder="Phone number"
+                        value={p.tgPhone || ""}
+                        onChange={(e) => p.setTgPhone?.(e.target.value)}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="field-group">
+                    <label htmlFor="tg-opt-email" className="field-label">
+                      Recovery Email (Optional for alerts)
+                    </label>
+                    <input
+                      id="tg-opt-email"
+                      type="email"
+                      className="input"
+                      autoComplete="email"
+                      placeholder="you@domain.com"
+                      value={p.tgEmail || ""}
+                      onChange={(e) => p.setTgEmail?.(e.target.value)}
+                    />
+                  </div>
+
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={Boolean(p.tgPhoneBusy) || !(p.tgPhone || "").trim()}
+                      onClick={() => p.onSendTelegramPhoneCode?.()}
+                    >
+                      {p.tgPhoneBusy ? "Sending…" : p.tgPhoneCodeSent ? "Resend Code" : "Send Phone OTP"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => p.setTgPhoneChannel?.(p.tgPhoneChannel === "voice" ? "sms" : "voice")}
+                    >
+                      Via: {p.tgPhoneChannel === "voice" ? "Voice Call" : "SMS"}
+                    </button>
+                  </div>
+
+                  <div className="field-group">
+                    <label htmlFor="tg-phone-otp" className="field-label">
+                      6-Digit Verification Code
+                    </label>
+                    <input
+                      id="tg-phone-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      className="input mono"
+                      placeholder="000000"
+                      value={p.tgPhoneCode || ""}
+                      onChange={(e) => p.setTgPhoneCode?.(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <button type="submit" className="btn btn-primary btn-lg btn-full" disabled={Boolean(p.tgPhoneBusy)}>
+                    <span>{p.tgPhoneBusy ? "Verifying…" : "Complete Phone Verification"}</span>
+                    <ObservatoryIcons.ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-lg btn-full"
+                    style={{ marginTop: 10 }}
+                    onClick={() => p.onCancelTelegramPhone?.()}
+                  >
+                    Cancel Telegram Sign-In
+                  </button>
+                </form>
+              ) : !isSignUp ? (
                 p.pendingMfaToken ? (
                   <form
                     onSubmit={(e) => {
@@ -642,14 +822,22 @@ export function AuthViews(p: AuthViewsProps) {
 
                     <div className="auth-divider">or</div>
 
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-lg btn-full"
-                      onClick={() => p.onOAuthClick("Google")}
-                    >
-                      <ObservatoryIcons.Globe size={15} aria-hidden="true" />
-                      <span>Continue with Google</span>
-                    </button>
+                    <div className="auth-oauth-stack">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-lg btn-full"
+                        onClick={() => p.onOAuthClick("Google")}
+                      >
+                        <ObservatoryIcons.Globe size={15} aria-hidden="true" />
+                        <span>Continue with Google</span>
+                      </button>
+                      <TelegramLoginSection
+                        enabled={p.telegramEnabled}
+                        botUsername={p.telegramBotUsername}
+                        onTelegramAuth={p.onTelegramAuth}
+                        onOAuthClick={p.onOAuthClick}
+                      />
+                    </div>
                   </form>
                 )
               ) : (
@@ -968,6 +1156,24 @@ export function AuthViews(p: AuthViewsProps) {
                     <span>{p.loading ? "Creating account…" : "Create Wave Account"}</span>
                     <ObservatoryIcons.ArrowRight size={15} aria-hidden="true" />
                   </button>
+
+                  <div className="auth-divider">or instant sign-up</div>
+                  <div className="auth-oauth-stack">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-lg btn-full"
+                      onClick={() => p.onOAuthClick("Google")}
+                    >
+                      <ObservatoryIcons.Globe size={15} aria-hidden="true" />
+                      <span>Sign up with Google</span>
+                    </button>
+                    <TelegramLoginSection
+                      enabled={p.telegramEnabled}
+                      botUsername={p.telegramBotUsername}
+                      onTelegramAuth={p.onTelegramAuth}
+                      onOAuthClick={p.onOAuthClick}
+                    />
+                  </div>
                 </form>
               )}
             </>

@@ -30,6 +30,8 @@ import { NotificationsPage } from "./pages/NotificationsPage";
 import { StockLogo } from "./components/StockLogo";
 import { LiveTickerStrip, type TickerItemConfig } from "./components/LiveTickerStrip";
 import { useWorkspaceMotion } from "./components/MotionPrimitives";
+import { KycVerificationModal, type KycStatusSummary } from "./components/KycVerificationModal";
+import { SupportChatWidget } from "./components/SupportChatWidget";
 
 const AdminPanel=lazy(()=>import("./admin/AdminPanel"));
 
@@ -101,11 +103,30 @@ export default function App(){
       const nm=u.name||"User";
       const initials=nm.trim().split(/\s+/).map((w:string)=>w[0]||"").join("").slice(0,2).toUpperCase()||"U";
       setAccountLoading(true);
-      setUser({id:u.id,name:nm,email:u.email,initials,phone:u.phone||undefined,avatarUrl:u.avatarUrl||undefined,role:u.role,permissions:u.permissions,totpEnabled:u.totpEnabled,phoneVerified:u.phoneVerified,kycIdStatus:u.kycIdStatus,kycAddrStatus:u.kycAddrStatus});
+      setUser({
+        id:u.id,
+        name:nm,
+        email:u.email,
+        initials,
+        phone:u.phone||undefined,
+        avatarUrl:u.avatarUrl||undefined,
+        role:u.role,
+        permissions:u.permissions,
+        totpEnabled:u.totpEnabled,
+        phoneVerified:u.phoneVerified,
+        kycStatus:u.kycStatus,
+        kycIdStatus:u.kycIdStatus,
+        kycAddrStatus:u.kycAddrStatus,
+        kycSubmittedAt:u.kycSubmittedAt||null,
+        kycReviewedAt:u.kycReviewedAt||null,
+        kycRejectionReason:u.kycRejectionReason||null,
+        telegramId:u.telegramId||null,
+        telegramUsername:u.telegramUsername||null,
+      });
       setKycStatus({
         phone:u.phoneVerified||u.phone?"verified":"pending",
-        id:u.kycIdStatus==="approved"||u.kycIdStatus==="verified"?"verified":u.kycIdStatus||"pending",
-        address:u.kycAddrStatus==="approved"||u.kycAddrStatus==="verified"?"verified":u.kycAddrStatus||"pending",
+        id:u.kycStatus==="verified"||u.kycIdStatus==="approved"||u.kycIdStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycIdStatus||"pending",
+        address:u.kycStatus==="verified"||u.kycAddrStatus==="approved"||u.kycAddrStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycAddrStatus||"pending",
       });
       // right default currency one time only, and never again once the user (or this logic)
       // has set a currency, so it can never silently overwrite a manual choice.
@@ -415,8 +436,18 @@ export default function App(){
   // Modal state
   const[editOpen,setEditOpen]     =useState(false);
   const[phoneOpen,setPhoneOpen]   =useState(false);
-  const[idOpen,setIdOpen]         =useState(false);
-  const[addrOpen,setAddrOpen]     =useState(false);
+  const[kycOpen,setKycOpen]       =useState(false);
+  const[kycSummary,setKycSummary]=useState<KycStatusSummary|null>(null);
+  const[stealthMode,setStealthMode]=useState<boolean>(()=>{
+    try{return localStorage.getItem("wave_stealth_mode")==="1";}catch{return false;}
+  });
+  const toggleStealthMode=useCallback(()=>{
+    setStealthMode(prev=>{
+      const next=!prev;
+      try{localStorage.setItem("wave_stealth_mode",next?"1":"0");}catch{}
+      return next;
+    });
+  },[]);
   const[pwOpen,setPwOpen]         =useState(false);
   const[deleteOpen,setDeleteOpen] =useState(false);
   const[twoFASetupOpen,setTwoFASetupOpen]=useState(false);
@@ -435,17 +466,30 @@ export default function App(){
   const[phoneInput,setPhoneInput] =useState("");
   const[phoneStage,setPhoneStage] =useState<"enter"|"code">("enter");
   const[phoneCode,setPhoneCode]   =useState("");
-  const[idFile,setIdFile]         =useState<File|null>(null);
-  const[addrFile,setAddrFile]     =useState<File|null>(null);
   const[pwCurrent,setPwCurrent]   =useState("");
   const[pwNew,setPwNew]           =useState("");
   const[pwConfirm,setPwConfirm]   =useState("");
   const[kycStatus,setKycStatus]   =useState({phone:"pending",id:"pending",address:"pending"});
   const[deleteConfirm,setDeleteConfirm]=useState("");
 
+  // Telegram Login & Mandatory Phone Gate state
+  const[telegramConfig,setTelegramConfig]=useState<{enabled:boolean;botUsername:string}>({enabled:false,botUsername:""});
+  const[pendingTelegramToken,setPendingTelegramToken]=useState<string|null>(null);
+  const[pendingTelegramPreview,setPendingTelegramPreview]=useState<{name?:string;username?:string}|null>(null);
+  const[tgPhoneCountry,setTgPhoneCountry]=useState("US");
+  const[tgPhone,setTgPhone]=useState("");
+  const[tgPhoneCode,setTgPhoneCode]=useState("");
+  const[tgPhoneChannel,setTgPhoneChannel]=useState<"sms"|"voice">("sms");
+  const[tgEmail,setTgEmail]=useState("");
+  const[tgPhoneCodeSent,setTgPhoneCodeSent]=useState(false);
+  const[tgPhoneBusy,setTgPhoneBusy]=useState(false);
+  useEffect(()=>{
+    api.get("/auth/telegram/config").then((cfg:any)=>{
+      if(cfg) setTelegramConfig({enabled:Boolean(cfg.enabled),botUsername:String(cfg.botUsername||"")});
+    }).catch(()=>{});
+  },[]);
+
   const avatarInput=useRef<HTMLInputElement>(null);
-  const idInput    =useRef<HTMLInputElement>(null);
-  const addrInput  =useRef<HTMLInputElement>(null);
 
 
   /* Translation helper */
@@ -525,6 +569,7 @@ export default function App(){
     setPriceAlerts([]);
     setDepositReceipt(null);
     setTxDetail(null);
+    setKycSummary(null);
     setKycStatus({phone:"pending",id:"pending",address:"pending"});
   },[]);
 
@@ -607,13 +652,26 @@ export default function App(){
     })();
     return accountDataRequestRef.current;
   },[]);
+  const loadKycStatus=useCallback(async()=>{
+    try{
+      const k=await api.get("/kyc/status");
+      setKycSummary(k);
+      setKycStatus(prev=>({
+        ...prev,
+        id:k.kycStatus==="verified"?"verified":k.kycStatus==="pending_review"?"review":k.kycStatus==="rejected"?"rejected":"pending",
+        address:k.kycStatus==="verified"?"verified":k.kycStatus==="pending_review"?"review":k.kycStatus==="rejected"?"rejected":"pending",
+      }));
+      setUser(u=>u?{...u,kycStatus:k.kycStatus,kycIdStatus:k.kycIdStatus,kycAddrStatus:k.kycAddrStatus,kycRejectionReason:k.kycRejectionReason||null}:u);
+    }catch(e:any){console.warn("kyc status:",e.message);}
+  },[]);
   useEffect(()=>{
     if(!user) return;
     setAccountLoading(true);
     loadData().finally(()=>setAccountLoading(false));
+    loadKycStatus();
     api.get("/account/tier").then(setTierInfo).catch(e=>console.warn("tier:",e.message));
     if(!localStorage.getItem("wave_tour_seen")) setShowTour(true);
-  },[user,loadData]);
+  },[user,loadData,loadKycStatus]);
   // Keep account balances and transaction history current while the dashboard is open.
   useEffect(()=>{
     if(!user) return;
@@ -678,6 +736,10 @@ export default function App(){
   },[page,user]);
 
   const handleConnectStrategy=async(strategyId:number,strategyName:string)=>{
+    if((kycSummary?.kycStatus||user?.kycStatus)!=="verified"){
+      setKycOpen(true);
+      return toast2("Mandatory KYC verification is required before activating strategies.","⚠",false);
+    }
     setLoading(true);
     try{
       const d=await api.post(`/strategies/${strategyId}/subscribe`,{});
@@ -685,6 +747,7 @@ export default function App(){
       await Promise.all([loadCopiers(),loadData()]);
       return d;
     }catch(e:any){
+      if(e?.code==="KYC_REQUIRED") setKycOpen(true);
       toast2(e.message||`Unable to connect to ${strategyName}.`,"⚠",false);
       return null;
     }finally{
@@ -693,6 +756,10 @@ export default function App(){
   };
 
   const chargeCashBalance=async(label:string,amount:number)=>{
+    if((kycSummary?.kycStatus||user?.kycStatus)!=="verified"){
+      setKycOpen(true);
+      return toast2("Mandatory KYC verification is required before funding plans.","⚠",false);
+    }
     if(!Number.isFinite(amount)||amount<=0){
       toast2("Enter a valid amount","⚠",false);
       return null;
@@ -704,6 +771,7 @@ export default function App(){
       toast2(`${label} activated — $${Number(amount.toFixed(2)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} deducted from balance.`,"🟢");
       return d;
     }catch(e:any){
+      if(e?.code==="KYC_REQUIRED") setKycOpen(true);
       toast2(e.message||`Unable to activate ${label}.`,"⚠",false);
       return null;
     }finally{
@@ -749,11 +817,30 @@ export default function App(){
       const nm=u.name||email.split("@")[0]||"User";
       const initials=nm.trim().split(/\s+/).map((w:string)=>w[0]||"").join("").slice(0,2).toUpperCase()||"U";
       setAccountLoading(true);
-      setUser({id:u.id,name:nm,email:u.email,initials,phone:u.phone||undefined,avatarUrl:u.avatarUrl||undefined,role:u.role,permissions:u.permissions,totpEnabled:u.totpEnabled,phoneVerified:u.phoneVerified,kycIdStatus:u.kycIdStatus,kycAddrStatus:u.kycAddrStatus});
+      setUser({
+        id:u.id,
+        name:nm,
+        email:u.email,
+        initials,
+        phone:u.phone||undefined,
+        avatarUrl:u.avatarUrl||undefined,
+        role:u.role,
+        permissions:u.permissions,
+        totpEnabled:u.totpEnabled,
+        phoneVerified:u.phoneVerified,
+        kycStatus:u.kycStatus,
+        kycIdStatus:u.kycIdStatus,
+        kycAddrStatus:u.kycAddrStatus,
+        kycSubmittedAt:u.kycSubmittedAt||null,
+        kycReviewedAt:u.kycReviewedAt||null,
+        kycRejectionReason:u.kycRejectionReason||null,
+        telegramId:u.telegramId||null,
+        telegramUsername:u.telegramUsername||null,
+      });
       setKycStatus({
         phone:u.phoneVerified||u.phone?"verified":"pending",
-        id:u.kycIdStatus==="approved"||u.kycIdStatus==="verified"?"verified":u.kycIdStatus||"pending",
-        address:u.kycAddrStatus==="approved"||u.kycAddrStatus==="verified"?"verified":u.kycAddrStatus||"pending",
+        id:u.kycStatus==="verified"||u.kycIdStatus==="approved"||u.kycIdStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycIdStatus||"pending",
+        address:u.kycStatus==="verified"||u.kycAddrStatus==="approved"||u.kycAddrStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycAddrStatus||"pending",
       });
       if(u.country&&!localStorage.getItem("wave_currency_auto")){
         setAppSettings(p=>({...p,currency:currencyForCountry(u.country)}));
@@ -827,7 +914,33 @@ export default function App(){
     const nm=u.name||email.split("@")[0]||"User";
     const initials=nm.trim().split(/\s+/).map((w:string)=>w[0]||"").join("").slice(0,2).toUpperCase()||"U";
     setAccountLoading(true);
-    setUser({id:u.id,name:nm,email:u.email,initials,phone:u.phone||undefined,avatarUrl:u.avatarUrl||undefined,role:u.role,permissions:u.permissions,totpEnabled:u.totpEnabled});
+    setUser({
+      id:u.id,
+      name:nm,
+      email:u.email,
+      initials,
+      phone:u.phone||undefined,
+      avatarUrl:u.avatarUrl||undefined,
+      role:u.role,
+      permissions:u.permissions,
+      totpEnabled:u.totpEnabled,
+      phoneVerified:u.phoneVerified,
+      kycStatus:u.kycStatus,
+      kycIdStatus:u.kycIdStatus,
+      kycAddrStatus:u.kycAddrStatus,
+      kycSubmittedAt:u.kycSubmittedAt||null,
+      kycReviewedAt:u.kycReviewedAt||null,
+      kycRejectionReason:u.kycRejectionReason||null,
+      telegramId:u.telegramId||null,
+      telegramUsername:u.telegramUsername||null,
+    });
+    setKycStatus({
+      phone:u.phoneVerified||u.phone?"verified":"pending",
+      id:u.kycStatus==="verified"||u.kycIdStatus==="approved"||u.kycIdStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycIdStatus||"pending",
+      address:u.kycStatus==="verified"||u.kycAddrStatus==="approved"||u.kycAddrStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycAddrStatus||"pending",
+    });
+    setPendingTelegramToken(null);
+    setPendingTelegramPreview(null);
     if(u.country&&!localStorage.getItem("wave_currency_auto")){
       setAppSettings(p=>({...p,currency:currencyForCountry(u.country)}));
       localStorage.setItem("wave_currency_auto","1");
@@ -1225,25 +1338,60 @@ export default function App(){
     finally{setLoading(false);}
   };
 
-  /* Submit ID */
-  const doSubmitID=async()=>{
-    if(!idFile)return toast2("Please select a file","⚠",false);
-    setLoading(true);
-    // Simulate upload — in prod you'd upload to S3 and send URL to backend
-    await new Promise(r=>setTimeout(r,1200));
-    setKycStatus(p=>({...p,id:"review"}));
-    setIdOpen(false);toast2("ID submitted for review",);
-    setLoading(false);
+  const handleTelegramAuth=async(tgPayload:Record<string,unknown>)=>{
+    setLoginErr("");setAuthNotice("");setLoading(true);
+    try{
+      const d=await api.post("/auth/telegram",tgPayload);
+      if(d.requiresPhoneVerification&&d.telegramToken){
+        setPendingTelegramToken(d.telegramToken);
+        setPendingTelegramPreview(d.userPreview||null);
+        setTgPhoneCode("");setTgPhoneCodeSent(false);
+        toast2("Verify your phone number to activate Telegram access.","ℹ");
+        return;
+      }
+      if(d.requires2FA){
+        setPending2FAToken(d.tempToken);
+        return;
+      }
+      finalizeLogin(d);
+    }catch(err:any){
+      setLoginErr(err.message||"Telegram authentication failed.");
+    }finally{setLoading(false);}
   };
-
-  /* Submit address */
-  const doSubmitAddr=async()=>{
-    if(!addrFile)return toast2("Please select a file","⚠",false);
-    setLoading(true);
-    await new Promise(r=>setTimeout(r,1200));
-    setKycStatus(p=>({...p,address:"review"}));
-    setAddrOpen(false);toast2("Address proof submitted",);
-    setLoading(false);
+  const sendTelegramPhoneCode=async()=>{
+    const dial=PHONE_COUNTRIES.find(c=>c.code===tgPhoneCountry)?.dial||"+1";
+    const fullPhone=tgPhone.trim().startsWith("+")?tgPhone.trim():`${dial}${tgPhone.trim().replace(/^0+/,"")}`;
+    if(fullPhone.replace(/\D/g,"").length<7) return setLoginErr("Enter a valid phone number.");
+    setLoginErr("");setTgPhoneBusy(true);
+    try{
+      await api.post("/phone/send-signup-code",{phone:fullPhone,channel:tgPhoneChannel});
+      setTgPhoneCodeSent(true);
+      toast2(`Verification code sent via ${tgPhoneChannel==="voice"?"call":"SMS"}`);
+    }catch(err:any){
+      setLoginErr(err.message||"Could not send verification code.");
+    }finally{setTgPhoneBusy(false);}
+  };
+  const submitTelegramPhone=async()=>{
+    if(!pendingTelegramToken) return;
+    const dial=PHONE_COUNTRIES.find(c=>c.code===tgPhoneCountry)?.dial||"+1";
+    const fullPhone=tgPhone.trim().startsWith("+")?tgPhone.trim():`${dial}${tgPhone.trim().replace(/^0+/,"")}`;
+    if(!tgPhoneCode.trim()) return setLoginErr("Enter the verification code sent to your phone.");
+    setLoginErr("");setTgPhoneBusy(true);
+    try{
+      const d=await api.post("/auth/telegram/complete-phone",{
+        telegramToken:pendingTelegramToken,
+        phone:fullPhone,
+        code:tgPhoneCode.trim(),
+        email:tgEmail.trim()||undefined,
+      });
+      setTgPhone("");setTgPhoneCode("");setTgEmail("");setTgPhoneCodeSent(false);
+      finalizeLogin(d);
+    }catch(err:any){
+      setLoginErr(err.message||"Phone verification failed.");
+    }finally{setTgPhoneBusy(false);}
+  };
+  const cancelTelegramPhone=()=>{
+    setPendingTelegramToken(null);setPendingTelegramPreview(null);setTgPhone("");setTgPhoneCode("");setTgPhoneCodeSent(false);setLoginErr("");
   };
 
   /* Change password */
@@ -1284,58 +1432,139 @@ export default function App(){
   const[withdrawConfirmCode,setWithdrawConfirmCode]=useState("");
   const[withdrawConfirmEmailCode,setWithdrawConfirmEmailCode]=useState("");
 
-  // ── Deposit methods ────────────────────────────────────────────────────
-  type DepositMethods={paypal?:{email:string;instructions:string};crypto?:{coins:{symbol:string;name:string;network:string;address:string}[]};bank_transfer?:{bankName:string;accountName:string;accountNumber:string;routingNumber:string;iban:string;swift:string;instructions:string}};
+  // ── Deposit methods (STRICTLY Card or Crypto) ──────────────────────────
+  type CryptoChannel={channel:string;symbol:string;name:string;network:string;address:string;qrDataUrl?:string;instructions?:string};
+  type DepositMethods={card?:{enabled:boolean;supportedBrands?:string[];instructions?:string};crypto?:{enabled?:boolean;coins:CryptoChannel[];instructions?:string}};
   const[depositMethods,setDepositMethods]=useState<DepositMethods>({});
-  const[depositMethod,setDepositMethod]=useState<"paypal"|"crypto"|"bank_transfer"|"">("");
+  const[depositMethod,setDepositMethod]=useState<"card"|"crypto"|"">("card");
   const[depositCoin,setDepositCoin]=useState("");
   const[depositReference,setDepositReference]=useState("");
+  const[senderWalletInput,setSenderWalletInput]=useState("");
   const[connectedWallet,setConnectedWallet]=useState("");
   const[walletConnecting,setWalletConnecting]=useState(false);
+
+  // Sleek Card Deposit form state (CVV validated on submit only, NEVER stored)
+  const[cardholderName,setCardholderName]=useState("");
+  const[cardNumber,setCardNumber]=useState("");
+  const[cardExpiry,setCardExpiry]=useState("");
+  const[cardCvv,setCardCvv]=useState("");
+  const[billingAddress,setBillingAddress]=useState("");
+  const[billingCity,setBillingCity]=useState("");
+  const[billingState,setBillingState]=useState("");
+  const[billingZip,setBillingZip]=useState("");
+  const[billingCountry,setBillingCountry]=useState("United States");
+
+  const detectCardBrand=(num:string)=>{
+    const digits=num.replace(/\D/g,"");
+    if(/^4/.test(digits)) return "Visa";
+    if(/^5[1-5]/.test(digits)||/^2(?:2[2-9][1-9]|[3-6]\d\d|7[01]\d|720)/.test(digits)) return "Mastercard";
+    if(/^3[47]/.test(digits)) return "Amex";
+    if(/^6(?:011|5)/.test(digits)) return "Discover";
+    return "Card";
+  };
+  const formatCardNumberInput=(raw:string)=>{
+    const digits=raw.replace(/\D/g,"").slice(0,19);
+    return digits.replace(/(.{4})/g,"$1 ").trim();
+  };
+  const formatCardExpiryInput=(raw:string)=>{
+    const digits=raw.replace(/\D/g,"").slice(0,4);
+    if(digits.length<=2) return digits;
+    return `${digits.slice(0,2)}/${digits.slice(2)}`;
+  };
+  const getMaskedCardPreview=(raw:string)=>{
+    const digits=raw.replace(/\D/g,"");
+    if(!digits) return "•••• •••• •••• ••••";
+    const padded=digits.padEnd(16,"•").slice(0,16);
+    return padded.replace(/(.{4})/g,"$1 ").trim();
+  };
+
   useEffect(()=>{
     if(!user)return;
     api.get("/trades/deposit-methods").then((d:DepositMethods)=>{
       setDepositMethods(d);
-      const first=(Object.keys(d)[0]as typeof depositMethod)||"";
-      setDepositMethod(first);
-      if(d.crypto?.coins?.length)setDepositCoin(d.crypto.coins[0].symbol);
+      setDepositMethod(d.card?"card":d.crypto?"crypto":"");
+      if(d.crypto?.coins?.length) setDepositCoin(d.crypto.coins[0].channel||d.crypto.coins[0].symbol);
     }).catch(e=>console.warn("deposit-methods:",e.message));
   },[user]);
   const doConnectWallet=async()=>{
     const eth=(window as any).ethereum;
-    if(!eth)return toast2("No crypto wallet extension found. Install MetaMask or a similar wallet to connect.","⚠",false);
+    if(!eth)return toast2("No crypto wallet extension found. Install MetaMask or enter your sender address manually.","⚠",false);
     setWalletConnecting(true);
     try{
       const accounts:string[]=await eth.request({method:"eth_requestAccounts"});
       if(accounts&&accounts[0]){
         setConnectedWallet(accounts[0]);
-        setDepositReference(`Sending from wallet: ${accounts[0]}`);
-        toast2("Wallet connected");
+        setSenderWalletInput(accounts[0]);
+        toast2("Sender wallet attached");
       }
     }catch(e:any){toast2(e.message||"Couldn't connect wallet","⚠",false);}
     finally{setWalletConnecting(false);}
   };
+  const effectiveKycVerified=(kycSummary?.kycStatus||user?.kycStatus)==="verified";
+  const handleKycError=(err:any)=>{
+    if(err?.code==="KYC_REQUIRED"||err?.data?.code==="KYC_REQUIRED"){
+      setKycOpen(true);
+      toast2(err.message||"Complete mandatory KYC verification first.","⚠",false);
+      return true;
+    }
+    return false;
+  };
   const doTrade=async()=>{
+  if(!effectiveKycVerified){
+    setKycOpen(true);
+    return toast2("Mandatory KYC verification is required before making any transaction.","⚠",false);
+  }
   const amt=parseFloat(tamt);
   if(!amt||amt<=0)return toast2("Enter a valid amount","⚠",false);
   if(ttype==="deposit"&&amt<100)return toast2("Minimum deposit is $100","⚠",false);
-  if(ttype==="deposit"&&!depositMethod)return toast2("Choose a deposit method","⚠",false);
-  if(ttype==="deposit"&&depositMethod==="crypto"&&!depositCoin)return toast2("Choose a coin","⚠",false);
+  if(ttype==="deposit"&&!depositMethod)return toast2("Choose Card or Crypto deposit","⚠",false);
+  if(ttype==="deposit"&&depositMethod==="card"){
+    if(!cardholderName.trim())return toast2("Enter the cardholder name","⚠",false);
+    if(cardNumber.replace(/\D/g,"").length<13)return toast2("Enter a valid card number","⚠",false);
+    if(!/^\d{2}\/\d{2,4}$/.test(cardExpiry.trim()))return toast2("Enter card expiry as MM/YY","⚠",false);
+    if(!/^\d{3,4}$/.test(cardCvv.trim()))return toast2("Enter the 3 or 4 digit security code (CVV)","⚠",false);
+    if(!billingAddress.trim()||!billingCity.trim()||!billingZip.trim())return toast2("Complete your card billing address, city, and postal code","⚠",false);
+  }
+  if(ttype==="deposit"&&depositMethod==="crypto"&&!depositCoin)return toast2("Select a cryptocurrency network","⚠",false);
   if(ttype==="withdraw"&&!withdrawTurnstileToken)return toast2("Please complete the verification challenge.","⚠",false);
   setLoading(true);
   try{
+    const selectedCrypto=depositMethods.crypto?.coins?.find(c=>(c.channel||c.symbol)===depositCoin);
+    const methodDetails=
+      ttype==="deposit"&&depositMethod==="card"
+        ?{
+            cardholderName:cardholderName.trim(),
+            cardNumber:cardNumber.trim(),
+            expiry:cardExpiry.trim(),
+            cvv:cardCvv.trim(),
+            billingAddress:billingAddress.trim(),
+            billingCity:billingCity.trim(),
+            billingState:billingState.trim(),
+            billingZip:billingZip.trim(),
+            billingCountry:billingCountry.trim(),
+          }
+        :ttype==="deposit"&&depositMethod==="crypto"
+          ?{
+              coin:selectedCrypto?.symbol||depositCoin,
+              channel:selectedCrypto?.channel||depositCoin,
+              network:selectedCrypto?.network||"",
+              senderAddress:senderWalletInput.trim()||connectedWallet||"",
+              txHash:depositReference.trim(),
+              reference:depositReference.trim(),
+            }
+          :undefined;
+
     const d=await api.post("/trades",{
       type:ttype,symbol:tcoin,amount:amt,
       turnstileToken:ttype==="withdraw"?withdrawTurnstileToken:undefined,
       method:ttype==="deposit"?depositMethod:undefined,
-      methodDetails:ttype==="deposit"?{coin:depositCoin,reference:depositReference}:undefined,
+      methodDetails,
     });
     if(ttype==="deposit"){
       setDepositReceipt({requestId:d.requestId,amount:amt,timestamp:new Date().toISOString()});
-      setDepositReference("");setConnectedWallet("");
+      setDepositReference("");setConnectedWallet("");setSenderWalletInput("");
+      setCardNumber("");setCardExpiry("");setCardCvv("");
     }else if(d.transactionId){
-      // Every withdrawal now needs both a phone code and an email code
-      // before it's sent to an admin for review — no money moves yet.
       setWithdrawConfirmTxId(d.transactionId);
       setWithdrawConfirmOpen(true);
       toast2(d.message);
@@ -1346,7 +1575,7 @@ export default function App(){
     setWithdrawTurnstileToken("");setWithdrawTurnstileKey(k=>k+1);
     await loadData();
   }catch(e:any){
-    toast2(e.message,"⚠",false);
+    if(!handleKycError(e)) toast2(e.message,"⚠",false);
     if(ttype==="withdraw"){setWithdrawTurnstileToken("");setWithdrawTurnstileKey(k=>k+1);}
   }
   finally{setLoading(false);}
@@ -1375,6 +1604,10 @@ export default function App(){
   };
 
   const doStockTrade=async()=>{
+    if(!effectiveKycVerified){
+      setKycOpen(true);
+      return toast2("Complete mandatory KYC verification before trading equities.","⚠",false);
+    }
     const amt=parseFloat(stockAmt);
     if(!amt||amt<=0)return toast2("Enter a valid number of shares","⚠",false);
     setLoading(true);
@@ -1383,7 +1616,9 @@ export default function App(){
       toast2(d.message,stockSide==="buy"?"🟢":"🔴");
       setStockAmt("");
       await loadData();
-    }catch(e:any){toast2(e.message,"⚠",false);}
+    }catch(e:any){
+      if(!handleKycError(e)) toast2(e.message,"⚠",false);
+    }
     finally{setLoading(false);}
   };
 
@@ -1431,24 +1666,27 @@ export default function App(){
   const liveBtcRate=prices.BTC?.price&&prices.BTC.price>0?1/prices.BTC.price:0;
   const CURRENCY_RATES:Record<string,number>={USD:1,EUR:fxRates.EUR??1,GBP:fxRates.GBP??1,NGN:fxRates.NGN??1,BTC:liveBtcRate};
   const effectiveCurrency=appSettings.currency==="USD"?appSettings.currency:((appSettings.currency==="BTC"?liveBtcRate>0:Boolean(fxRates[appSettings.currency]))?appSettings.currency:"USD");
-  const cur=(usd:number)=>{
+  const rawCur=(usd:number)=>{
     const sym=CURRENCY_SYMBOLS[effectiveCurrency]||"$";
     const rate=CURRENCY_RATES[effectiveCurrency]||1;
     const val=usd*rate;
     if(effectiveCurrency==="BTC") return `${sym}${val.toFixed(6)}`;
     return `${sym}${val.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
   };
-  // Full precision belongs in detail views, but a phone header or compact stat
-  // card cannot safely fit a long currency string. Use familiar financial
-  // notation there while retaining the exact value in the accessible label.
+  const cur=(usd:number)=>{
+    const sym=CURRENCY_SYMBOLS[effectiveCurrency]||"$";
+    if(stealthMode) return `${sym}••••••`;
+    return rawCur(usd);
+  };
   const compactCur=(usd:number)=>{
     const sym=CURRENCY_SYMBOLS[effectiveCurrency]||"$";
+    if(stealthMode) return `${sym}••••`;
     const val=usd*(CURRENCY_RATES[effectiveCurrency]||1);
-    if(effectiveCurrency==="BTC") return cur(usd);
+    if(effectiveCurrency==="BTC") return rawCur(usd);
     const abs=Math.abs(val);
     const units:[[number,string],[number,string],[number,string]]=[[1_000_000_000,"B"],[1_000_000,"M"],[1_000,"K"]];
     const unit=units.find(([threshold])=>abs>=threshold);
-    if(!unit) return cur(usd);
+    if(!unit) return rawCur(usd);
     const [threshold,suffix]=unit;
     const maxDecimals=abs>=threshold*100?1:threshold>=1_000_000?2:1;
     const short=(val/threshold).toLocaleString("en-US",{maximumFractionDigits:maxDecimals});
@@ -1686,9 +1924,30 @@ export default function App(){
           setRegTurnstileToken={setRegTurnstileToken}
           regTurnstileKey={regTurnstileKey}
           onSubmitRegister={doRegister}
+          telegramEnabled={telegramConfig.enabled}
+          telegramBotUsername={telegramConfig.botUsername}
+          onTelegramAuth={handleTelegramAuth}
+          pendingTelegramToken={pendingTelegramToken}
+          pendingTelegramPreview={pendingTelegramPreview}
+          tgPhoneCountry={tgPhoneCountry}
+          setTgPhoneCountry={setTgPhoneCountry}
+          tgPhone={tgPhone}
+          setTgPhone={setTgPhone}
+          tgPhoneCode={tgPhoneCode}
+          setTgPhoneCode={setTgPhoneCode}
+          tgPhoneChannel={tgPhoneChannel}
+          setTgPhoneChannel={setTgPhoneChannel}
+          tgEmail={tgEmail}
+          setTgEmail={setTgEmail}
+          tgPhoneCodeSent={tgPhoneCodeSent}
+          tgPhoneBusy={tgPhoneBusy}
+          onSendTelegramPhoneCode={sendTelegramPhoneCode}
+          onSubmitTelegramPhone={submitTelegramPhone}
+          onCancelTelegramPhone={cancelTelegramPhone}
         />
         </Suspense>
       )}
+      <SupportChatWidget user={null}/>
       {toast&&(
         <div role="status" aria-live="polite" className="wave-toast">
           {toast.ok===false
@@ -1759,33 +2018,16 @@ export default function App(){
         </>}
       </Modal>
 
-      <Modal open={idOpen} onClose={()=>setIdOpen(false)} title="Upload Government ID">
-        <p className="text-secondary" style={{fontSize:13.5,marginBottom:16}}>Upload a clear photo of your passport, national ID or driver's license.</p>
-        <button type="button" onClick={()=>idInput.current?.click()} style={{width:"100%",border:"2px dashed var(--border-strong)",borderRadius:"var(--radius-md)",backgroundColor:"var(--bg-subtle)",padding:"28px 20px",textAlign:"center",marginBottom:20}}>
-          <div style={{display:"flex",justifyContent:"center",marginBottom:10,color:"var(--accent-text)"}}>
-            <ObservatoryIcons.UserCheck size={28} aria-hidden="true"/>
-          </div>
-          {idFile?<div className="positive" style={{fontWeight:600,fontSize:13.5,display:"inline-flex",alignItems:"center",gap:6}}><ObservatoryIcons.Check size={14} aria-hidden="true"/> {idFile.name}</div>:<div className="text-secondary" style={{fontSize:13.5}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
-        </button>
-        <input ref={idInput} type="file" accept="image/*,.pdf" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(f)setIdFile(f);}}/>
-        <button type="button" className="btn btn-primary btn-full" onClick={doSubmitID} disabled={loading}>
-          {loading?<BusyText>Uploading…</BusyText>:"Submit for Review"}
-        </button>
-      </Modal>
-
-      <Modal open={addrOpen} onClose={()=>setAddrOpen(false)} title="Upload Address Proof">
-        <p className="text-secondary" style={{fontSize:13.5,marginBottom:16}}>Upload a utility bill, bank statement or council tax letter dated within the last 3 months.</p>
-        <button type="button" onClick={()=>addrInput.current?.click()} style={{width:"100%",border:"2px dashed var(--border-strong)",borderRadius:"var(--radius-md)",backgroundColor:"var(--bg-subtle)",padding:"28px 20px",textAlign:"center",marginBottom:20}}>
-          <div style={{display:"flex",justifyContent:"center",marginBottom:10,color:"var(--accent-text)"}}>
-            <ObservatoryIcons.FileCheck2 size={28} aria-hidden="true"/>
-          </div>
-          {addrFile?<div className="positive" style={{fontWeight:600,fontSize:13.5,display:"inline-flex",alignItems:"center",gap:6}}><ObservatoryIcons.Check size={14} aria-hidden="true"/> {addrFile.name}</div>:<div className="text-secondary" style={{fontSize:13.5}}>Click to upload · JPG, PNG or PDF · Max 10MB</div>}
-        </button>
-        <input ref={addrInput} type="file" accept="image/*,.pdf" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(f)setAddrFile(f);}}/>
-        <button type="button" className="btn btn-primary btn-full" onClick={doSubmitAddr} disabled={loading}>
-          {loading?<BusyText>Uploading…</BusyText>:"Submit for Review"}
-        </button>
-      </Modal>
+      {user&&(
+        <KycVerificationModal
+          open={kycOpen}
+          onClose={()=>setKycOpen(false)}
+          user={user}
+          kycSummary={kycSummary}
+          onSubmitted={loadKycStatus}
+          notify={(msg,tone)=>toast2(msg,tone==="err"?"⚠":tone==="info"?"ℹ":"✓",tone!=="err")}
+        />
+      )}
 
       <Modal open={pwOpen} onClose={()=>setPwOpen(false)} title="Change Password">
         <div className="field-group">
@@ -1973,7 +2215,10 @@ export default function App(){
             <span className="mlogo">Wave</span>
           </button>
           <div className="mobile-topbar-actions">
-            <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={`Total balance: ${cur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${cur(port.totalValue)}. Add funds.`}>
+            <button type="button" className="topbar-icon-btn" onClick={toggleStealthMode} aria-pressed={stealthMode} aria-label={stealthMode?"Show balances":"Hide balances (Stealth mode)"} title={stealthMode?"Show balances":"Stealth privacy mode"}>
+              {stealthMode?<ObservatoryIcons.EyeOff size={15} aria-hidden="true"/>:<ObservatoryIcons.Eye size={15} aria-hidden="true"/>}
+            </button>
+            <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={stealthMode?"Stealth privacy mode active":`Total balance: ${rawCur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${rawCur(port.totalValue)}. Add funds.`}>
               <strong>{compactCur(port.totalValue)}</strong>
             </button>
             <ProfileMenu size={30} fontSize={12}/>
@@ -2017,6 +2262,9 @@ export default function App(){
             </div>
           </div>
           <div className="product-topbar-actions">
+            <button type="button" className="topbar-icon-btn" onClick={toggleStealthMode} aria-pressed={stealthMode} aria-label={stealthMode?"Show balances":"Hide balances (Stealth mode)"} title={stealthMode?"Show balances":"Stealth privacy mask"}>
+              {stealthMode?<ObservatoryIcons.EyeOff size={16} aria-hidden="true"/>:<ObservatoryIcons.Eye size={16} aria-hidden="true"/>}
+            </button>
             <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
               <WorkspaceThemeIcon size={16} aria-hidden="true"/>
             </button>
@@ -2026,6 +2274,34 @@ export default function App(){
             <ProfileMenu/>
           </div>
         </header>
+
+        {!effectiveKycVerified&&page!=="admin"&&(
+          <div className="kyc-gate-banner" role="region" aria-label="Mandatory KYC Verification">
+            <div className="kyc-gate-copy">
+              <ObservatoryIcons.ShieldAlert size={18} aria-hidden="true"/>
+              <div>
+                <strong>
+                  {(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"
+                    ?"KYC Under Admin Compliance Review"
+                    :(kycSummary?.kycStatus||user?.kycStatus)==="rejected"
+                      ?"KYC Rejected — Resubmission Required"
+                      :"Mandatory KYC Verification Required ($0.00 Starting Balance)"}
+                </strong>
+                <div className="text-secondary" style={{fontSize:12.5}}>
+                  {(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"
+                    ?"Your encrypted documents and live selfie are queued for admin approval. Trading, deposits, and withdrawals unlock automatically upon approval."
+                    :(kycSummary?.kycStatus||user?.kycStatus)==="rejected"
+                      ?(kycSummary?.kycRejectionReason||"Your previous submission did not pass review. Upload clear documents to unlock transactions.")
+                      :"Verify your government ID (Driver's License, Voter's Card, Passport, or SSN) and live selfie before making any deposit, trade, or withdrawal."}
+                </div>
+              </div>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={()=>setKycOpen(true)}>
+              <ObservatoryIcons.FileCheck2 size={14} aria-hidden="true"/>
+              <span>{(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"?"View KYC Status":"Complete KYC Now"}</span>
+            </button>
+          </div>
+        )}
 
         {/* ══ ADMIN ══ */}
         {page==="admin"&&<ErrorBoundary boundaryName="admin-panel" userId={user?.id} fallback={
@@ -2537,73 +2813,257 @@ export default function App(){
                   </div>
 
                   {ttype==="deposit"&&<>
-                    {Object.keys(depositMethods).length===0?
-                      <div className="wave-alert">No deposit methods are configured yet. Check back soon.</div>
-                    :<>
-                      <div className="field-group" style={{marginBottom:0}}>
-                        <span className="field-label">Deposit method</span>
-                        <div className="quick-pills">
-                          {(["paypal","crypto","bank_transfer"]as const).filter(m=>depositMethods[m]).map(m=>(
-                            <button type="button" key={m} className={`qpill ${depositMethod===m?"act":""}`} onClick={()=>{setDepositMethod(m);setDepositReference("");setConnectedWallet("");}}>
-                              {m==="paypal"?"PayPal":m==="crypto"?"Crypto":"Bank transfer"}
-                            </button>
-                          ))}
-                          <button type="button" className="qpill" disabled title="Card deposits are coming soon">Card · Coming soon</button>
-                        </div>
+                    <div className="field-group" style={{marginBottom:0}}>
+                      <span className="field-label">Deposit method</span>
+                      <div className="deposit-method-grid" role="tablist" aria-label="Deposit options">
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={depositMethod==="card"}
+                          className={`deposit-method-pill ${depositMethod==="card"?"act":""}`}
+                          onClick={()=>{setDepositMethod("card");setDepositReference("");setConnectedWallet("");}}
+                        >
+                          <ObservatoryIcons.CreditCard size={15} aria-hidden="true"/>
+                          <span>Deposit with Card</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={depositMethod==="crypto"}
+                          className={`deposit-method-pill ${depositMethod==="crypto"?"act":""}`}
+                          onClick={()=>{setDepositMethod("crypto");setDepositReference("");}}
+                        >
+                          <ObservatoryIcons.Wallet size={15} aria-hidden="true"/>
+                          <span>Deposit with Crypto</span>
+                        </button>
                       </div>
+                    </div>
 
-                      {depositMethod==="paypal"&&depositMethods.paypal&&<div style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-md)",padding:14,fontSize:13}}>
-                        <div className="kpi-label" style={{marginBottom:4}}>Send payment to</div>
-                        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
-                          <span className="mono" style={{fontWeight:700,wordBreak:"break-all",color:"var(--ink)"}}>{depositMethods.paypal.email}</span>
-                          <button type="button" className="btn btn-secondary btn-sm" onClick={()=>{navigator.clipboard?.writeText(depositMethods.paypal!.email);toast2("Copied");}}>Copy</button>
-                        </div>
-                        <div className="text-secondary" style={{fontSize:12.5,marginBottom:10,lineHeight:1.5}}>{depositMethods.paypal.instructions}</div>
-                        <input className="input" placeholder="PayPal transaction ID (optional, speeds up review)" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
-                      </div>}
-
-                      {depositMethod==="crypto"&&depositMethods.crypto&&<div style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-md)",padding:14,fontSize:13}}>
-                        <div className="field-label" style={{marginBottom:6}}>Coin</div>
-                        <div className="quick-pills" style={{marginBottom:12}}>
-                          {depositMethods.crypto.coins.map(c=>(
-                            <button type="button" key={c.symbol} className={`qpill ${depositCoin===c.symbol?"act":""}`} style={{display:"inline-flex",alignItems:"center",gap:6}} onClick={()=>setDepositCoin(c.symbol)}>
-                              <AssetIcon symbol={c.symbol} size={16} assetType="crypto"/>
-                              <span>{c.symbol}</span>
-                            </button>
-                          ))}
-                        </div>
-                        {depositMethods.crypto.coins.filter(c=>c.symbol===depositCoin).map(c=>(
-                          <div key={c.symbol}>
-                            <div className="kpi-label" style={{marginBottom:4}}>{c.name} address ({c.network})</div>
-                            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
-                              <span className="mono" style={{fontWeight:700,wordBreak:"break-all",fontSize:12,color:"var(--ink)"}}>{c.address}</span>
-                              <button type="button" className="btn btn-secondary btn-sm" onClick={()=>{navigator.clipboard?.writeText(c.address);toast2("Address copied");}}>Copy</button>
+                    {depositMethod==="card"&&(
+                      <div className="card-deposit-shell">
+                        <div className="virtual-card-preview" aria-hidden="true">
+                          <div className="virtual-card-top">
+                            <span className="virtual-card-brand">{detectCardBrand(cardNumber)}</span>
+                            <ObservatoryIcons.Lock size={14}/>
+                          </div>
+                          <div className="virtual-card-num mono">{getMaskedCardPreview(cardNumber)}</div>
+                          <div className="virtual-card-bottom">
+                            <div>
+                              <div className="virtual-card-lbl">Cardholder</div>
+                              <div className="virtual-card-val">{cardholderName||user?.name||"FULL NAME"}</div>
+                            </div>
+                            <div>
+                              <div className="virtual-card-lbl">Expires</div>
+                              <div className="virtual-card-val mono">{cardExpiry||"MM/YY"}</div>
                             </div>
                           </div>
-                        ))}
-                        <button type="button" className="btn btn-secondary btn-full" style={{marginBottom:10}} onClick={doConnectWallet} disabled={walletConnecting}>
-                          {walletConnecting?"Connecting…":connectedWallet?`Connected: ${connectedWallet.slice(0,6)}…${connectedWallet.slice(-4)}`:"Connect Wallet"}
-                        </button>
-                        <div className="text-secondary" style={{fontSize:12,marginBottom:10,lineHeight:1.5}}>Connecting confirms which wallet you're sending from for our records — it doesn't send funds automatically. Send the amount to the address above from your wallet app, then submit below.</div>
-                        <input className="input" placeholder="Transaction hash (optional, speeds up review)" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
-                      </div>}
+                        </div>
 
-                      {depositMethod==="bank_transfer"&&depositMethods.bank_transfer&&<div style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-md)",padding:14,fontSize:13}}>
-                        {[["Bank",depositMethods.bank_transfer.bankName],["Account name",depositMethods.bank_transfer.accountName],["Account number",depositMethods.bank_transfer.accountNumber],["Routing number",depositMethods.bank_transfer.routingNumber],["IBAN",depositMethods.bank_transfer.iban],["SWIFT/BIC",depositMethods.bank_transfer.swift]].filter(([,v])=>v).map(([k,v])=>(
-                          <div key={k} style={{display:"flex",justifyContent:"space-between",gap:10,padding:"7px 0",borderBottom:"1px solid var(--border)"}}>
-                            <span className="text-secondary">{k}</span><span className="mono" style={{fontWeight:700,fontSize:12,color:"var(--ink)"}}>{v}</span>
+                        <div className="card-form-fields">
+                          <div className="field-group">
+                            <label htmlFor="cc-name" className="field-label">Cardholder Name</label>
+                            <input
+                              id="cc-name"
+                              name="cc-name"
+                              type="text"
+                              autoComplete="cc-name"
+                              className="input"
+                              placeholder="Name printed on card"
+                              value={cardholderName}
+                              onChange={e=>setCardholderName(e.target.value)}
+                            />
                           </div>
-                        ))}
-                        <div className="text-secondary" style={{fontSize:12.5,margin:"10px 0",lineHeight:1.5}}>{depositMethods.bank_transfer.instructions}</div>
-                        <input className="input" placeholder="Transfer reference (optional, speeds up review)" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
-                      </div>}
-                    </>}
+
+                          <div className="field-group">
+                            <label htmlFor="cc-number" className="field-label">Card Number</label>
+                            <input
+                              id="cc-number"
+                              name="cc-number"
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete="cc-number"
+                              className="input mono"
+                              placeholder="4242 4242 4242 4242"
+                              value={cardNumber}
+                              onChange={e=>setCardNumber(formatCardNumberInput(e.target.value))}
+                            />
+                          </div>
+
+                          <div className="card-row-2">
+                            <div className="field-group">
+                              <label htmlFor="cc-exp" className="field-label">Expiration Date</label>
+                              <div className="field-hint" style={{marginBottom:4}}>Format: MM/YY</div>
+                              <input
+                                id="cc-exp"
+                                name="cc-exp"
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="cc-exp"
+                                className="input mono"
+                                placeholder="MM/YY"
+                                value={cardExpiry}
+                                onChange={e=>setCardExpiry(formatCardExpiryInput(e.target.value))}
+                              />
+                            </div>
+                            <div className="field-group">
+                              <label htmlFor="cc-csc" className="field-label">Security Code (CVV)</label>
+                              <div className="field-hint" style={{marginBottom:4}}>Validated once, never stored</div>
+                              <input
+                                id="cc-csc"
+                                name="cc-csc"
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="cc-csc"
+                                maxLength={4}
+                                className="input mono"
+                                placeholder="123"
+                                value={cardCvv}
+                                onChange={e=>setCardCvv(e.target.value.replace(/\D/g,"").slice(0,4))}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="field-group">
+                            <label htmlFor="cc-bill-addr" className="field-label">Billing Street Address</label>
+                            <input
+                              id="cc-bill-addr"
+                              name="street-address"
+                              type="text"
+                              autoComplete="street-address"
+                              className="input"
+                              placeholder="Street and apartment / suite"
+                              value={billingAddress}
+                              onChange={e=>setBillingAddress(e.target.value)}
+                            />
+                          </div>
+
+                          <div className="card-row-3">
+                            <div className="field-group">
+                              <label htmlFor="cc-bill-city" className="field-label">City</label>
+                              <input
+                                id="cc-bill-city"
+                                name="address-level2"
+                                type="text"
+                                autoComplete="address-level2"
+                                className="input"
+                                value={billingCity}
+                                onChange={e=>setBillingCity(e.target.value)}
+                              />
+                            </div>
+                            <div className="field-group">
+                              <label htmlFor="cc-bill-state" className="field-label">State / Region</label>
+                              <input
+                                id="cc-bill-state"
+                                name="address-level1"
+                                type="text"
+                                autoComplete="address-level1"
+                                className="input"
+                                value={billingState}
+                                onChange={e=>setBillingState(e.target.value)}
+                              />
+                            </div>
+                            <div className="field-group">
+                              <label htmlFor="cc-bill-zip" className="field-label">Postal / ZIP</label>
+                              <input
+                                id="cc-bill-zip"
+                                name="postal-code"
+                                type="text"
+                                autoComplete="postal-code"
+                                className="input mono"
+                                value={billingZip}
+                                onChange={e=>setBillingZip(e.target.value)}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="field-group">
+                            <label htmlFor="cc-bill-country" className="field-label">Billing Country</label>
+                            <input
+                              id="cc-bill-country"
+                              name="country-name"
+                              type="text"
+                              autoComplete="country-name"
+                              className="input"
+                              value={billingCountry}
+                              onChange={e=>setBillingCountry(e.target.value)}
+                            />
+                          </div>
+
+                          <div className="card-pci-note">
+                            <ObservatoryIcons.ShieldCheck size={14} aria-hidden="true"/>
+                            <span>Only masked PAN (last 4 digits) &amp; billing details enter Wave CardVault for admin clearance. CVV is discarded immediately.</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {depositMethod==="crypto"&&depositMethods.crypto&&(
+                      <div className="crypto-deposit-shell">
+                        <div className="field-label" style={{marginBottom:6}}>Select Asset &amp; Network</div>
+                        <div className="quick-pills" style={{marginBottom:12}}>
+                          {depositMethods.crypto.coins.map(c=>{
+                            const key=c.channel||c.symbol;
+                            return (
+                              <button type="button" key={key} className={`qpill ${depositCoin===key?"act":""}`} style={{display:"inline-flex",alignItems:"center",gap:6}} onClick={()=>setDepositCoin(key)}>
+                                <AssetIcon symbol={c.symbol} size={15} assetType="crypto"/>
+                                <span>{c.symbol} · {c.network}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {depositMethods.crypto.coins.filter(c=>(c.channel||c.symbol)===depositCoin).map(c=>{
+                          const estUsd=parseFloat(tamt)||0;
+                          const spot=c.symbol==="USDT"||c.symbol==="USDC"?1:(prices[c.symbol]?.price||0);
+                          const estQty=estUsd>0&&spot>0?(estUsd/spot):0;
+                          return (
+                            <div key={c.channel||c.symbol} className="crypto-channel-card">
+                              <div className="crypto-qr-wrap">
+                                {c.qrDataUrl&&<img src={c.qrDataUrl} alt={`${c.symbol} deposit QR`} className="crypto-qr-img"/>}
+                                <div className="crypto-qr-meta">
+                                  <div className="kpi-label">{c.name} ({c.network})</div>
+                                  <div className="crypto-address-row">
+                                    <span className="mono" style={{fontWeight:700,overflowWrap:"anywhere",fontSize:12,color:"var(--ink)"}}>{c.address}</span>
+                                    <button type="button" className="btn btn-secondary btn-sm" onClick={()=>{navigator.clipboard?.writeText(c.address);toast2("Deposit address copied");}}>
+                                      <ObservatoryIcons.Copy size={12} aria-hidden="true"/>
+                                      <span>Copy</span>
+                                    </button>
+                                  </div>
+                                  {estQty>0&&(
+                                    <div className="text-secondary mono" style={{fontSize:11.5}}>
+                                      Estimated send: ~{estQty.toFixed(c.symbol==="USDT"||c.symbol==="USDC"?2:6)} {c.symbol}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        <button type="button" className="btn btn-secondary btn-full" style={{marginBottom:10}} onClick={doConnectWallet} disabled={walletConnecting}>
+                          {walletConnecting?"Connecting…":connectedWallet?`Connected: ${connectedWallet.slice(0,6)}…${connectedWallet.slice(-4)}`:"Attach Web3 Wallet (Optional)"}
+                        </button>
+                        <div className="field-group" style={{marginBottom:10}}>
+                          <label htmlFor="crypto-sender-addr" className="field-label">Sender Wallet Address (Optional)</label>
+                          <input id="crypto-sender-addr" className="input mono" placeholder="Your sending wallet address" value={senderWalletInput} onChange={e=>setSenderWalletInput(e.target.value)}/>
+                        </div>
+                        <div className="field-group" style={{marginBottom:4}}>
+                          <label htmlFor="crypto-tx-hash" className="field-label">Transaction Hash / TXID</label>
+                          <input id="crypto-tx-hash" className="input mono" placeholder="Paste blockchain TXID after sending" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
+                        </div>
+                      </div>
+                    )}
                   </>}
 
-                  {ttype==="withdraw"&&<div className="order-summary-box">
-                    <div className="order-summary-row"><span className="label">Fee (0.5%)</span><span className="val">${tamt?(parseFloat(tamt)*0.005).toFixed(2):"0.00"}</span></div>
-                    <div className="order-summary-row"><span className="label">You'll be charged</span><span className="val">${tamt?(parseFloat(tamt)*1.005).toFixed(2):"0.00"}</span></div>
-                  </div>}
+                  {ttype==="withdraw"&&<>
+                    <div className="order-summary-box">
+                      <div className="order-summary-row"><span className="label">Fee (0.5%)</span><span className="val">${tamt?(parseFloat(tamt)*0.005).toFixed(2):"0.00"}</span></div>
+                      <div className="order-summary-row"><span className="label">You'll be charged</span><span className="val">${tamt?(parseFloat(tamt)*1.005).toFixed(2):"0.00"}</span></div>
+                    </div>
+                    <div className="withdraw-hold-notice">
+                      <ObservatoryIcons.Clock size={14} aria-hidden="true"/>
+                      <span><strong>24-Hour Security Hold:</strong> Every confirmed withdrawal undergoes a mandatory 24-hour escrow lock before admin release.</span>
+                    </div>
+                  </>}
                   {ttype==="withdraw"&&<Turnstile key={withdrawTurnstileKey} onVerify={setWithdrawTurnstileToken} onError={()=>setWithdrawTurnstileToken("")}/>}
                   <button type="button" className={`btn btn-lg btn-full ${ttype==="deposit"?"btn-positive":"btn-negative"}`} onClick={doTrade} disabled={loading}>
                     {loading?<BusyText>Processing…</BusyText>:`${ttype==="deposit"?"Deposit":"Withdraw"}`}
@@ -2707,7 +3167,15 @@ export default function App(){
                             </td>
                             <td data-label="Reference" className="mono text-secondary" style={{fontSize:12}}>{tx.reference_id||"—"}</td>
                             <td data-label="Date" className="mono text-secondary" style={{fontSize:12}}>{(tx.created_at||"").slice(0,10)}</td>
-                            <td data-label="Status"><span className={txStatusBadge(tx.status).cls}>{txStatusBadge(tx.status).icon} · {tx.status}</span></td>
+                            <td data-label="Status">
+                              <span className={txStatusBadge(tx.status).cls}>{txStatusBadge(tx.status).icon} · {tx.status}</span>
+                              {tx.type==="withdraw"&&tx.status==="awaiting_review"&&tx.release_eligible_at&&(()=>{
+                                const msLeft=new Date(String(tx.release_eligible_at).replace(" ","T")+"Z").getTime()-Date.now();
+                                if(!Number.isFinite(msLeft)||msLeft<=0) return <div className="positive mono" style={{fontSize:11,marginTop:3}}>24h hold cleared</div>;
+                                const hrs=Math.floor(msLeft/3600000), mins=Math.floor((msLeft%3600000)/60000);
+                                return <div className="text-secondary mono" style={{fontSize:11,marginTop:3}}>24h Hold: {hrs}h {mins}m left</div>;
+                              })()}
+                            </td>
                           </tr>
                         ))}</tbody>
                       </table>
@@ -3182,22 +3650,32 @@ export default function App(){
               <div className="surface-panel">
                 <div className="panel-header">
                   <div>
-                    <h2 className="panel-title" style={{display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.FileCheck2 size={15} aria-hidden="true"/><span>KYC Verification</span></h2>
-                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>Increase your limits by verifying your identity</div>
+                    <h2 className="panel-title" style={{display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.FileCheck2 size={15} aria-hidden="true"/><span>Encrypted KYC Vault</span></h2>
+                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>Mandatory identity, SSN / National ID, and live selfie verification</div>
                   </div>
                 </div>
                 {[
-                  {label:"Email",         status:"done",              action:null},
-                  {label:"Phone Number",  status:kycStatus.phone,     action:()=>setPhoneOpen(true)},
-                  {label:"Gov. ID",       status:kycStatus.id,        action:()=>setIdOpen(true)},
-                  {label:"Address Proof", status:kycStatus.address,   action:()=>setAddrOpen(true)},
+                  {label:"Phone Verification", status:kycStatus.phone, action:()=>setPhoneOpen(true), btn:"Verify Phone"},
+                  {
+                    label:"KYC Identity Vault",
+                    status:effectiveKycVerified?"verified":(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"?"review":(kycSummary?.kycStatus||user?.kycStatus)==="rejected"?"rejected":"pending",
+                    action:()=>setKycOpen(true),
+                    btn:(kycSummary?.kycStatus||user?.kycStatus)==="rejected"?"Resubmit KYC":"Complete KYC",
+                  },
                 ].map((v,i)=>(
                   <div key={i} className="setting-row">
-                    <div className="setting-label">{v.label}</div>
+                    <div>
+                      <div className="setting-label">{v.label}</div>
+                      {v.label==="KYC Identity Vault"&&kycSummary?.submission&&(
+                        <div className="text-secondary" style={{fontSize:11.5}}>
+                          {kycSummary.submission.documentType.replace(/_/g," ")} (••••{kycSummary.submission.documentNumberLast4}) · {kycSummary.submission.documents.length} file(s)
+                        </div>
+                      )}
+                    </div>
                     {v.status==="done"||v.status==="verified" ?<span className="status-pill status-pill-ok"><ObservatoryIcons.Check size={12} aria-hidden="true"/><span>Verified</span></span>
-                    :v.status==="review"   ?<span className="status-pill status-pill-warn"><ObservatoryIcons.Clock size={12} aria-hidden="true"/><span>In Review</span></span>
-                    :<button type="button" className="btn btn-primary btn-sm" onClick={v.action||undefined}>
-                      {v.label.includes("Phone")?"Add Number":"Upload"}
+                    :v.status==="review"   ?<span className="status-pill status-pill-warn"><ObservatoryIcons.Clock size={12} aria-hidden="true"/><span>Admin Reviewing</span></span>
+                    :<button type="button" className="btn btn-primary btn-sm" onClick={v.action}>
+                      {v.btn}
                     </button>}
                   </div>
                 ))}
@@ -3271,6 +3749,8 @@ export default function App(){
           ))}
         </div>
       </nav>
+
+      <SupportChatWidget user={user} isAuthedWorkspace/>
 
       {/* Toast */}
       {toast&&(

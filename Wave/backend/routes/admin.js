@@ -1,5 +1,7 @@
+const crypto=require("crypto");
 const router=require("express").Router();
 const { queryOne, queryAll, execute, withTransaction }=require("../db");
+const { sendPasswordResetEmail }=require("../services/email");
 const { requirePermission, requireOwner }=require("../middleware/auth");
 const { notifyAdmins, configured, notifyUserPush }=require("../services/push");
 const { valuePortfolio }=require("../services/portfolioValuation");
@@ -19,6 +21,9 @@ const {
   getLatestStockRefreshJob,
   triggerStockRefreshProcessing,
 }=require("../services/stockRefreshJobs");
+const { decryptBuffer, decryptText }=require("../services/vaultCrypto");
+const { CRYPTO_CHANNELS, getAllCryptoWalletConfigs }=require("../services/depositMethods");
+const { logSecurityEvent }=require("../middleware/security");
 const slug=s=>String(s||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,40)||"role";
 const parse=v=>{try{return JSON.parse(v||"{}");}catch{return {};}};
 // Writes a row the user will see in Notifications > Recent Activity. Reuses
@@ -28,6 +33,77 @@ async function notifyUser(userId,type,label){await execute("INSERT INTO activity
 // ban/reject already partly persisted theirs but weren't in one queryable place).
 async function logAdminAction(admin,action,targetUserId,reason){await execute("INSERT INTO admin_actions (admin_id,admin_email,action,target_user_id,reason) VALUES (?,?,?,?,?)",[admin.id,admin.email,action,targetUserId,reason||null]);}
 function requestError(message,status=409){const error=new Error(message);error.status=status;return error;}
+
+async function computeAdminMetrics(){
+  const [
+    userCounts,
+    kycCounts,
+    pendingDeposits,
+    pendingWithdrawals,
+    completedDeposits,
+    completedWithdrawals,
+    supportCounts,
+    security24h,
+    cardDepositsCount,
+  ] = await Promise.all([
+    queryOne(`SELECT
+      COUNT(*) AS total_users,
+      COALESCE(SUM(CASE WHEN account_status='active' THEN 1 ELSE 0 END),0) AS active_users,
+      COALESCE(SUM(CASE WHEN account_status='banned' THEN 1 ELSE 0 END),0) AS banned_users,
+      COALESCE(SUM(CASE WHEN telegram_id IS NOT NULL THEN 1 ELSE 0 END),0) AS telegram_users,
+      COALESCE(SUM(cash_balance_cents),0) AS total_cash_cents
+      FROM users`),
+    queryOne(`SELECT
+      COALESCE(SUM(CASE WHEN kyc_status='verified' OR (kyc_id_status='verified' AND kyc_addr_status='verified') THEN 1 ELSE 0 END),0) AS verified,
+      COALESCE(SUM(CASE WHEN kyc_status='pending_review' THEN 1 ELSE 0 END),0) AS pending_review,
+      COALESCE(SUM(CASE WHEN kyc_status='rejected' THEN 1 ELSE 0 END),0) AS rejected,
+      COALESCE(SUM(CASE WHEN kyc_status='unverified' AND NOT (kyc_id_status='verified' AND kyc_addr_status='verified') THEN 1 ELSE 0 END),0) AS unverified
+      FROM users`),
+    queryOne(`SELECT COUNT(*) AS count, COALESCE(SUM(amount_cents),0) AS total_cents
+      FROM admin_requests WHERE type='deposit' AND status='pending'`),
+    queryOne(`SELECT
+      COUNT(*) AS count,
+      COALESCE(SUM(amount_cents),0) AS total_cents,
+      COALESCE(SUM(CASE WHEN available_at IS NOT NULL AND available_at > datetime('now') THEN 1 ELSE 0 END),0) AS held_24h_count
+      FROM admin_requests WHERE type='withdraw' AND status='pending'`),
+    queryOne(`SELECT COUNT(*) AS count, COALESCE(SUM(total_cents),0) AS total_cents
+      FROM transactions WHERE type='deposit' AND status='completed'`),
+    queryOne(`SELECT COUNT(*) AS count, COALESCE(SUM(amount_cents),0) AS total_cents
+      FROM transactions WHERE type='withdraw' AND status='completed'`),
+    queryOne(`SELECT
+      COALESCE(SUM(CASE WHEN status='escalated' THEN 1 ELSE 0 END),0) AS escalated,
+      COALESCE(SUM(CASE WHEN status='ai_active' THEN 1 ELSE 0 END),0) AS ai_active
+      FROM support_conversations`),
+    queryOne("SELECT COUNT(*) AS count FROM security_events WHERE created_at > datetime('now', '-24 hours')"),
+    queryOne("SELECT COUNT(*) AS count FROM card_deposits"),
+  ]);
+
+  return {
+    totalUsers: Number(userCounts?.total_users || 0),
+    activeUsers: Number(userCounts?.active_users || 0),
+    bannedUsers: Number(userCounts?.banned_users || 0),
+    telegramUsers: Number(userCounts?.telegram_users || 0),
+    totalPlatformCashUsd: dollarsFromCents(Number(userCounts?.total_cash_cents || 0)),
+    kycVerifiedUsers: Number(kycCounts?.verified || 0),
+    kycPendingUsers: Number(kycCounts?.pending_review || 0),
+    kycRejectedUsers: Number(kycCounts?.rejected || 0),
+    kycUnverifiedUsers: Number(kycCounts?.unverified || 0),
+    pendingDepositsCount: Number(pendingDeposits?.count || 0),
+    pendingDepositsUsd: dollarsFromCents(Number(pendingDeposits?.total_cents || 0)),
+    pendingWithdrawalsCount: Number(pendingWithdrawals?.count || 0),
+    pendingWithdrawalsUsd: dollarsFromCents(Number(pendingWithdrawals?.total_cents || 0)),
+    withdrawalsIn24hHoldCount: Number(pendingWithdrawals?.held_24h_count || 0),
+    completedDepositsCount: Number(completedDeposits?.count || 0),
+    completedDepositsUsd: dollarsFromCents(Number(completedDeposits?.total_cents || 0)),
+    completedWithdrawalsCount: Number(completedWithdrawals?.count || 0),
+    completedWithdrawalsUsd: dollarsFromCents(Number(completedWithdrawals?.total_cents || 0)),
+    escalatedSupportCount: Number(supportCounts?.escalated || 0),
+    activeAiSupportCount: Number(supportCounts?.ai_active || 0),
+    securityEvents24h: Number(security24h?.count || 0),
+    storedCardsCount: Number(cardDepositsCount?.count || 0),
+  };
+}
+
 async function applyRequest(r,admin,action,note){
   const postCommit=await withTransaction(async tx=>{
     const claim=await tx.execute("UPDATE admin_requests SET status='processing' WHERE id=? AND status='pending'",[r.id]);
@@ -41,13 +117,26 @@ async function applyRequest(r,admin,action,note){
         const amount=dollarsFromCents(amountCents);
         const credited=await tx.execute("UPDATE users SET cash_balance_cents=cash_balance_cents+?,updated_at=datetime('now') WHERE id=?",[amountCents,r.user_id]);
         if(credited.rowsAffected===0)throw requestError("Deposit user no longer exists",404);
-        const inserted=await tx.execute("INSERT INTO transactions (user_id,type,symbol,amount,amount_cents,price,fee,fee_cents,total,total_cents,status,reference_id) VALUES (?,?,?,?,?,1,0,0,?,?,'completed',?)",[r.user_id,"deposit","USD",amount,amountCents,amount,amountCents,generateReferenceId("DEP")]);
+        const payload=parse(r.payload);
+        const inserted=await tx.execute("INSERT INTO transactions (user_id,type,symbol,amount,amount_cents,price,fee,fee_cents,total,total_cents,status,reference_id,source) VALUES (?,?,?,?,?,1,0,0,?,?,'completed',?,?)",[r.user_id,"deposit","USD",amount,amountCents,amount,amountCents,payload.referenceId||generateReferenceId("DEP"),payload.method||null]);
+        if(r.card_deposit_id){
+          await tx.execute("UPDATE card_deposits SET status='approved',updated_at=datetime('now') WHERE id=?",[r.card_deposit_id]);
+        }
         const user=await tx.queryOne("SELECT cash_balance_cents FROM users WHERE id=?",[r.user_id]);
         result={type:"deposit",amount,transactionId:inserted.lastInsertRowid,cashBalance:dollarsFromCents(user.cash_balance_cents)};
       }else if(r.type==="withdraw"){
         const payload=parse(r.payload);
-        const transaction=await tx.queryOne("SELECT id,amount_cents,total_cents FROM transactions WHERE id=? AND status='awaiting_review'",[payload.transactionId]);
+        const transaction=await tx.queryOne("SELECT id,amount_cents,total_cents,release_eligible_at FROM transactions WHERE id=? AND status='awaiting_review'",[payload.transactionId]);
         if(!transaction)throw requestError("This withdrawal is no longer awaiting review — it may have already been processed.");
+        const holdUntil=r.available_at||transaction.release_eligible_at||payload.releaseEligibleAt;
+        if(holdUntil){
+          const unlockMs=new Date(holdUntil+(String(holdUntil).endsWith("Z")?"":"Z")).getTime();
+          if(Number.isFinite(unlockMs)&&unlockMs>Date.now()){
+            const remainingMins=Math.ceil((unlockMs-Date.now())/60000);
+            const h=Math.floor(remainingMins/60),m=remainingMins%60;
+            throw requestError(`24-hour withdrawal security hold active. Eligible for release in ${h}h ${m}m (${holdUntil} UTC).`,409);
+          }
+        }
         const deducted=await tx.execute(`UPDATE users SET cash_balance_cents=cash_balance_cents-?,updated_at=datetime('now') WHERE id=? AND cash_balance_cents>=? AND (cash_balance_cents-(SELECT COALESCE(SUM(amount_cents),0) FROM bonus_grants WHERE user_id=? AND unlock_at>datetime('now'))-(SELECT COALESCE(SUM(amount_cents),0) FROM referral_bonus_grants WHERE user_id=? AND unlock_at>datetime('now')))>=?`,[transaction.total_cents,r.user_id,transaction.total_cents,r.user_id,r.user_id,transaction.total_cents]);
         if(deducted.rowsAffected===0)throw requestError("Cannot approve — this user no longer has sufficient available balance for this withdrawal.",400);
         const completed=await tx.execute("UPDATE transactions SET status='completed' WHERE id=? AND status='awaiting_review'",[payload.transactionId]);
@@ -56,8 +145,13 @@ async function applyRequest(r,admin,action,note){
         result={type:"withdraw",amount:dollarsFromCents(transaction.amount_cents),cashBalance:dollarsFromCents(user.cash_balance_cents)};
       }else if(r.type==="kyc"){
         const payload=parse(r.payload);
-        if(payload.kind==="id")await tx.execute("UPDATE users SET kyc_id_status='verified',updated_at=datetime('now') WHERE id=?",[r.user_id]);
-        if(payload.kind==="address")await tx.execute("UPDATE users SET kyc_addr_status='verified',updated_at=datetime('now') WHERE id=?",[r.user_id]);
+        const submissionId=r.kyc_submission_id||payload.submissionId;
+        if(submissionId){
+          await tx.execute("UPDATE kyc_submissions SET status='approved',reviewed_by=?,reviewed_by_email=?,review_note=?,reviewed_at=datetime('now'),updated_at=datetime('now') WHERE id=?",[admin.id,admin.email,note||null,submissionId]);
+        }
+        await tx.execute("UPDATE users SET kyc_status='verified',kyc_id_status='verified',kyc_addr_status='verified',kyc_reviewed_at=datetime('now'),kyc_rejection_reason=NULL,updated_at=datetime('now') WHERE id=?",[r.user_id]);
+        await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[r.user_id,"kyc_approved","Your identity verification (KYC) was approved. Full account access is now unlocked."]);
+        result={type:"kyc",approved:true};
       }else if(r.type==="account_deletion"){
         await tx.execute("DELETE FROM refresh_tokens WHERE user_id=?",[r.user_id]);
         await tx.execute("DELETE FROM sessions WHERE user_id=?",[r.user_id]);
@@ -65,9 +159,18 @@ async function applyRequest(r,admin,action,note){
         await tx.execute("DELETE FROM users WHERE id=?",[r.user_id]);
       }
     }else{
-      if(r.type==="withdraw"){
+      if(r.type==="deposit"&&r.card_deposit_id){
+        await tx.execute("UPDATE card_deposits SET status='rejected',updated_at=datetime('now') WHERE id=?",[r.card_deposit_id]);
+      }else if(r.type==="withdraw"){
         const payload=parse(r.payload);
         await tx.execute("UPDATE transactions SET status='rejected' WHERE id=? AND status='awaiting_review'",[payload.transactionId]);
+      }else if(r.type==="kyc"){
+        const payload=parse(r.payload);
+        const submissionId=r.kyc_submission_id||payload.submissionId;
+        if(submissionId){
+          await tx.execute("UPDATE kyc_submissions SET status='rejected',reviewed_by=?,reviewed_by_email=?,review_note=?,reviewed_at=datetime('now'),updated_at=datetime('now') WHERE id=?",[admin.id,admin.email,note||"Documents did not meet verification standards",submissionId]);
+        }
+        await tx.execute("UPDATE users SET kyc_status='rejected',kyc_id_status='rejected',kyc_addr_status='rejected',kyc_reviewed_at=datetime('now'),kyc_rejection_reason=?,updated_at=datetime('now') WHERE id=?",[note||"Documents did not meet verification standards",r.user_id]);
       }
       await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[r.user_id,"request_rejected",`Your ${r.type.replace(/_/g," ")} request was rejected${note?`: ${note}`:""}`]);
     }
@@ -85,6 +188,8 @@ async function applyRequest(r,admin,action,note){
     try{await checkReferralBonus(r.user_id);}catch(error){console.error("Referral bonus check failed (deposit itself still succeeded):",error.message);}
   }else if(postCommit?.type==="withdraw"){
     try{await notifyUserPush(r.user_id,{type:"balance_update",title:"Withdrawal approved",body:`$${postCommit.amount.toLocaleString()} withdrawal approved`,cashBalance:postCommit.cashBalance});}catch(error){console.error("Withdrawal approved but balance push failed:",error.message);}
+  }else if(postCommit?.type==="kyc"){
+    try{await notifyUserPush(r.user_id,{type:"kyc_update",title:"KYC Approved",body:"Your identity verification is complete. Full platform access is unlocked."});}catch(error){console.error("KYC approved push failed:",error.message);}
   }
 }
 
@@ -249,7 +354,8 @@ router.post("/managed/:userId/allocate",requirePermission("access_admin"),async(
   if(outcome.error)return res.status(400).json({error:outcome.error});
   res.status(201).json({message:`Allocated ${amount} ${symbol} to ${targetUser.email}'s managed account`});
 }catch(err){res.status(500).json({error:err.message});}});
-router.get("/summary",requirePermission("access_admin"),async(req,res)=>{try{const requests=await queryAll("SELECT * FROM admin_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100");const roles=(await queryAll("SELECT role_key,name,permissions,is_owner FROM roles ORDER BY is_owner DESC,name")).map(r=>({...r,permissions:parse(r.permissions)}));const adminRoleRows=await queryAll("SELECT role_key FROM roles WHERE is_owner=1 OR permissions LIKE '%\"access_admin\":true%' ORDER BY role_key");const adminRoles=adminRoleRows.map(r=>r.role_key).filter(Boolean);const members=adminRoles.length ? await queryAll(`SELECT id,email,name,avatar_url,role,account_status,created_at FROM users WHERE role IN (${adminRoles.map(()=>"?").join(",")}) ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`, adminRoles) : [];const updates=await queryAll("SELECT id,title,body,created_at FROM site_updates ORDER BY created_at DESC LIMIT 20");const violations=await queryAll(`SELECT u.id,u.email,u.name,u.account_status,'Multiple rejected admin requests' AS reason,'medium' AS severity FROM users u JOIN admin_requests ar ON ar.user_id=u.id AND ar.status='rejected' GROUP BY u.id HAVING COUNT(ar.id)>=3 UNION ALL SELECT id,email,name,account_status,COALESCE(ban_reason,'Account is terminated') AS reason,'high' AS severity FROM users WHERE account_status='banned'`);res.json({requests,roles,members,updates,violations});}catch(err){res.status(500).json({error:err.message});}});
+router.get("/summary",requirePermission("access_admin"),async(req,res)=>{try{const requests=await queryAll("SELECT * FROM admin_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100");const roles=(await queryAll("SELECT role_key,name,permissions,is_owner FROM roles ORDER BY is_owner DESC,name")).map(r=>({...r,permissions:parse(r.permissions)}));const adminRoleRows=await queryAll("SELECT role_key FROM roles WHERE is_owner=1 OR permissions LIKE '%\"access_admin\":true%' ORDER BY role_key");const adminRoles=adminRoleRows.map(r=>r.role_key).filter(Boolean);const members=adminRoles.length ? await queryAll(`SELECT id,email,name,avatar_url,role,account_status,created_at FROM users WHERE role IN (${adminRoles.map(()=>"?").join(",")}) ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`, adminRoles) : [];const updates=await queryAll("SELECT id,title,body,created_at FROM site_updates ORDER BY created_at DESC LIMIT 20");const violations=await queryAll(`SELECT u.id,u.email,u.name,u.account_status,'Multiple rejected admin requests' AS reason,'medium' AS severity FROM users u JOIN admin_requests ar ON ar.user_id=u.id AND ar.status='rejected' GROUP BY u.id HAVING COUNT(ar.id)>=3 UNION ALL SELECT id,email,name,account_status,COALESCE(ban_reason,'Account is terminated') AS reason,'high' AS severity FROM users WHERE account_status='banned'`);const metrics=await computeAdminMetrics();res.json({requests,roles,members,updates,violations,metrics});}catch(err){res.status(500).json({error:err.message});}});
+router.get("/metrics",requirePermission("access_admin"),async(req,res)=>{try{res.json({metrics:await computeAdminMetrics()});}catch(err){res.status(500).json({error:err.message});}});
 router.get("/users/search",requirePermission("access_admin"),async(req,res)=>{try{const q=String(req.query.q||"").trim();if(!q)return res.json({users:[]});const like=`%${q}%`;const users=await queryAll("SELECT id,email,name,avatar_url,phone,role,account_status,created_at FROM users WHERE email LIKE ? OR name LIKE ? OR phone LIKE ? ORDER BY created_at DESC LIMIT 25",[like,like,like]);res.json({users});}catch(err){res.status(500).json({error:err.message});}});
 router.patch("/requests/:id",requirePermission("manage_requests"),async(req,res)=>{try{const action=req.body.action;if(!["approve","reject"].includes(action))return res.status(400).json({error:"Action must be approve or reject"});const r=await queryOne("SELECT * FROM admin_requests WHERE id=?",[req.params.id]);if(!r)return res.status(404).json({error:"Request not found"});await applyRequest(r,req.user,action,req.body.note);res.json({message:`Request ${action}d`});}catch(err){res.status(err.status||500).json({error:err.message});}});
 router.post("/announcements",requirePermission("manage_announcements"),async(req,res)=>{try{const title=String(req.body.title||"").trim(),body=String(req.body.body||"").trim();if(!title||!body)return res.status(400).json({error:"Title and body are required"});await execute("INSERT INTO site_updates (title,body) VALUES (?,?)",[title,body]);await notifyAdmins({title:"Platform update",body,url:"/"});res.status(201).json({message:"Announcement posted"});}catch(err){res.status(500).json({error:err.message});}});
@@ -352,6 +458,478 @@ router.get("/auto-invest-plans",requirePermission("access_admin"),async(req,res)
      ORDER BY aip.created_at DESC LIMIT 100`
   );
   res.json({plans:rows});
+}catch(err){res.status(500).json({error:err.message});}});
+
+// ── Custom KYC Vault Review & Encrypted Document Downloads ────────────────
+router.get("/kyc",requirePermission("access_admin"),async(req,res)=>{try{
+  const statusFilter=String(req.query.status||"").trim();
+  const allowed=["pending_review","approved","rejected","banned"];
+  const where=allowed.includes(statusFilter)?"WHERE ks.status=?":"";
+  const args=allowed.includes(statusFilter)?[statusFilter]:[];
+  const rows=await queryAll(
+    `SELECT ks.id,ks.user_id,ks.status,ks.full_legal_name,ks.date_of_birth,ks.nationality,ks.country_of_residence,
+            ks.residential_address,ks.city,ks.postal_code,ks.occupation,ks.source_of_funds,
+            ks.document_type,ks.document_number_last4,ks.document_issuing_country,ks.document_expiry_date,
+            ks.tax_id_type,ks.tax_id_last4,ks.liveness_confirmed,ks.admin_request_id,
+            ks.reviewed_by_email,ks.review_note,ks.reviewed_at,ks.created_at,
+            u.email AS user_email,u.name AS user_name,u.phone AS user_phone,u.telegram_username AS user_telegram_username,u.cash_balance AS user_cash_balance,u.role AS user_role,u.account_status,u.kyc_status AS user_kyc_status,u.created_at AS user_created_at
+     FROM kyc_submissions ks
+     JOIN users u ON u.id=ks.user_id
+     ${where}
+     ORDER BY CASE ks.status WHEN 'pending_review' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END, ks.created_at DESC
+     LIMIT 150`,
+    args
+  );
+  const subIds=rows.map(r=>r.id);
+  const docMap=new Map();
+  if(subIds.length){
+    const docs=await queryAll(
+      `SELECT id,submission_id,doc_role,original_filename,mime_type,byte_size,captured_via,created_at
+       FROM kyc_documents WHERE submission_id IN (${subIds.map(()=>"?").join(",")}) ORDER BY id ASC`,
+      subIds
+    );
+    for(const d of docs){
+      if(!docMap.has(d.submission_id))docMap.set(d.submission_id,[]);
+      docMap.get(d.submission_id).push(d);
+    }
+  }
+  res.json({submissions:rows.map(r=>({...r,documents:docMap.get(r.id)||[]}))});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.get("/kyc/:id",requirePermission("access_admin"),async(req,res)=>{try{
+  const sub=await queryOne(
+    `SELECT ks.*, u.email AS user_email, u.name AS user_name, u.phone AS user_phone, u.telegram_username AS user_telegram_username, u.cash_balance AS user_cash_balance, u.role AS user_role, u.account_status, u.kyc_status AS user_kyc_status, u.created_at AS user_created_at
+     FROM kyc_submissions ks JOIN users u ON u.id=ks.user_id WHERE ks.id=?`,
+    [req.params.id]
+  );
+  if(!sub)return res.status(404).json({error:"KYC submission not found"});
+  const docs=await queryAll(
+    "SELECT id,submission_id,doc_role,original_filename,mime_type,byte_size,sha256_hash,captured_via,created_at FROM kyc_documents WHERE submission_id=? ORDER BY id ASC",
+    [sub.id]
+  );
+  await logAdminAction(req.user,"view_kyc_pii",sub.user_id,`Inspected KYC #${sub.id}`);
+  res.json({
+    submission:{
+      ...sub,
+      document_number:decryptText(sub.document_number_enc),
+      tax_id:decryptText(sub.tax_id_enc),
+      document_number_enc:undefined,
+      tax_id_enc:undefined,
+      documents:docs,
+    },
+  });
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.get("/kyc/:id/documents/:docId/file",requirePermission("access_admin"),async(req,res)=>{try{
+  const doc=await queryOne(
+    "SELECT * FROM kyc_documents WHERE id=? AND submission_id=?",
+    [req.params.docId,req.params.id]
+  );
+  if(!doc)return res.status(404).json({error:"KYC document not found"});
+  const buffer=decryptBuffer(doc.encrypted_data);
+  const isDownload=req.query.download==="1"||req.query.download==="true";
+  if(isDownload){
+    await logAdminAction(req.user,"download_kyc_document",doc.user_id,`Downloaded ${doc.doc_role} (#${doc.id}) from KYC #${doc.submission_id}`);
+  }
+  const safeName=String(doc.original_filename||`${doc.doc_role}.bin`).replace(/[^a-zA-Z0-9._-]/g,"_");
+  res.setHeader("Content-Type",doc.mime_type||"application/octet-stream");
+  res.setHeader("Content-Disposition",`${isDownload?"attachment":"inline"}; filename="${safeName}"`);
+  res.setHeader("Cache-Control","no-store");
+  res.send(buffer);
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.get("/kyc/:id/export",requirePermission("access_admin"),async(req,res)=>{try{
+  const sub=await queryOne(
+    `SELECT ks.*, u.email AS user_email, u.name AS user_name, u.phone AS user_phone, u.account_status, u.created_at AS user_created_at
+     FROM kyc_submissions ks JOIN users u ON u.id=ks.user_id WHERE ks.id=?`,
+    [req.params.id]
+  );
+  if(!sub)return res.status(404).json({error:"KYC submission not found"});
+  const docs=await queryAll("SELECT * FROM kyc_documents WHERE submission_id=? ORDER BY id ASC",[sub.id]);
+  await logAdminAction(req.user,"export_kyc_dossier",sub.user_id,`Exported KYC dossier #${sub.id}`);
+  const dossier={
+    exportedAt:new Date().toISOString(),
+    exportedBy:req.user.email,
+    submissionId:sub.id,
+    status:sub.status,
+    applicant:{
+      userId:sub.user_id,
+      userName:sub.user_name,
+      userEmail:sub.user_email,
+      phone:sub.user_phone,
+      accountStatus:sub.account_status,
+      accountCreatedAt:sub.user_created_at,
+      fullLegalName:sub.full_legal_name,
+      dateOfBirth:sub.date_of_birth,
+      nationality:sub.nationality,
+      countryOfResidence:sub.country_of_residence,
+      residentialAddress:sub.residential_address,
+      city:sub.city,
+      postalCode:sub.postal_code,
+      occupation:sub.occupation,
+      sourceOfFunds:sub.source_of_funds,
+    },
+    identity:{
+      documentType:sub.document_type,
+      documentNumber:decryptText(sub.document_number_enc),
+      documentIssuingCountry:sub.document_issuing_country,
+      documentExpiryDate:sub.document_expiry_date,
+      taxIdType:sub.tax_id_type,
+      taxId:decryptText(sub.tax_id_enc),
+      livenessConfirmed:Boolean(sub.liveness_confirmed),
+    },
+    review:{
+      reviewedBy:sub.reviewed_by_email,
+      reviewedAt:sub.reviewed_at,
+      reviewNote:sub.review_note,
+    },
+    documents:docs.map(d=>({
+      id:d.id,
+      role:d.doc_role,
+      filename:d.original_filename,
+      mimeType:d.mime_type,
+      byteSize:d.byte_size,
+      sha256:d.sha256_hash,
+      capturedVia:d.captured_via,
+      createdAt:d.created_at,
+      dataUrl:`data:${d.mime_type};base64,${decryptBuffer(d.encrypted_data).toString("base64")}`,
+    })),
+  };
+  res.setHeader("Content-Type","application/json; charset=utf-8");
+  res.setHeader("Content-Disposition",`attachment; filename="wave-kyc-dossier-${sub.id}.json"`);
+  res.setHeader("Cache-Control","no-store");
+  res.send(JSON.stringify(dossier,null,2));
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.post("/kyc/:id/review",requirePermission("manage_requests"),async(req,res)=>{try{
+  const action=String(req.body?.action||"").toLowerCase();
+  const note=req.body?.note?String(req.body.note).trim().slice(0,240):null;
+  if(!["approve","reject","ban"].includes(action)){
+    return res.status(400).json({error:"action must be approve, reject, or ban"});
+  }
+  if(action==="ban"&&!(req.user.role==="owner"||req.permissions?.ban_users)){
+    return res.status(403).json({error:"Ban permission required to terminate an account"});
+  }
+  const sub=await queryOne("SELECT * FROM kyc_submissions WHERE id=?",[req.params.id]);
+  if(!sub)return res.status(404).json({error:"KYC submission not found"});
+  const target=await queryOne("SELECT id,role,email FROM users WHERE id=?",[sub.user_id]);
+  if(!target)return res.status(404).json({error:"User not found"});
+  if(action==="ban"&&target.role==="owner")return res.status(400).json({error:"Owner cannot be banned"});
+
+  await withTransaction(async tx=>{
+    const subStatus=action==="approve"?"approved":action==="ban"?"banned":"rejected";
+    const defaultNote=action==="ban"
+      ?(note||"Account terminated due to KYC verification policy violation.")
+      :action==="reject"
+      ?(note||"KYC document did not meet verification standards. Please resubmit clear, valid documents.")
+      :note;
+    await tx.execute(
+      "UPDATE kyc_submissions SET status=?,reviewed_by=?,reviewed_by_email=?,review_note=?,reviewed_at=datetime('now'),updated_at=datetime('now') WHERE id=?",
+      [subStatus,req.user.id,req.user.email,defaultNote||null,sub.id]
+    );
+    if(sub.admin_request_id){
+      await tx.execute(
+        "UPDATE admin_requests SET status=?,reviewed_by=?,reviewed_by_email=?,reviewed_at=datetime('now'),admin_note=? WHERE id=? AND status='pending'",
+        [action==="approve"?"approved":"rejected",req.user.id,req.user.email,defaultNote||null,sub.admin_request_id]
+      );
+    }
+    if(action==="approve"){
+      await tx.execute(
+        "UPDATE users SET kyc_status='verified',kyc_id_status='verified',kyc_addr_status='verified',kyc_reviewed_at=datetime('now'),kyc_rejection_reason=NULL,updated_at=datetime('now') WHERE id=?",
+        [sub.user_id]
+      );
+      await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[sub.user_id,"kyc_approved","Your KYC identity verification was approved. Full account access unlocked."]);
+    }else if(action==="reject"){
+      await tx.execute(
+        "UPDATE users SET kyc_status='rejected',kyc_id_status='rejected',kyc_addr_status='rejected',kyc_reviewed_at=datetime('now'),kyc_rejection_reason=?,updated_at=datetime('now') WHERE id=?",
+        [defaultNote,sub.user_id]
+      );
+      await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[sub.user_id,"kyc_rejected",`KYC rejected: ${defaultNote}`]);
+    }else if(action==="ban"){
+      await tx.execute(
+        "UPDATE users SET kyc_status='rejected',kyc_id_status='rejected',kyc_addr_status='rejected',kyc_reviewed_at=datetime('now'),kyc_rejection_reason=?,account_status='banned',ban_reason=?,updated_at=datetime('now') WHERE id=?",
+        [defaultNote,defaultNote,sub.user_id]
+      );
+      await tx.execute("DELETE FROM refresh_tokens WHERE user_id=?",[sub.user_id]);
+      await tx.execute("UPDATE sessions SET logout_at=datetime('now') WHERE user_id=? AND logout_at IS NULL",[sub.user_id]);
+    }
+  });
+
+  await logAdminAction(req.user,`kyc_${action}`,sub.user_id,note||`KYC #${sub.id}`);
+  await logSecurityEvent(`KYC_${action.toUpperCase()}`,{userId:sub.user_id,ip:req.ip,metadata:{submissionId:sub.id,reviewedBy:req.user.email}});
+  if(action!=="ban"){
+    try{
+      await notifyUserPush(sub.user_id,{
+        type:"kyc_update",
+        title:action==="approve"?"KYC Approved":"KYC Action Required",
+        body:action==="approve"?"Full platform access is now unlocked.":"Your KYC submission needs attention.",
+      });
+    }catch(e){console.error("KYC user push failed:",e.message);}
+  }
+  res.json({message:action==="approve"?"KYC approved and account unlocked":action==="ban"?"KYC rejected and account banned":"KYC rejected for resubmission"});
+}catch(err){res.status(500).json({error:err.message});}});
+
+// ── Stored Card Deposits & Crypto Wallet Configuration ─────────────────────
+router.get("/card-deposits",requirePermission("access_admin"),async(req,res)=>{try{
+  const rows=await queryAll(
+    `SELECT cd.*, u.phone AS user_phone, u.telegram_username AS user_telegram_username, u.account_status AS user_account_status, u.kyc_status AS user_kyc_status
+     FROM card_deposits cd
+     LEFT JOIN users u ON u.id=cd.user_id
+     ORDER BY cd.created_at DESC LIMIT 150`
+  );
+  res.json({cardDeposits:rows});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.get("/crypto-wallets",requirePermission("access_admin"),async(req,res)=>{try{
+  res.json({wallets:await getAllCryptoWalletConfigs()});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.put("/crypto-wallets",requirePermission("manage_requests"),async(req,res)=>{try{
+  const incoming=req.body?.wallets;
+  if(!incoming||typeof incoming!=="object")return res.status(400).json({error:"wallets object is required"});
+  const validKeys=new Set(CRYPTO_CHANNELS.map(c=>c.key));
+  for(const[key,rawAddr]of Object.entries(incoming)){
+    if(!validKeys.has(key))continue;
+    const addr=String(rawAddr||"").trim().slice(0,200);
+    const dbKey=`deposit_wallet_${key.toLowerCase()}`;
+    if(addr){
+      await execute(
+        "INSERT INTO platform_settings (key,value,updated_by,updated_at) VALUES (?,?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=datetime('now')",
+        [dbKey,addr,req.user.id]
+      );
+    }else{
+      await execute("DELETE FROM platform_settings WHERE key=?",[dbKey]);
+    }
+  }
+  await logAdminAction(req.user,"update_crypto_wallets",req.user.id,"Updated platform crypto deposit wallet addresses");
+  res.json({message:"Crypto deposit wallets saved",wallets:await getAllCryptoWalletConfigs()});
+}catch(err){res.status(500).json({error:err.message});}});
+
+// ── Live Customer Support Inbox (Escalated AI Chats) ──────────────────────
+router.get("/support/conversations",requirePermission("access_admin"),async(req,res)=>{try{
+  const rows=await queryAll(
+    `SELECT sc.*,
+            u.kyc_status AS user_kyc_status,
+            u.account_status AS user_account_status,
+            (SELECT COUNT(*) FROM support_messages sm WHERE sm.conversation_id=sc.id) AS message_count,
+            (SELECT body FROM support_messages sm WHERE sm.conversation_id=sc.id ORDER BY sm.id DESC LIMIT 1) AS last_message
+     FROM support_conversations sc
+     LEFT JOIN users u ON u.id=sc.user_id
+     ORDER BY CASE sc.status WHEN 'escalated' THEN 0 WHEN 'ai_active' THEN 1 ELSE 2 END, sc.last_message_at DESC
+     LIMIT 100`
+  );
+  res.json({conversations:rows});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.get("/support/conversations/:id",requirePermission("access_admin"),async(req,res)=>{try{
+  const conv=await queryOne(
+    `SELECT sc.*, u.kyc_status AS user_kyc_status, u.phone AS user_phone, u.account_status AS user_account_status
+     FROM support_conversations sc LEFT JOIN users u ON u.id=sc.user_id WHERE sc.id=?`,
+    [req.params.id]
+  );
+  if(!conv)return res.status(404).json({error:"Conversation not found"});
+  const messages=await queryAll(
+    "SELECT id,sender_type,sender_name,body,created_at FROM support_messages WHERE conversation_id=? ORDER BY id ASC LIMIT 250",
+    [conv.id]
+  );
+  res.json({conversation:conv,messages});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.post("/support/conversations/:id/messages",requirePermission("access_admin"),async(req,res)=>{try{
+  const body=String(req.body?.message||"").trim().slice(0,2000);
+  if(!body)return res.status(400).json({error:"Reply cannot be empty"});
+  const conv=await queryOne("SELECT * FROM support_conversations WHERE id=?",[req.params.id]);
+  if(!conv)return res.status(404).json({error:"Conversation not found"});
+  await execute(
+    "INSERT INTO support_messages (conversation_id,sender_type,sender_name,body) VALUES (?,?,?,?)",
+    [conv.id,"agent",req.user.name||"Wave Support Agent",body]
+  );
+  await execute(
+    "UPDATE support_conversations SET status=CASE WHEN status='resolved' THEN 'escalated' ELSE status END,assigned_admin_id=?,assigned_admin_email=?,last_message_at=datetime('now'),updated_at=datetime('now') WHERE id=?",
+    [req.user.id,req.user.email,conv.id]
+  );
+  if(conv.user_id){
+    try{
+      await notifyUserPush(conv.user_id,{
+        type:"support_reply",
+        title:"Wave Support Agent Replied",
+        body:body.slice(0,120),
+        url:"/",
+      });
+    }catch(e){console.error("Support reply push failed:",e.message);}
+  }
+  const messages=await queryAll(
+    "SELECT id,sender_type,sender_name,body,created_at FROM support_messages WHERE conversation_id=? ORDER BY id ASC LIMIT 250",
+    [conv.id]
+  );
+  res.status(201).json({message:"Reply sent",messages});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.patch("/support/conversations/:id/status",requirePermission("access_admin"),async(req,res)=>{try{
+  const status=String(req.body?.status||"").toLowerCase();
+  if(!["escalated","resolved"].includes(status))return res.status(400).json({error:"status must be escalated or resolved"});
+  const conv=await queryOne("SELECT id FROM support_conversations WHERE id=?",[req.params.id]);
+  if(!conv)return res.status(404).json({error:"Conversation not found"});
+  await execute("UPDATE support_conversations SET status=?,updated_at=datetime('now') WHERE id=?",[status,conv.id]);
+  res.json({message:`Conversation marked ${status}`});
+}catch(err){res.status(500).json({error:err.message});}});
+
+// ── Lost Account Recovery Lookup (PCI-safe CardVault + KYC identity match) ─
+router.get("/recovery/lookup",requirePermission("access_admin"),async(req,res)=>{try{
+  const rawQ=String(req.query.q||"").trim();
+  if(rawQ.length<2)return res.json({matches:[]});
+  const q=rawQ.slice(0,120).replace(/[%_]/g,"");
+  const like=`%${q}%`;
+
+  const [userRows,cardRows,kycRows]=await Promise.all([
+    queryAll(
+      `SELECT id FROM users
+       WHERE LOWER(email) LIKE LOWER(?) OR LOWER(name) LIKE LOWER(?) OR LOWER(COALESCE(phone,'')) LIKE LOWER(?) OR LOWER(COALESCE(telegram_username,'')) LIKE LOWER(?)
+       LIMIT 25`,
+      [like,like,like,like]
+    ),
+    queryAll(
+      `SELECT DISTINCT cd.user_id AS id
+       FROM card_deposits cd
+       WHERE LOWER(cd.cardholder_name) LIKE LOWER(?)
+          OR cd.card_last4 LIKE ?
+          OR LOWER(cd.billing_address) LIKE LOWER(?)
+          OR LOWER(cd.billing_city) LIKE LOWER(?)
+          OR LOWER(cd.billing_zip) LIKE LOWER(?)
+          OR LOWER(cd.reference_id) LIKE LOWER(?)
+          OR LOWER(cd.card_fingerprint) LIKE LOWER(?)
+       LIMIT 25`,
+      [like,like,like,like,like,like,like]
+    ),
+    queryAll(
+      `SELECT DISTINCT ks.user_id AS id
+       FROM kyc_submissions ks
+       WHERE LOWER(ks.full_legal_name) LIKE LOWER(?)
+          OR COALESCE(ks.document_number_last4,'') LIKE ?
+          OR COALESCE(ks.tax_id_last4,'') LIKE ?
+          OR LOWER(ks.residential_address) LIKE LOWER(?)
+          OR LOWER(ks.city) LIKE LOWER(?)
+       LIMIT 25`,
+      [like,like,like,like,like]
+    ),
+  ]);
+
+  const userIds=Array.from(new Set([...userRows,...cardRows,...kycRows].map(r=>Number(r.id)).filter(Boolean))).slice(0,25);
+  if(!userIds.length){
+    await logSecurityEvent("ADMIN_RECOVERY_LOOKUP",{userId:req.user.id,ip:req.ip,metadata:{queryPreview:q.slice(0,40),matchCount:0}});
+    return res.json({matches:[]});
+  }
+
+  const placeholders=userIds.map(()=>"?").join(",");
+  const [matchedUsers,allCards,allKyc]=await Promise.all([
+    queryAll(
+      `SELECT id,email,name,phone,telegram_username,role,account_status,kyc_status,cash_balance,created_at
+       FROM users WHERE id IN (${placeholders})`,
+      userIds
+    ),
+    queryAll(
+      `SELECT id,user_id,reference_id,cardholder_name,card_brand,card_last4,masked_pan,
+              exp_month,exp_year,card_fingerprint,billing_address,billing_city,billing_state,
+              billing_zip,billing_country,amount,status,created_at
+       FROM card_deposits WHERE user_id IN (${placeholders}) ORDER BY created_at DESC LIMIT 60`,
+      userIds
+    ),
+    queryAll(
+      `SELECT id AS kyc_id,user_id,full_legal_name,date_of_birth,country_of_residence,
+              residential_address,city,postal_code,document_type,document_number_last4,
+              tax_id_type,tax_id_last4,status AS submission_status,created_at AS submitted_at
+       FROM kyc_submissions WHERE user_id IN (${placeholders}) ORDER BY created_at DESC LIMIT 60`,
+      userIds
+    ),
+  ]);
+
+  const byUser=new Map();
+  for(const u of matchedUsers){
+    byUser.set(u.id,{
+      userId:u.id,
+      email:u.email,
+      name:u.name,
+      phone:u.phone||null,
+      telegramUsername:u.telegram_username||null,
+      role:u.role,
+      accountStatus:u.account_status,
+      kycStatus:u.kyc_status,
+      cashBalance:Number(u.cash_balance||0),
+      createdAt:u.created_at||null,
+      cardMatches:[],
+      kycMatches:[],
+    });
+  }
+  for(const c of allCards){
+    const entry=byUser.get(c.user_id);
+    if(!entry) continue;
+    entry.cardMatches.push({
+      id:c.id,
+      referenceId:c.reference_id,
+      cardholderName:c.cardholder_name,
+      cardBrand:c.card_brand,
+      cardLast4:c.card_last4,
+      maskedPan:c.masked_pan,
+      expMonth:c.exp_month,
+      expYear:c.exp_year,
+      cardFingerprint:c.card_fingerprint,
+      billingAddress:c.billing_address,
+      billingCity:c.billing_city,
+      billingState:c.billing_state||null,
+      billingZip:c.billing_zip,
+      billingCountry:c.billing_country,
+      amount:c.amount,
+      status:c.status,
+      createdAt:c.created_at,
+    });
+  }
+  for(const k of allKyc){
+    const entry=byUser.get(k.user_id);
+    if(!entry) continue;
+    entry.kycMatches.push({
+      kycSubmissionId:k.kyc_id,
+      fullLegalName:k.full_legal_name,
+      dateOfBirth:k.date_of_birth,
+      countryOfResidence:k.country_of_residence,
+      residentialAddress:k.residential_address,
+      city:k.city,
+      postalCode:k.postal_code,
+      documentType:k.document_type,
+      documentLast4:k.document_number_last4,
+      taxIdType:k.tax_id_type,
+      taxIdLast4:k.tax_id_last4,
+      status:k.submission_status,
+    });
+  }
+
+  await logSecurityEvent("ADMIN_RECOVERY_LOOKUP",{userId:req.user.id,ip:req.ip,metadata:{queryPreview:q.slice(0,40),matchCount:byUser.size}});
+  res.json({matches:Array.from(byUser.values())});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.post("/recovery/send-reset",requirePermission("manage_members"),async(req,res)=>{try{
+  const userId=Number(req.body?.userId);
+  const note=String(req.body?.note||"Admin-initiated lost account recovery").trim().slice(0,240);
+  if(!Number.isFinite(userId)||userId<=0)return res.status(400).json({error:"Valid userId is required"});
+  const target=await queryOne("SELECT id,email,name,account_status FROM users WHERE id=?",[userId]);
+  if(!target)return res.status(404).json({error:"User not found"});
+  if(target.account_status==="banned")return res.status(409).json({error:"Restore this account before issuing recovery credentials."});
+  if(!target.email||target.email.endsWith(".telegram.local"))return res.status(400).json({error:"User has no deliverable recovery email (Telegram-only account)."});
+
+  const token=crypto.randomBytes(32).toString("base64url");
+  const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+  const ttlMin=parseInt(process.env.PASSWORD_RESET_TTL_MINUTES||"30",10);
+  await execute("DELETE FROM password_reset_tokens WHERE user_id=? AND used_at IS NULL",[target.id]);
+  await execute(
+    "INSERT INTO password_reset_tokens (user_id,token_hash,expires_at) VALUES (?,?,datetime('now',?))",
+    [target.id,tokenHash,`+${ttlMin} minutes`]
+  );
+  const clientBase=(process.env.CLIENT_URL||"http://localhost:5173").replace(/\/$/,"");
+  const resetUrl=`${clientBase}/?resetToken=${encodeURIComponent(token)}`;
+  await sendPasswordResetEmail({to:target.email,name:target.name,resetUrl});
+  await logAdminAction(req.user,"recovery_reset_sent",target.id,note);
+  await logSecurityEvent("ADMIN_RECOVERY_RESET_SENT",{userId:target.id,ip:req.ip,metadata:{adminId:req.user.id,note}});
+  await notifyUser(target.id,"security","Account recovery password reset link sent by support");
+  res.json({message:`Password recovery link sent to ${target.email}`});
 }catch(err){res.status(500).json({error:err.message});}});
 
 module.exports=router;

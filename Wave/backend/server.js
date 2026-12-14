@@ -38,6 +38,8 @@ const phoneRoutes = require("./routes/phone");
 const clientErrorRoutes = require("./routes/clientErrors");
 const autoInvestRoutes = require("./routes/autoInvest");
 const priceAlertRoutes = require("./routes/priceAlerts");
+const kycRoutes = require("./routes/kyc");
+const supportRoutes = require("./routes/support");
 const { startAutoInvestSchedule, waitForAutoInvestIdle } = require("./services/autoInvest");
 const { startPriceSnapshotSchedule, waitForPriceSnapshotIdle } = require("./services/priceSnapshot");
 const { startStrategyMirrorSchedule, waitForStrategyMirrorIdle } = require("./services/strategyMirroring");
@@ -91,7 +93,7 @@ app.use(cors({
 }));
 
 // ── Body parser ───────────────────────────────────────────────────────────────
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({ limit: "35mb" }));
 app.use(require("cookie-parser")());
 
 // ── Session ───────────────────────────────────────────────────────────────────
@@ -139,6 +141,8 @@ app.use("/api/phone", authenticate, phoneRoutes);
 app.use("/api/client-errors", clientErrorRoutes); // no `authenticate` — see routes/clientErrors.js for why
 app.use("/api/auto-invest", authenticate, autoInvestRoutes);
 app.use("/api/price-alerts", authenticate, priceAlertRoutes);
+app.use("/api/kyc", authenticate, kycRoutes);
+app.use("/api/support", supportRoutes);
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get("/health", (_, res) => res.json({ status: "ok", time: new Date().toISOString() }));

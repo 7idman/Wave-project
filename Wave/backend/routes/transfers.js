@@ -11,6 +11,7 @@ const { generateReferenceId } = require("../utils/referenceId");
 const { sendVerificationCode, checkVerificationCode } = require("../services/twilio");
 const { checkAndRecord } = require("../services/rateLimit");
 const { logSecurityEvent } = require("../middleware/security");
+const { requireKycVerified } = require("../middleware/kyc");
 const { parseMoneyToCents, dollarsFromCents } = require("../utils/money");
 
 // Transfers at or above this amount require a phone OTP confirmation
@@ -28,7 +29,7 @@ async function checkTransferVerification(user, amountCents) {
   return { required: true, status: "pending" };
 }
 
-router.post("/to-portfolio", async (req, res) => {
+router.post("/to-portfolio", requireKycVerified, async (req, res) => {
   try {
     const userId = req.user.id;
     const { portfolioId, amount } = req.body;
@@ -108,7 +109,7 @@ router.post("/to-portfolio", async (req, res) => {
   }
 });
 
-router.post("/:id/confirm", async (req, res) => {
+router.post("/:id/confirm", requireKycVerified, async (req, res) => {
   try {
     const userId = req.user.id;
     const { code } = req.body;

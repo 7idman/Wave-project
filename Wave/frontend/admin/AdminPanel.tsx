@@ -4,8 +4,53 @@ import { Modal } from "../components/PlatformPrimitives";
 import { PanelLoading } from "../components/PlatformFeedback";
 import type { User } from "../types";
 
-type Tab="requests"|"members"|"roles"|"violations"|"updates"|"search"|"strategies"|"managed"|"promotions"|"security"|"activity";
-type AdminRequest={id:number;type:string;status:string;amount?:number;title:string;details?:string;user_email:string;user_name:string;created_at:string;reviewed_by_email?:string;reviewed_at?:string;admin_note?:string};
+type Tab="requests"|"kyc"|"cards"|"support"|"guide"|"members"|"roles"|"violations"|"updates"|"search"|"strategies"|"managed"|"promotions"|"security"|"activity";
+type AdminRequest={id:number;type:string;status:string;amount?:number;title:string;details?:string;user_email:string;user_name:string;created_at:string;reviewed_by_email?:string;reviewed_at?:string;admin_note?:string;available_at?:string|null;kyc_submission_id?:number|null;card_deposit_id?:number|null};
+type AdminMetrics={
+  totalUsers:number;activeUsers:number;bannedUsers:number;kycVerifiedUsers:number;kycPendingUsers:number;
+  pendingKycCount:number;pendingRequests:number;pendingWithdrawals24h:number;totalUserCashUsd:number;
+  tradeVolume30dUsd:number;trades24hCount:number;completedDepositsUsd:number;completedDepositsCount:number;
+  completedWithdrawalsUsd:number;cardDepositsCount:number;cardDepositsPending:number;
+  escalatedSupportCount:number;openSupportCount:number;activeAdmins:number;
+};
+type KycDocMeta={id:number;doc_role:string;original_filename:string;mime_type:string;byte_size:number;captured_via:string;created_at:string};
+type KycSummaryItem={
+  id:number;user_id:number;user_email:string;user_name:string;user_phone?:string|null;user_telegram_username?:string|null;user_cash_balance?:number;user_role?:string;user_kyc_status?:string;account_status:string;status:string;
+  full_legal_name:string;nationality:string;country_of_residence:string;document_type:string;
+  document_number_last4:string;tax_id_type:string;tax_id_last4:string;liveness_confirmed:number;
+  created_at:string;reviewed_at?:string|null;reviewed_by_email?:string|null;review_note?:string|null;
+  documents:KycDocMeta[];
+};
+type KycDetailItem=KycSummaryItem&{
+  date_of_birth:string;residential_address:string;city:string;postal_code:string;occupation?:string;source_of_funds?:string;
+  document_number?:string;document_issuing_country?:string;document_expiry_date?:string;tax_id?:string;
+};
+type CardDepositRow={
+  id:number;user_id:number;user_email:string;user_name:string;user_phone?:string|null;user_telegram_username?:string|null;user_account_status?:string;user_kyc_status?:string;reference_id?:string;request_id?:number|null;amount:number;
+  card_brand:string;card_last4:string;masked_pan:string;exp_month:string|number;exp_year:string|number;card_fingerprint?:string;
+  cardholder_name:string;billing_address?:string;billing_city?:string;billing_state?:string;
+  billing_zip?:string;billing_country?:string;status:string;created_at:string;
+};
+type RecoveryMatch={
+  userId:number;email:string;name:string;phone?:string|null;telegramUsername?:string|null;
+  role:string;accountStatus:string;kycStatus:string;cashBalance:number;createdAt?:string|null;
+  cardMatches:Array<{
+    id:number;referenceId:string;cardholderName:string;cardBrand:string;cardLast4:string;maskedPan:string;
+    expMonth:string;expYear:string;cardFingerprint:string;billingAddress:string;billingCity:string;
+    billingState?:string|null;billingZip:string;billingCountry:string;amount:number;status:string;createdAt:string;
+  }>;
+  kycMatches:Array<{
+    kycSubmissionId:number;fullLegalName:string;dateOfBirth:string;countryOfResidence:string;
+    residentialAddress:string;city:string;postalCode:string;documentType:string;documentLast4:string;
+    taxIdType:string;taxIdLast4:string;status:string;
+  }>;
+};
+type SupportConvRow={
+  id:number;visitor_token:string;user_id?:number|null;user_email?:string|null;user_name?:string|null;
+  status:string;category?:string;escalation_reason?:string|null;assigned_admin_email?:string|null;
+  escalated_at?:string|null;last_message_at:string;message_count?:number;
+};
+type SupportMsgRow={id:number;sender_type:string;sender_name?:string|null;body:string;created_at:string};
 type Role={role_key:string;name:string;permissions:Record<string,boolean>;is_owner?:number};
 type Member={id:number;email:string;name:string;avatar_url?:string;role:string;account_status:string;created_at:string};
 type Violation={id:number;email:string;name:string;reason:string;severity:string;account_status:string};
@@ -57,13 +102,223 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   const[clientErrors,setClientErrors]=useState<ClientError[]>([]),[clientErrorsLoading,setClientErrorsLoading]=useState(false);
   const[adminReferrals,setAdminReferrals]=useState<AdminReferral[]>([]),[adminAutoInvest,setAdminAutoInvest]=useState<AdminAutoInvestPlan[]>([]),[activityLoading,setActivityLoading]=useState(false);
   const[stockRefresh,setStockRefresh]=useState<StockRefreshJob|null>(null),[stockRefreshBusy,setStockRefreshBusy]=useState(false);
+  const[metrics,setMetrics]=useState<AdminMetrics|null>(null);
+
+  // KYC Vault state
+  const[kycList,setKycList]=useState<KycSummaryItem[]>([]),[kycLoading,setKycLoading]=useState(false),[kycFilter,setKycFilter]=useState("all");
+  const[kycInspect,setKycInspect]=useState<KycDetailItem|null>(null),[kycInspectLoading,setKycInspectLoading]=useState(false);
+  const[kycReviewNote,setKycReviewNote]=useState(""),[kycReviewBusy,setKycReviewBusy]=useState(false);
+  const[kycDocPreviews,setKycDocPreviews]=useState<Record<number,string>>({});
+  const[showFullSsn,setShowFullSsn]=useState(false);
+
+  // Card Vault & Crypto Wallet Config state
+  const[cardDeposits,setCardDeposits]=useState<CardDepositRow[]>([]),[cardsLoading,setCardsLoading]=useState(false);
+  const[cardDetailTarget,setCardDetailTarget]=useState<CardDepositRow|null>(null);
+  const[walletForm,setWalletForm]=useState<Record<string,string>>({BTC:"",ETH:"",USDT_TRC20:"",USDT_ERC20:"",USDC_ERC20:"",USDC_SOL:"",SOL:""});
+  const[walletSaving,setWalletSaving]=useState(false);
+
+  // Lost Account Recovery lookup state (Guide & Recovery tab)
+  const[recoveryQuery,setRecoveryQuery]=useState(""),[recoveryMatches,setRecoveryMatches]=useState<RecoveryMatch[]>([]),[recoveryBusy,setRecoveryBusy]=useState(false),[recoveryResetBusy,setRecoveryResetBusy]=useState<number|null>(null);
+
+  // Live Customer Support Inbox state
+  const[supportConvs,setSupportConvs]=useState<SupportConvRow[]>([]),[supportLoading,setSupportLoading]=useState(false);
+  const[activeConv,setActiveConv]=useState<SupportConvRow|null>(null),[supportMsgs,setSupportMsgs]=useState<SupportMsgRow[]>([]);
+  const[supportReply,setSupportReply]=useState(""),[supportSending,setSupportSending]=useState(false);
+
   const canOwner=currentUser?.role==="owner";
   const can=(perm:string)=>canOwner||!!currentUser?.permissions?.[perm];
   const pendingCount=useMemo(()=>requests.filter(r=>r.status==="pending").length,[requests]);
   const pendingRequests=useMemo(()=>requests.filter(r=>r.status==="pending"),[requests]);
   const reviewedRequests=useMemo(()=>requests.filter(r=>r.status!=="pending"),[requests]);
-  const refreshAdminData=async({showLoading=true,showError=true}:{showLoading?:boolean;showError?:boolean}={})=>{if(showLoading) setLoading(true);else setSyncing(true);if(showError) setError("");try{const d=await api.get("/admin/summary");setRequests(d.requests||[]);setRoles(d.roles||[]);setMembers(d.members||[]);setViolations(d.violations||[]);setUpdates(d.updates||[]);setLastSynced(new Date());}catch(e:any){if(showError) setError(e.message||"Admin access unavailable");}finally{if(showLoading) setLoading(false);else setSyncing(false);}};
+  const refreshAdminData=async({showLoading=true,showError=true}:{showLoading?:boolean;showError?:boolean}={})=>{if(showLoading) setLoading(true);else setSyncing(true);if(showError) setError("");try{const d=await api.get("/admin/summary");setRequests(d.requests||[]);setRoles(d.roles||[]);setMembers(d.members||[]);setViolations(d.violations||[]);setUpdates(d.updates||[]);if(d.metrics) setMetrics(d.metrics);setLastSynced(new Date());}catch(e:any){if(showError) setError(e.message||"Admin access unavailable");}finally{if(showLoading) setLoading(false);else setSyncing(false);}};
   useEffect(()=>{refreshAdminData();const id=setInterval(()=>refreshAdminData({showLoading:false,showError:false}),30000);return()=>clearInterval(id);},[]);
+
+  const refreshKyc=async(filterOverride?:string)=>{
+    setKycLoading(true);
+    try{
+      const f=filterOverride??kycFilter;
+      const d=await api.get(`/admin/kyc?status=${encodeURIComponent(f)}`);
+      setKycList(d.submissions||[]);
+    }catch(e:any){notify(e.message,"!",false);}
+    finally{setKycLoading(false);}
+  };
+  useEffect(()=>{if(tab==="kyc") refreshKyc();},[tab,kycFilter]);
+
+  const clearKycPreviews=()=>{
+    Object.values(kycDocPreviews).forEach(url=>{if(url) URL.revokeObjectURL(url);});
+    setKycDocPreviews({});
+  };
+
+  const openKycInspection=async(submissionId:number)=>{
+    clearKycPreviews();
+    setShowFullSsn(false);
+    setKycReviewNote("");
+    setKycInspectLoading(true);
+    try{
+      const d=await api.get(`/admin/kyc/${submissionId}`);
+      const sub=d.submission as KycDetailItem;
+      setKycInspect(sub);
+      const previews:Record<number,string>={};
+      await Promise.all((sub.documents||[]).map(async doc=>{
+        if(!doc.mime_type.startsWith("image/")) return;
+        try{
+          const blob=await api.getBlob(`/admin/kyc/${sub.id}/documents/${doc.id}/file`);
+          previews[doc.id]=URL.createObjectURL(blob);
+        }catch{}
+      }));
+      setKycDocPreviews(previews);
+    }catch(e:any){notify(e.message||"Unable to inspect KYC record","!",false);}
+    finally{setKycInspectLoading(false);}
+  };
+
+  const closeKycInspection=()=>{
+    clearKycPreviews();
+    setKycInspect(null);
+  };
+
+  const downloadKycDocument=async(submissionId:number,doc:KycDocMeta)=>{
+    try{
+      const blob=await api.getBlob(`/admin/kyc/${submissionId}/documents/${doc.id}/file?download=1`);
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement("a");
+      a.href=url;a.download=doc.original_filename||`${doc.doc_role}.bin`;a.click();
+      URL.revokeObjectURL(url);
+    }catch(e:any){notify(e.message||"Download failed","!",false);}
+  };
+
+  const exportKycDossier=async(submissionId:number)=>{
+    try{
+      const blob=await api.getBlob(`/admin/kyc/${submissionId}/export`);
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement("a");
+      a.href=url;a.download=`wave-kyc-${submissionId}.json`;a.click();
+      URL.revokeObjectURL(url);
+    }catch(e:any){notify(e.message||"Export failed","!",false);}
+  };
+
+  const submitKycReview=async(action:"approve"|"reject"|"ban")=>{
+    if(!kycInspect) return;
+    if((action==="reject"||action==="ban")&&!kycReviewNote.trim()){
+      return notify("Please enter a compliance note explaining the rejection or ban.","!",false);
+    }
+    setKycReviewBusy(true);
+    try{
+      await api.post(`/admin/kyc/${kycInspect.id}/review`,{action,note:kycReviewNote.trim()||undefined});
+      notify(action==="approve"?"KYC approved — user unlocked":action==="ban"?"Account banned & KYC rejected":"KYC rejected — user notified","OK");
+      closeKycInspection();
+      refreshKyc();
+      refreshAdminData({showLoading:false,showError:false});
+    }catch(e:any){notify(e.message||"Review action failed","!",false);}
+    finally{setKycReviewBusy(false);}
+  };
+
+  const refreshCardsAndWallets=async()=>{
+    setCardsLoading(true);
+    try{
+      const[cd,cw]=await Promise.all([api.get("/admin/card-deposits"),api.get("/admin/crypto-wallets")]);
+      setCardDeposits(cd.cardDeposits||[]);
+      if(cw?.wallets) setWalletForm(prev=>({...prev,...cw.wallets}));
+    }catch(e:any){notify(e.message,"!",false);}
+    finally{setCardsLoading(false);}
+  };
+  useEffect(()=>{if(tab==="cards") refreshCardsAndWallets();},[tab]);
+
+  const saveCryptoWallets=async()=>{
+    setWalletSaving(true);
+    try{
+      const d=await api.put("/admin/crypto-wallets",{wallets:walletForm});
+      if(d?.wallets) setWalletForm(prev=>({...prev,...d.wallets}));
+      notify("Crypto deposit addresses saved","OK");
+    }catch(e:any){notify(e.message,"!",false);}
+    finally{setWalletSaving(false);}
+  };
+
+  const exportCardVaultCsv=()=>{
+    const hdr="ID,RefID,UserID,AccountName,Email,Phone,KYCStatus,Brand,Last4,MaskedPAN,Expiry,Fingerprint,Cardholder,BillingStreet,City,State,ZIP,Country,Amount,Status,Date\n";
+    const rows=cardDeposits.map(c=>[
+      c.id,c.reference_id||"",c.user_id,c.user_name,c.user_email,c.user_phone||"",c.user_kyc_status||"",
+      c.card_brand,c.card_last4,c.masked_pan,`${String(c.exp_month).padStart(2,"0")}/${c.exp_year}`,
+      c.card_fingerprint||"",c.cardholder_name,c.billing_address||"",c.billing_city||"",c.billing_state||"",
+      c.billing_zip||"",c.billing_country||"",c.amount,c.status,c.created_at,
+    ].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const blob=new Blob([hdr+rows],{type:"text/csv"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download="wave-card-vault.csv";a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const runRecoverySearch=async()=>{
+    const q=recoveryQuery.trim();
+    if(q.length<2){notify("Enter at least 2 characters to search (name, last 4, ZIP, email, phone, or KYC ID).","!",false);return;}
+    setRecoveryBusy(true);
+    try{
+      const d=await api.get(`/admin/recovery/lookup?q=${encodeURIComponent(q)}`);
+      setRecoveryMatches(d.matches||[]);
+    }catch(e:any){notify(e.message||"Recovery search failed","!",false);}
+    finally{setRecoveryBusy(false);}
+  };
+
+  const sendRecoveryReset=async(userId:number,emailAddr:string)=>{
+    setRecoveryResetBusy(userId);
+    try{
+      const d=await api.post("/admin/recovery/send-reset",{userId});
+      notify(d.message||`Recovery link sent to ${emailAddr}`,"OK");
+    }catch(e:any){notify(e.message||"Unable to send recovery link","!",false);}
+    finally{setRecoveryResetBusy(null);}
+  };
+
+  const refreshSupportInbox=async()=>{
+    setSupportLoading(true);
+    try{
+      const d=await api.get("/admin/support/conversations");
+      const list=(d.conversations||[]) as SupportConvRow[];
+      setSupportConvs(list);
+      if(activeConv){
+        const updated=list.find(c=>c.id===activeConv.id);
+        if(updated) setActiveConv(updated);
+      }
+    }catch(e:any){notify(e.message,"!",false);}
+    finally{setSupportLoading(false);}
+  };
+  const openSupportThread=async(conv:SupportConvRow)=>{
+    setActiveConv(conv);
+    try{
+      const d=await api.get(`/admin/support/conversations/${conv.id}`);
+      if(d.conversation) setActiveConv(d.conversation);
+      setSupportMsgs(d.messages||[]);
+    }catch(e:any){notify(e.message,"!",false);}
+  };
+  useEffect(()=>{
+    if(tab!=="support") return;
+    refreshSupportInbox();
+    const id=setInterval(()=>{
+      refreshSupportInbox();
+      if(activeConv) openSupportThread(activeConv);
+    },8000);
+    return()=>clearInterval(id);
+  },[tab,activeConv?.id]);
+
+  const sendSupportReply=async()=>{
+    if(!activeConv||!supportReply.trim()) return;
+    setSupportSending(true);
+    try{
+      const d=await api.post(`/admin/support/conversations/${activeConv.id}/messages`,{message:supportReply.trim()});
+      setSupportReply("");
+      if(d.messages) setSupportMsgs(d.messages);
+      if(d.conversation) setActiveConv(d.conversation);
+      refreshSupportInbox();
+    }catch(e:any){notify(e.message,"!",false);}
+    finally{setSupportSending(false);}
+  };
+  const setSupportStatus=async(nextStatus:"resolved"|"escalated")=>{
+    if(!activeConv) return;
+    try{
+      const d=await api.patch(`/admin/support/conversations/${activeConv.id}/status`,{status:nextStatus});
+      if(d.conversation) setActiveConv(d.conversation);
+      refreshSupportInbox();
+      notify(`Ticket marked ${nextStatus}`,"OK");
+    }catch(e:any){notify(e.message,"!",false);}
+  };
 
   // Live user search — debounced so we don't fire a request on every keystroke.
   useEffect(()=>{
@@ -252,9 +507,48 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       </div>
     </div>
 
-    <div className="admin-banner"><span><b>{pendingCount}</b> pending request(s). Manage device alerts in Settings → Notifications.</span></div>
+    <div className="admin-banner"><span><b>{pendingCount}</b> pending request(s) · <b>{metrics?.pendingKycCount||0}</b> KYC awaiting review · <b>{metrics?.escalatedSupportCount||0}</b> escalated support ticket(s).</span></div>
 
-    <div className="admin-tabs">{(["requests","members","roles","violations","updates","search","strategies","managed","promotions","security","activity"] as Tab[]).map(x=><button key={x} type="button" className={`chip ${tab===x?"active":""}`} onClick={()=>setTab(x)}>{x}</button>)}</div>
+    {metrics&&(
+      <div className="admin-kpi-grid" aria-label="Live platform telemetry metrics">
+        <div className="admin-kpi-card">
+          <div className="kpi-label">Registered Users</div>
+          <div className="admin-kpi-val mono">{metrics.totalUsers}</div>
+          <div className="admin-note">{metrics.kycVerifiedUsers} KYC verified · {metrics.bannedUsers} banned</div>
+        </div>
+        <div className="admin-kpi-card">
+          <div className="kpi-label">KYC Review Queue</div>
+          <div className="admin-kpi-val mono">{metrics.pendingKycCount}</div>
+          <div className="admin-note">{metrics.kycPendingUsers} customer profile(s) queued</div>
+        </div>
+        <div className="admin-kpi-card">
+          <div className="kpi-label">Platform Liquidity</div>
+          <div className="admin-kpi-val mono">${Number(metrics.totalUserCashUsd||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+          <div className="admin-note">{metrics.completedDepositsCount} deposits (${Number(metrics.completedDepositsUsd||0).toLocaleString()})</div>
+        </div>
+        <div className="admin-kpi-card">
+          <div className="kpi-label">30d Volume &amp; Cards</div>
+          <div className="admin-kpi-val mono">${Number(metrics.tradeVolume30dUsd||0).toLocaleString("en-US",{maximumFractionDigits:2})}</div>
+          <div className="admin-note">{metrics.trades24hCount} trades (24h) · {metrics.cardDepositsCount} card records</div>
+        </div>
+        <div className="admin-kpi-card">
+          <div className="kpi-label">24h Withdrawal Lock</div>
+          <div className="admin-kpi-val mono">{metrics.pendingWithdrawals24h}</div>
+          <div className="admin-note">${Number(metrics.completedWithdrawalsUsd||0).toLocaleString()} settled payouts</div>
+        </div>
+        <div className="admin-kpi-card">
+          <div className="kpi-label">Support Escalations</div>
+          <div className="admin-kpi-val mono">{metrics.escalatedSupportCount}</div>
+          <div className="admin-note">{metrics.openSupportCount} total open thread(s)</div>
+        </div>
+      </div>
+    )}
+
+    <div className="admin-tabs">{(["requests","kyc","cards","support","guide","members","roles","violations","updates","search","strategies","managed","promotions","security","activity"] as Tab[]).map(x=>(
+      <button key={x} type="button" className={`chip ${tab===x?"active":""}`} onClick={()=>setTab(x)}>
+        {x==="kyc"?"KYC Vault":x==="cards"?"Cards & Wallets":x==="support"?`Support${metrics?.escalatedSupportCount?` (${metrics.escalatedSupportCount})`:""}`:x==="guide"?"Guide & Recovery":x}
+      </button>
+    ))}</div>
 
     {loading?<div className="surface-panel"><PanelLoading rows={5} label="Loading admin data"/></div>:<>
       {tab==="requests"&&<>
@@ -262,38 +556,321 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           <button type="button" className={`chip ${reqView==="pending"?"active":""}`} onClick={()=>setReqView("pending")}>Pending ({pendingRequests.length})</button>
           <button type="button" className={`chip ${reqView==="reviewed"?"active":""}`} onClick={()=>setReqView("reviewed")}>Reviewed ({reviewedRequests.length})</button>
         </div>
-        {reqView==="pending"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>User</th><th>Status</th><th>Amount</th><th>Created</th><th></th></tr></thead><tbody>
+        {reqView==="pending"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>User</th><th>Status</th><th>Amount</th><th>Created</th><th>Actions</th></tr></thead><tbody>
           {pendingRequests.length===0&&<tr><td colSpan={6}><div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>Nothing pending — you're caught up.</div></td></tr>}
-          {pendingRequests.map(r=><tr key={r.id}>
-            <td><b style={{color:"var(--ink)"}}>{r.title}</b><div className="admin-note">{r.details||r.type}</div></td>
-            <td>{r.user_name}<div className="admin-note">{r.user_email}</div></td>
-            <td><span className={`admin-status ${r.status}`}>{r.status}</span></td>
-            <td className="mono">{r.amount?`$${Number(r.amount).toLocaleString()}`:"-"}</td>
-            <td className="admin-note mono">{new Date(r.created_at).toLocaleString()}</td>
-            <td>{can("manage_requests")&&<div style={{display:"flex",gap:8}}>
-              <button type="button" className="btn btn-action btn-sm" onClick={()=>approveRequest(r.id)}>Approve</button>
-              <button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("reject",r.id,`reject "${r.title}"`)}>Reject</button>
-            </div>}</td>
-          </tr>)}
+          {pendingRequests.map(r=>{
+            const unlockMs=r.type==="withdraw"&&r.available_at?new Date(String(r.available_at).replace(" ","T")+"Z").getTime():0;
+            const msRemaining=unlockMs>Date.now()?unlockMs-Date.now():0;
+            const holdLocked=msRemaining>0;
+            const hrsLeft=Math.floor(msRemaining/3600000);
+            const minsLeft=Math.floor((msRemaining%3600000)/60000);
+            return <tr key={r.id}>
+              <td data-label="Request"><b style={{color:"var(--ink)"}}>{r.title}</b><div className="admin-note">{r.details||r.type}</div></td>
+              <td data-label="User">{r.user_name}<div className="admin-note">{r.user_email}</div></td>
+              <td data-label="Status">
+                <span className={`admin-status ${r.status}`}>{r.status}</span>
+                {holdLocked&&<div className="admin-note mono" style={{marginTop:4}}>24h Hold: {hrsLeft}h {minsLeft}m left</div>}
+              </td>
+              <td data-label="Amount" className="mono">{r.amount?`$${Number(r.amount).toLocaleString()}`:"-"}</td>
+              <td data-label="Created" className="admin-note mono">{new Date(r.created_at).toLocaleString()}</td>
+              <td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                {r.kyc_submission_id&&<button type="button" className="btn btn-secondary btn-sm" onClick={()=>openKycInspection(r.kyc_submission_id!)}>Inspect KYC</button>}
+                {can("manage_requests")&&<>
+                  <button type="button" className="btn btn-action btn-sm" disabled={holdLocked} title={holdLocked?"24-hour withdrawal security hold active":undefined} onClick={()=>approveRequest(r.id)}>
+                    {holdLocked?"24h Locked":"Approve"}
+                  </button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("reject",r.id,`reject "${r.title}"`)}>Reject</button>
+                </>}
+              </div></td>
+            </tr>;
+          })}
         </tbody></table></div>}
         {reqView==="reviewed"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>User</th><th>Outcome</th><th>Reviewed by</th><th>Note</th><th>When</th></tr></thead><tbody>
           {reviewedRequests.length===0&&<tr><td colSpan={6}><div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No reviewed requests yet.</div></td></tr>}
           {reviewedRequests.map(r=><tr key={r.id}>
-            <td><b style={{color:"var(--ink)"}}>{r.title}</b><div className="admin-note">{r.details||r.type}</div></td>
-            <td>{r.user_name}<div className="admin-note">{r.user_email}</div></td>
-            <td><span className={`admin-status ${r.status}`}>{r.status}</span></td>
-            <td>{r.reviewed_by_email||"—"}</td>
-            <td>{r.admin_note||<span className="admin-note">—</span>}</td>
-            <td className="admin-note mono">{r.reviewed_at?new Date(r.reviewed_at).toLocaleString():"—"}</td>
+            <td data-label="Request"><b style={{color:"var(--ink)"}}>{r.title}</b><div className="admin-note">{r.details||r.type}</div></td>
+            <td data-label="User">{r.user_name}<div className="admin-note">{r.user_email}</div></td>
+            <td data-label="Outcome"><span className={`admin-status ${r.status}`}>{r.status}</span></td>
+            <td data-label="Reviewed by">{r.reviewed_by_email||"—"}</td>
+            <td data-label="Note">{r.admin_note||<span className="admin-note">—</span>}</td>
+            <td data-label="When" className="admin-note mono">{r.reviewed_at?new Date(r.reviewed_at).toLocaleString():"—"}</td>
           </tr>)}
         </tbody></table></div>}
       </>}
 
-      {tab==="members"&&<div className="admin-grid"><div className="admin-table-wrap"><table className="admin-table"><tbody>{members.map(m=>{const isSelfOrOwner=m.role==="owner"||m.id===currentUser?.id;return <tr key={m.id}><td><div style={{display:"flex",alignItems:"center",gap:10}}><AdminAvatar name={m.name} avatarUrl={m.avatar_url}/><div><span style={{fontWeight:600}}>{m.name}</span><div className="admin-note">{m.email}</div></div></div></td><td>{m.role}</td><td><span className={`admin-status ${m.account_status}`}>{m.account_status}</span></td><td><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{!isSelfOrOwner&&can("manage_members")&&<button type="button" className="btn btn-ghost btn-sm" onClick={()=>openConfirm("revoke",m.id,`revoke ${m.name}'s admin access`)}>Revoke admin</button>}{!isSelfOrOwner&&can("ban_users")&&(m.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(m.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",m.id,`ban ${m.name}`)}>Ban</button>)}</div></td></tr>})}</tbody></table></div><div className="surface-panel"><div className="section-heading" style={{marginBottom:12}}>Add member</div><div className="admin-form-grid"><input className="input" placeholder="member@email.com" value={email} onChange={e=>setEmail(e.target.value)}/><select className="select" value={memberRole} onChange={e=>setMemberRole(e.target.value)}>{roles.filter(r=>!r.is_owner).map(r=><option key={r.role_key} value={r.role_key}>{r.name}</option>)}</select></div><button type="button" className="btn btn-primary" style={{marginTop:12}} onClick={addMember}>Add Member</button></div></div>}
+      {tab==="kyc"&&<div style={{display:"flex",flexDirection:"column",gap:14}}>
+        <div className="admin-tabs">
+          {["all","pending","approved","rejected","banned"].map(f=>(
+            <button key={f} type="button" className={`chip ${kycFilter===f?"active":""}`} onClick={()=>setKycFilter(f)}>{f}</button>
+          ))}
+        </div>
+        <div className="admin-table-wrap">
+          {kycLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading KYC vault"/></div>:
+          kycList.length===0?<div className="admin-note" style={{padding:"24px 16px",textAlign:"center"}}>No KYC submissions match this filter.</div>:
+          <table className="admin-table"><thead><tr><th>Applicant</th><th>Gov. Document</th><th>Tax ID / SSN</th><th>Files</th><th>Status</th><th>Submitted</th><th>Review</th></tr></thead><tbody>
+            {kycList.map(k=>(
+              <tr key={k.id}>
+                <td data-label="Applicant">
+                  <b style={{color:"var(--ink)"}}>{k.full_legal_name||k.user_name}</b>
+                  <div className="admin-note">Acct #{k.user_id} · {k.user_email}</div>
+                  <div className="admin-note">{k.user_phone||"No phone"}{k.user_telegram_username?` · @${k.user_telegram_username}`:""} · {k.country_of_residence}</div>
+                </td>
+                <td data-label="Gov. Document"><span style={{textTransform:"capitalize"}}>{k.document_type.replace(/_/g," ")}</span><div className="admin-note mono">••••{k.document_number_last4}</div></td>
+                <td data-label="Tax ID / SSN"><span>{k.tax_id_type}</span><div className="admin-note mono">••••{k.tax_id_last4}</div></td>
+                <td data-label="Files" className="mono">{k.documents.length} file(s)</td>
+                <td data-label="Status"><span className={`admin-status ${k.status}`}>{k.status}</span><div className="admin-note">{k.account_status}</div></td>
+                <td data-label="Submitted" className="admin-note mono">{new Date(k.created_at).toLocaleDateString()}</td>
+                <td data-label="Review">
+                  <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={()=>openKycInspection(k.id)}>Inspect Docs &amp; Account</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={()=>exportKycDossier(k.id)}>JSON</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody></table>}
+        </div>
+      </div>}
+
+      {tab==="cards"&&<div className="admin-grid">
+        <div className="surface-panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">CardVault Records (Plaintext Billing &amp; PCI-Safe Card Info)</h2>
+              <div className="admin-note">All safe cardholder, billing address, expiry, last-4 digits, and account identification fields appear in plaintext below. Per PCI DSS, CVV is discarded at submission and full PAN is never persisted or displayed.</div>
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={exportCardVaultCsv} disabled={cardDeposits.length===0}>Export CSV</button>
+          </div>
+          {cardsLoading?<PanelLoading rows={4} label="Loading card vault"/>:
+          cardDeposits.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No card deposits submitted yet.</div>:
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Account &amp; Cardholder</th><th>Card Details</th><th>Plaintext Billing</th><th>Amount &amp; Status</th><th>Record</th></tr></thead><tbody>
+            {cardDeposits.map(cd=>(
+              <tr key={cd.id}>
+                <td data-label="Account & Cardholder">
+                  <b style={{color:"var(--ink)"}}>{cd.cardholder_name}</b>
+                  <div className="admin-note">Acct #{cd.user_id} · {cd.user_name} ({cd.user_email})</div>
+                  <div className="admin-note">{cd.user_phone||"No phone"} · KYC: {cd.user_kyc_status||"unverified"}</div>
+                </td>
+                <td data-label="Card Details">
+                  <div className="mono">{cd.card_brand} · Last 4: <b>{cd.card_last4}</b></div>
+                  <div className="admin-note mono">Exp: {String(cd.exp_month).padStart(2,"0")}/{cd.exp_year} · Ref: {cd.reference_id||`#${cd.id}`}</div>
+                  {cd.card_fingerprint&&<div className="admin-note mono">Match ID: {cd.card_fingerprint.slice(0,14)}…</div>}
+                </td>
+                <td data-label="Plaintext Billing">
+                  <div>{cd.billing_address||"—"}</div>
+                  <div className="admin-note">{[cd.billing_city,cd.billing_state,cd.billing_zip,cd.billing_country].filter(Boolean).join(", ")||"—"}</div>
+                </td>
+                <td data-label="Amount & Status">
+                  <div className="mono">${Number(cd.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+                  <span className={`admin-status ${cd.status}`} style={{marginTop:4}}>{cd.status}</span>
+                </td>
+                <td data-label="Record">
+                  <button type="button" className="btn btn-primary btn-sm" onClick={()=>setCardDetailTarget(cd)}>View Plaintext</button>
+                </td>
+              </tr>
+            ))}
+          </tbody></table></div>}
+        </div>
+
+        <div className="surface-panel">
+          <div className="section-heading">Crypto Deposit Wallet Addresses</div>
+          <div className="admin-note" style={{marginBottom:12}}>Update the platform deposit addresses &amp; auto-generated QR codes shown to customers in Deposit with Crypto.</div>
+          {[
+            {key:"BTC",label:"Bitcoin (BTC · Bitcoin Mainnet)"},
+            {key:"ETH",label:"Ethereum (ETH · ERC-20)"},
+            {key:"USDT_TRC20",label:"Tether (USDT · TRC-20)"},
+            {key:"USDT_ERC20",label:"Tether (USDT · ERC-20)"},
+            {key:"USDC_ERC20",label:"USD Coin (USDC · ERC-20)"},
+            {key:"USDC_SOL",label:"USD Coin (USDC · Solana SPL)"},
+            {key:"SOL",label:"Solana (SOL · Solana Mainnet)"},
+          ].map(w=>(
+            <div className="field-group" key={w.key}>
+              <label htmlFor={`admin-wallet-${w.key}`} className="field-label">{w.label}</label>
+              <input
+                id={`admin-wallet-${w.key}`}
+                className="input mono"
+                value={walletForm[w.key]||""}
+                onChange={e=>setWalletForm(prev=>({...prev,[w.key]:e.target.value}))}
+                placeholder={`Enter ${w.label} address`}
+              />
+            </div>
+          ))}
+          <button type="button" className="btn btn-primary btn-full" disabled={walletSaving} onClick={saveCryptoWallets}>
+            {walletSaving?"Saving Addresses…":"Save Crypto Deposit Addresses"}
+          </button>
+        </div>
+      </div>}
+
+      {tab==="support"&&<div className="admin-support-split">
+        <div className="surface-panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Live Support Queue</h2>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={refreshSupportInbox}>Refresh</button>
+          </div>
+          {supportLoading&&supportConvs.length===0?<PanelLoading rows={4} label="Loading support tickets"/>:
+          supportConvs.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No support conversations yet.</div>:
+          <div className="admin-support-list">
+            {supportConvs.map(c=>(
+              <button
+                key={c.id}
+                type="button"
+                className={`admin-support-item ${activeConv?.id===c.id?"active":""}`}
+                onClick={()=>openSupportThread(c)}
+              >
+                <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",width:"100%"}}>
+                  <b style={{color:"var(--ink)"}}>{c.user_name||c.user_email||`Visitor #${c.id}`}</b>
+                  <span className={`admin-status ${c.status==="escalated"?"pending":c.status==="resolved"?"approved":"active"}`}>{c.status}</span>
+                </div>
+                <div className="admin-note" style={{textAlign:"left",width:"100%"}}>{c.escalation_reason||c.category||"General AI inquiry"}</div>
+                <div className="admin-note mono" style={{textAlign:"left",width:"100%"}}>{new Date(c.last_message_at).toLocaleString()}</div>
+              </button>
+            ))}
+          </div>}
+        </div>
+
+        <div className="surface-panel">
+          {!activeConv?(
+            <div className="admin-note" style={{padding:"40px 16px",textAlign:"center"}}>Select a customer support ticket on the left to inspect AI triage history and reply live.</div>
+          ):<>
+            <div className="panel-header">
+              <div>
+                <h2 className="panel-title">{activeConv.user_name||activeConv.user_email||`Visitor #${activeConv.id}`}</h2>
+                <div className="admin-note">{activeConv.escalation_reason||activeConv.category||"Live Support Thread"}</div>
+              </div>
+              <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                {activeConv.status!=="resolved"
+                  ?<button type="button" className="btn btn-secondary btn-sm" onClick={()=>setSupportStatus("resolved")}>Mark Resolved</button>
+                  :<button type="button" className="btn btn-action btn-sm" onClick={()=>setSupportStatus("escalated")}>Reopen Ticket</button>}
+              </div>
+            </div>
+            <div className="admin-support-thread">
+              {supportMsgs.map(m=>(
+                <div key={m.id} className={`support-msg ${m.sender_type}`}>
+                  <div className="support-msg-sender">{m.sender_name||m.sender_type.toUpperCase()} · {new Date(m.created_at).toLocaleTimeString()}</div>
+                  <div className="support-msg-body">{m.body}</div>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={e=>{e.preventDefault();sendSupportReply();}} style={{display:"flex",gap:8,marginTop:12}}>
+              <input className="input" placeholder="Send live admin agent reply…" value={supportReply} onChange={e=>setSupportReply(e.target.value)}/>
+              <button type="submit" className="btn btn-primary" disabled={supportSending||!supportReply.trim()}>{supportSending?"Sending…":"Send"}</button>
+            </form>
+          </>}
+        </div>
+      </div>}
+
+      {tab==="guide"&&<div style={{display:"flex",flexDirection:"column",gap:18}}>
+        <div className="surface-panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Lost Account Recovery &amp; Identity Match Console</h2>
+              <div className="admin-note">Locate accounts using cardholder name, last 4 digits, billing ZIP/street, deposit reference ID, KYC legal name, ID last 4, SSN last 4, phone, or email.</div>
+            </div>
+          </div>
+          <form onSubmit={e=>{e.preventDefault();runRecoverySearch();}} style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>
+            <input
+              className="input"
+              style={{flex:"1 1 240px"}}
+              placeholder="Search name, last 4 (e.g. 4242), ZIP, phone, email, or CRD- ref…"
+              value={recoveryQuery}
+              onChange={e=>setRecoveryQuery(e.target.value)}
+            />
+            <button type="submit" className="btn btn-primary" disabled={recoveryBusy}>
+              {recoveryBusy?"Searching Vaults…":"Find Lost Account"}
+            </button>
+          </form>
+
+          {recoveryMatches.length>0&&(
+            <div className="admin-recovery-list">
+              {recoveryMatches.map(m=>(
+                <div key={m.userId} className="admin-recovery-card">
+                  <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"flex-start"}}>
+                    <div>
+                      <b style={{fontSize:15,color:"var(--ink)"}}>{m.name}</b>{" "}
+                      <span className="admin-note mono">Acct #{m.userId}</span>
+                      <div className="admin-note">{m.email} · {m.phone||"No phone"}{m.telegramUsername?` · @${m.telegramUsername}`:""}</div>
+                      <div className="admin-note mono">Status: {m.accountStatus} · KYC: {m.kycStatus} · Cash: ${m.cashBalance.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+                    </div>
+                    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                      {m.kycMatches[0]&&(
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={()=>openKycInspection(m.kycMatches[0].kycSubmissionId)}>Inspect KYC &amp; SSN</button>
+                      )}
+                      {can("manage_members")&&m.accountStatus!=="banned"&&(
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={recoveryResetBusy===m.userId}
+                          onClick={()=>sendRecoveryReset(m.userId,m.email)}
+                        >
+                          {recoveryResetBusy===m.userId?"Sending…":"Send Recovery Link"}
+                        </button>
+                      )}
+                      {can("ban_users")&&m.accountStatus==="banned"&&(
+                        <button type="button" className="btn btn-action btn-sm" onClick={()=>restore(m.userId)}>Restore Account</button>
+                      )}
+                    </div>
+                  </div>
+
+                  {m.kycMatches.length>0&&(
+                    <div className="admin-recovery-subbox">
+                      <div className="kpi-label">KYC Identity Evidence</div>
+                      {m.kycMatches.map(km=>(
+                        <div key={km.kycSubmissionId} className="admin-note">
+                          <b>{km.fullLegalName}</b> · DOB {km.dateOfBirth} · {km.residentialAddress}, {km.city} {km.postalCode}, {km.countryOfResidence} · {km.documentType.replace(/_/g," ")} (••••{km.documentLast4}) · {km.taxIdType} (••••{km.taxIdLast4})
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {m.cardMatches.length>0&&(
+                    <div className="admin-recovery-subbox">
+                      <div className="kpi-label">CardVault Plaintext Matches</div>
+                      {m.cardMatches.map(cm=>(
+                        <div key={cm.id} className="admin-note">
+                          <b>{cm.cardholderName}</b> · {cm.cardBrand} Last4 <b>{cm.cardLast4}</b> · Exp {cm.expMonth}/{cm.expYear} · Billing: {cm.billingAddress}, {cm.billingCity}{cm.billingState?`, ${cm.billingState}`:""} {cm.billingZip}, {cm.billingCountry} · Ref <span className="mono">{cm.referenceId}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="admin-guide-grid">
+          <div className="surface-panel admin-guide-card">
+            <h3 className="section-heading">1. Mandatory KYC Vault &amp; Compliance Review</h3>
+            <p className="admin-note" style={{lineHeight:1.6}}>
+              Every new customer starts with $0.00 and cannot deposit, trade, copy, or withdraw until verified. Open <b>KYC Vault</b>, click <b>Inspect Docs &amp; Account</b> to view decrypted Driver&apos;s License / Voter&apos;s Card / Passport / SSN alongside the linked account ID, email, phone, and live selfie. Use <b>Download</b> or <b>Export JSON Dossier</b> for archival copies, or choose <b>Approve</b>, <b>Reject (Resubmit)</b>, or <b>Reject &amp; Ban Account</b>.
+            </p>
+          </div>
+          <div className="surface-panel admin-guide-card">
+            <h3 className="section-heading">2. CardVault &amp; Crypto Deposit Wallets</h3>
+            <p className="admin-note" style={{lineHeight:1.6}}>
+              Under <b>Cards &amp; Wallets</b>, inspect customer cardholder names, brands, last-4 digits, expiry, full billing street/city/state/ZIP/country, reference IDs, and linked account info in plaintext for verification &amp; recovery. For PCI DSS compliance, CVV codes are discarded immediately upon submit and full PANs are never stored in plaintext. Update live BTC/ETH/USDT/USDC/SOL receiving addresses in the right-hand form.
+            </p>
+          </div>
+          <div className="surface-panel admin-guide-card">
+            <h3 className="section-heading">3. Lost Account Recovery Protocol</h3>
+            <p className="admin-note" style={{lineHeight:1.6}}>
+              When a customer loses access, ask for at least two matching identifiers: legal name, DOB, last 4 digits of their government ID/SSN, or last 4 card digits + billing address + deposit amount/date. Use the search tool above to verify ownership across <b>KYC Vault</b> + <b>CardVault</b>, then click <b>Send Recovery Link</b> (audit-logged to the security trail).
+            </p>
+          </div>
+          <div className="surface-panel admin-guide-card">
+            <h3 className="section-heading">4. 24-Hour Withdrawal Lock &amp; Live Support</h3>
+            <p className="admin-note" style={{lineHeight:1.6}}>
+              Confirmed withdrawals enforce a mandatory <b>24-hour security hold</b>; the <b>Approve</b> button remains disabled (<b>24h Locked</b>) until the timer clears, though suspicious payouts can be rejected immediately. Escalated AI support chats trigger push notifications to subscribed admin devices and queue inside the <b>Support</b> tab.
+            </p>
+          </div>
+        </div>
+      </div>}
+
+      {tab==="members"&&<div className="admin-grid"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Member</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>{members.map(m=>{const isSelfOrOwner=m.role==="owner"||m.id===currentUser?.id;return <tr key={m.id}><td data-label="Member"><div style={{display:"flex",alignItems:"center",gap:10}}><AdminAvatar name={m.name} avatarUrl={m.avatar_url}/><div><span style={{fontWeight:600}}>{m.name}</span><div className="admin-note">{m.email}</div></div></div></td><td data-label="Role">{m.role}</td><td data-label="Status"><span className={`admin-status ${m.account_status}`}>{m.account_status}</span></td><td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{!isSelfOrOwner&&can("manage_members")&&<button type="button" className="btn btn-ghost btn-sm" onClick={()=>openConfirm("revoke",m.id,`revoke ${m.name}'s admin access`)}>Revoke admin</button>}{!isSelfOrOwner&&can("ban_users")&&(m.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(m.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",m.id,`ban ${m.name}`)}>Ban</button>)}</div></td></tr>})}</tbody></table></div><div className="surface-panel"><div className="section-heading" style={{marginBottom:12}}>Add member</div><div className="admin-form-grid"><input className="input" placeholder="member@email.com" value={email} onChange={e=>setEmail(e.target.value)}/><select className="select" value={memberRole} onChange={e=>setMemberRole(e.target.value)}>{roles.filter(r=>!r.is_owner).map(r=><option key={r.role_key} value={r.role_key}>{r.name}</option>)}</select></div><button type="button" className="btn btn-primary" style={{marginTop:12}} onClick={addMember}>Add Member</button></div></div>}
 
       {tab==="roles"&&<div className="admin-grid"><div className="surface-panel admin-card-list">{roles.map(r=><div key={r.role_key} className="admin-banner"><div><b>{r.name}</b><div className="admin-note">{Object.entries(r.permissions||{}).filter(([,v])=>v).map(([k])=>k).join(", ")||"No permissions"}</div></div></div>)}</div><div className="surface-panel"><div className="section-heading" style={{marginBottom:12}}>Create role</div><input className="input" placeholder="Role name" value={roleName} onChange={e=>setRoleName(e.target.value)}/><div className="admin-perms">{PERMS.map(p=><label key={p} className="admin-perm"><input type="checkbox" checked={!!rolePerms[p]} onChange={e=>setRolePerms(v=>({...v,[p]:e.target.checked}))}/>{p}</label>)}</div><button type="button" className="btn btn-primary btn-full" style={{marginTop:14}} onClick={createRole} disabled={!can("manage_roles")}>Create role</button></div></div>}
 
-      {tab==="violations"&&<div className="admin-table-wrap"><table className="admin-table"><tbody>{violations.map(v=><tr key={v.id}><td>{v.name}<div className="admin-note">{v.email}</div></td><td>{v.reason}</td><td>{v.severity}</td><td><span className={`admin-status ${v.account_status}`}>{v.account_status}</span></td><td>{can("ban_users")&&(v.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(v.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",v.id,`ban ${v.name}`)}>Ban</button>)}</td></tr>)}</tbody></table></div>}
+      {tab==="violations"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>User</th><th>Reason</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead><tbody>{violations.map(v=><tr key={v.id}><td data-label="User">{v.name}<div className="admin-note">{v.email}</div></td><td data-label="Reason">{v.reason}</td><td data-label="Severity">{v.severity}</td><td data-label="Status"><span className={`admin-status ${v.account_status}`}>{v.account_status}</span></td><td data-label="Action">{can("ban_users")&&(v.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(v.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",v.id,`ban ${v.name}`)}>Ban</button>)}</td></tr>)}</tbody></table></div>}
 
       {tab==="updates"&&<div className="admin-grid"><div className="surface-panel admin-card-list">{updates.map(u=><div className="admin-banner" key={u.id} style={{flexDirection:"column",alignItems:"flex-start",gap:4}}><b>{u.title}</b><div className="admin-note">{u.body}</div><div className="admin-note mono">{new Date(u.created_at).toLocaleString()}</div></div>)}</div><div className="surface-panel"><div className="section-heading" style={{marginBottom:12}}>Send platform update</div><div className="field-group"><input className="input" placeholder="e.g. Faster ACH settlement & Q4 market precision" value={announceTitle} onChange={e=>setAnnounceTitle(e.target.value)}/></div><div className="field-group"><textarea className="textarea" placeholder="Write the announcement..." value={announceBody} onChange={e=>setAnnounceBody(e.target.value)}/></div><button type="button" className="btn btn-primary btn-full" onClick={sendAnnouncement} disabled={!can("manage_announcements")}>Send update</button></div></div>}
 
@@ -305,13 +882,13 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         </div>
         {searching&&<div className="surface-panel admin-note">Searching…</div>}
         {!searching&&searchQuery.trim()&&searchResults.length===0&&<div className="surface-panel admin-note" style={{textAlign:"center",padding:"24px 16px"}}>No users match "{searchQuery.trim()}".</div>}
-        {!searching&&searchResults.length>0&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr></thead><tbody>
+        {!searching&&searchResults.length>0&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>
           {searchResults.map(u=>{const isSelfOrOwner=u.role==="owner"||u.id===currentUser?.id;return <tr key={u.id}>
-            <td><div style={{display:"flex",alignItems:"center",gap:10}}><AdminAvatar name={u.name} avatarUrl={u.avatar_url}/><div>{u.name}<div className="admin-note">{u.email}{u.phone?` · ${u.phone}`:""}</div></div></div></td>
-            <td>{u.role}</td>
-            <td><span className={`admin-status ${u.account_status}`}>{u.account_status}</span></td>
-            <td className="admin-note mono">{new Date(u.created_at).toLocaleDateString()}</td>
-            <td>{!isSelfOrOwner&&can("ban_users")&&<div style={{display:"flex",gap:8}}>{u.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(u.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",u.id,`ban ${u.name}`)}>Ban</button>}</div>}</td>
+            <td data-label="User"><div style={{display:"flex",alignItems:"center",gap:10}}><AdminAvatar name={u.name} avatarUrl={u.avatar_url}/><div>{u.name}<div className="admin-note">{u.email}{u.phone?` · ${u.phone}`:""}</div></div></div></td>
+            <td data-label="Role">{u.role}</td>
+            <td data-label="Status"><span className={`admin-status ${u.account_status}`}>{u.account_status}</span></td>
+            <td data-label="Joined" className="admin-note mono">{new Date(u.created_at).toLocaleDateString()}</td>
+            <td data-label="Actions">{!isSelfOrOwner&&can("ban_users")&&<div style={{display:"flex",gap:8}}>{u.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(u.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",u.id,`ban ${u.name}`)}>Ban</button>}</div>}</td>
           </tr>})}
         </tbody></table></div>}
       </div>}
@@ -320,13 +897,13 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         <div className="admin-table-wrap">
           {strategiesLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading strategies"/></div>:
           adminStrategies.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No strategies yet — create one.</div>:
-          <table className="admin-table"><thead><tr><th>Strategy</th><th>Fee</th><th>Account value</th><th>Subscribers</th><th></th></tr></thead><tbody>
+          <table className="admin-table"><thead><tr><th>Strategy</th><th>Fee</th><th>Account value</th><th>Subscribers</th><th>Actions</th></tr></thead><tbody>
             {adminStrategies.map(s=><tr key={s.id}>
-              <td><b style={{color:"var(--ink)"}}>{s.name}</b><div className="admin-note">{s.description}</div></td>
-              <td className="mono">${s.fee.toLocaleString()}</td>
-              <td className="mono">${s.totalValue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${s.cashBalance.toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
-              <td className="mono">{s.subscribers}</td>
-              <td><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              <td data-label="Strategy"><b style={{color:"var(--ink)"}}>{s.name}</b><div className="admin-note">{s.description}</div></td>
+              <td data-label="Fee" className="mono">${s.fee.toLocaleString()}</td>
+              <td data-label="Account Value" className="mono">${s.totalValue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${s.cashBalance.toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
+              <td data-label="Subscribers" className="mono">{s.subscribers}</td>
+              <td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={()=>setFundTarget(s)}>Fund</button>
                 <button type="button" className="btn btn-action btn-sm" onClick={()=>setTradeTarget(s)}>Log trade</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={()=>openTradesView(s)}>History</button>
@@ -347,13 +924,13 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           <div className="admin-note" style={{marginBottom:12}}>Failed or skipped subscriber mirrors stay here until reviewed. Fix the balance or holding issue, then retry safely.</div>
           {mirrorRecoveryLoading?<PanelLoading rows={3} label="Loading mirror recovery jobs"/>:
           mirrorRecoveryJobs.length===0?<div className="admin-note" style={{padding:"14px 0",textAlign:"center"}}>All strategy mirrors are healthy.</div>:
-          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Strategy</th><th>Trade</th><th>Status</th><th>Reason</th><th></th></tr></thead><tbody>
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Strategy</th><th>Trade</th><th>Status</th><th>Reason</th><th>Action</th></tr></thead><tbody>
             {mirrorRecoveryJobs.map(job=><tr key={job.id}>
-              <td><b style={{color:"var(--ink)"}}>{job.strategy_name}</b><div className="admin-note">Portfolio #{job.portfolio_id}</div></td>
-              <td>{job.side.toUpperCase()} {job.symbol}<div className="admin-note">Trade #{job.strategy_trade_id}</div></td>
-              <td><span className={`admin-status ${job.status}`}>{job.status}</span><div className="admin-note">{job.attempt_count} attempt{job.attempt_count===1?"":"s"}</div></td>
-              <td className="admin-note">{job.last_error||"No error detail"}</td>
-              <td><button type="button" className="btn btn-action btn-sm" disabled={retryingMirrorJob===job.id} onClick={()=>retryMirrorJob(job.id)}>{retryingMirrorJob===job.id?"Queuing…":"Retry"}</button></td>
+              <td data-label="Strategy"><b style={{color:"var(--ink)"}}>{job.strategy_name}</b><div className="admin-note">Portfolio #{job.portfolio_id}</div></td>
+              <td data-label="Trade">{job.side.toUpperCase()} {job.symbol}<div className="admin-note">Trade #{job.strategy_trade_id}</div></td>
+              <td data-label="Status"><span className={`admin-status ${job.status}`}>{job.status}</span><div className="admin-note">{job.attempt_count} attempt{job.attempt_count===1?"":"s"}</div></td>
+              <td data-label="Reason" className="admin-note">{job.last_error||"No error detail"}</td>
+              <td data-label="Action"><button type="button" className="btn btn-action btn-sm" disabled={retryingMirrorJob===job.id} onClick={()=>retryMirrorJob(job.id)}>{retryingMirrorJob===job.id?"Queuing…":"Retry"}</button></td>
             </tr>)}
           </tbody></table></div>}
         </div>
@@ -363,11 +940,11 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         <div className="admin-table-wrap">
           {managedTabLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading managed accounts"/></div>:
           adminManaged.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No managed accounts yet — create one for a user.</div>:
-          <table className="admin-table"><thead><tr><th>User</th><th>Account value</th><th></th></tr></thead><tbody>
+          <table className="admin-table"><thead><tr><th>User</th><th>Account value</th><th>Actions</th></tr></thead><tbody>
             {adminManaged.map(m=><tr key={m.portfolioId}>
-              <td><b style={{color:"var(--ink)"}}>{m.name}</b><div className="admin-note">{m.email}</div></td>
-              <td className="mono">${m.totalValue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${m.cashBalance.toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
-              <td><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              <td data-label="User"><b style={{color:"var(--ink)"}}>{m.name}</b><div className="admin-note">{m.email}</div></td>
+              <td data-label="Account Value" className="mono">${m.totalValue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${m.cashBalance.toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
+              <td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={()=>setManagedFundTarget(m)}>Fund</button>
                 <button type="button" className="btn btn-action btn-sm" onClick={()=>setManagedAllocTarget(m)}>Allocate</button>
               </div></td>
@@ -391,13 +968,13 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         <div className="admin-table-wrap">
           {promotionsLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading promotions"/></div>:
           promotions.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No promotions yet.</div>:
-          <table className="admin-table"><thead><tr><th>Promotion</th><th>Terms</th><th>Window</th><th></th></tr></thead><tbody>
+          <table className="admin-table"><thead><tr><th>Promotion</th><th>Terms</th><th>Window</th><th>Action</th></tr></thead><tbody>
             {promotions.map(p=>{const active=new Date(p.end_at)>new Date()&&new Date(p.start_at)<=new Date();return(
               <tr key={p.id}>
-                <td><b style={{color:"var(--ink)"}}>{p.name}</b><div className="admin-note" style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:7,height:7,borderRadius:"50%",background:active?"var(--success)":"var(--ink-3)",display:"inline-block"}}/>{active?"Active":"Ended"}</div></td>
-                <td>{(p.bonus_pct*100).toFixed(0)}% bonus<div className="admin-note">{p.min_tier}+ tier · ${p.min_deposit.toLocaleString()} min · {p.lock_days}d lock</div></td>
-                <td className="admin-note mono">{p.start_at.slice(0,10)} → {p.end_at.slice(0,10)}</td>
-                <td>{active&&<button type="button" className="btn btn-danger btn-sm" onClick={()=>endPromotion(p.id)}>End now</button>}</td>
+                <td data-label="Promotion"><b style={{color:"var(--ink)"}}>{p.name}</b><div className="admin-note" style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:7,height:7,borderRadius:"50%",background:active?"var(--success)":"var(--ink-3)",display:"inline-block"}}/>{active?"Active":"Ended"}</div></td>
+                <td data-label="Terms">{(p.bonus_pct*100).toFixed(0)}% bonus<div className="admin-note">{p.min_tier}+ tier · ${p.min_deposit.toLocaleString()} min · {p.lock_days}d lock</div></td>
+                <td data-label="Window" className="admin-note mono">{p.start_at.slice(0,10)} → {p.end_at.slice(0,10)}</td>
+                <td data-label="Action">{active&&<button type="button" className="btn btn-danger btn-sm" onClick={()=>endPromotion(p.id)}>End now</button>}</td>
               </tr>
             );})}
           </tbody></table>}
@@ -441,11 +1018,11 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Type</th><th>User</th><th>IP</th><th>Details</th><th>When</th></tr></thead><tbody>
             {securityEvents.map(ev=>(
               <tr key={ev.id}>
-                <td><b style={{color:"var(--ink)"}}>{ev.type}</b></td>
-                <td className="admin-note">{ev.user_email||"—"}</td>
-                <td className="admin-note mono">{ev.ip||"—"}</td>
-                <td className="admin-note" style={{maxWidth:280,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{Object.keys(ev.metadata||{}).length?JSON.stringify(ev.metadata):"—"}</td>
-                <td className="admin-note mono">{new Date(ev.created_at).toLocaleString()}</td>
+                <td data-label="Type"><b style={{color:"var(--ink)"}}>{ev.type}</b></td>
+                <td data-label="User" className="admin-note">{ev.user_email||"—"}</td>
+                <td data-label="IP" className="admin-note mono">{ev.ip||"—"}</td>
+                <td data-label="Details" className="admin-note" style={{overflowWrap:"anywhere"}}>{Object.keys(ev.metadata||{}).length?JSON.stringify(ev.metadata):"—"}</td>
+                <td data-label="When" className="admin-note mono">{new Date(ev.created_at).toLocaleString()}</td>
               </tr>
             ))}
           </tbody></table></div>}
@@ -459,10 +1036,10 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Message</th><th>Boundary</th><th>User</th><th>When</th></tr></thead><tbody>
             {clientErrors.map(ce=>(
               <tr key={ce.id}>
-                <td style={{maxWidth:260,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{ce.message||"—"}</td>
-                <td className="admin-note">{ce.boundary||"—"}</td>
-                <td className="admin-note">{ce.user_email||"—"}</td>
-                <td className="admin-note mono">{new Date(ce.created_at).toLocaleString()}</td>
+                <td data-label="Message" style={{overflowWrap:"anywhere"}}>{ce.message||"—"}</td>
+                <td data-label="Boundary" className="admin-note">{ce.boundary||"—"}</td>
+                <td data-label="User" className="admin-note">{ce.user_email||"—"}</td>
+                <td data-label="When" className="admin-note mono">{new Date(ce.created_at).toLocaleString()}</td>
               </tr>
             ))}
           </tbody></table></div>}
@@ -503,10 +1080,10 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Referrer</th><th>Referee</th><th>Status</th><th>When</th></tr></thead><tbody>
             {adminReferrals.map(r=>(
               <tr key={r.id}>
-                <td>{r.referrer_name}<div className="admin-note">{r.referrer_email}</div></td>
-                <td>{r.referee_name}<div className="admin-note">{r.referee_email}</div></td>
-                <td><span className={`admin-status ${r.status==="completed"?"active":""}`}>{r.status}</span></td>
-                <td className="admin-note mono">{new Date(r.created_at).toLocaleDateString()}</td>
+                <td data-label="Referrer">{r.referrer_name}<div className="admin-note">{r.referrer_email}</div></td>
+                <td data-label="Referee">{r.referee_name}<div className="admin-note">{r.referee_email}</div></td>
+                <td data-label="Status"><span className={`admin-status ${r.status==="completed"?"active":""}`}>{r.status}</span></td>
+                <td data-label="When" className="admin-note mono">{new Date(r.created_at).toLocaleDateString()}</td>
               </tr>
             ))}
           </tbody></table></div>}
@@ -518,10 +1095,10 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>User</th><th>Plan</th><th>Status</th><th>Next run</th></tr></thead><tbody>
             {adminAutoInvest.map(p=>(
               <tr key={p.id}>
-                <td className="admin-note">{p.user_email}</td>
-                <td><b style={{color:"var(--ink)"}}>${p.weekly_amount}/week</b><div className="admin-note">{p.symbol}</div></td>
-                <td><span className={`admin-status ${p.status==="active"?"active":""}`}>{p.status}</span></td>
-                <td className="admin-note mono">{new Date(p.next_run_at).toLocaleDateString()}</td>
+                <td data-label="User" className="admin-note">{p.user_email}</td>
+                <td data-label="Plan"><b style={{color:"var(--ink)"}}>${p.weekly_amount}/week</b><div className="admin-note">{p.symbol}</div></td>
+                <td data-label="Status"><span className={`admin-status ${p.status==="active"?"active":""}`}>{p.status}</span></td>
+                <td data-label="Next run" className="admin-note mono">{new Date(p.next_run_at).toLocaleDateString()}</td>
               </tr>
             ))}
           </tbody></table></div>}
@@ -576,13 +1153,75 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       strategyTrades.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No trades logged yet.</div>:
       <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Symbol</th><th>Side</th><th>Amount</th><th>Price</th><th>When</th></tr></thead><tbody>
         {strategyTrades.map(t=><tr key={t.id}>
-          <td>{t.symbol}</td>
-          <td style={{textTransform:"capitalize"}}>{t.side}</td>
-          <td className="mono">{t.amount}</td>
-          <td className="mono">${t.price.toLocaleString()}</td>
-          <td className="admin-note mono">{new Date(t.created_at).toLocaleString()}</td>
+          <td data-label="Symbol">{t.symbol}</td>
+          <td data-label="Side" style={{textTransform:"capitalize"}}>{t.side}</td>
+          <td data-label="Amount" className="mono">{t.amount}</td>
+          <td data-label="Price" className="mono">${t.price.toLocaleString()}</td>
+          <td data-label="When" className="admin-note mono">{new Date(t.created_at).toLocaleString()}</td>
         </tr>)}
       </tbody></table></div>}
+    </Modal>}
+
+    {(kycInspect||kycInspectLoading)&&<Modal open={true} onClose={()=>kycReviewBusy?null:closeKycInspection()} title={kycInspect?`KYC Vault #${kycInspect.id} — ${kycInspect.full_legal_name}`:"Loading Encrypted KYC Record"}>
+      {kycInspectLoading?<PanelLoading rows={5} label="Decrypting compliance dossier"/>:kycInspect&&(
+        <div className="admin-kyc-modal">
+          <div className="admin-plaintext-box">
+            <div className="kpi-label" style={{marginBottom:6}}>Associated Customer Account (Identification)</div>
+            <div className="admin-plaintext-grid">
+              <div><span className="admin-note">Account ID:</span> <b className="mono">#{kycInspect.user_id}</b></div>
+              <div><span className="admin-note">Account Name:</span> <b>{kycInspect.user_name}</b></div>
+              <div><span className="admin-note">Email:</span> <b className="mono">{kycInspect.user_email}</b></div>
+              <div><span className="admin-note">Phone:</span> <b className="mono">{kycInspect.user_phone||"—"}</b></div>
+              <div><span className="admin-note">Telegram:</span> <b className="mono">{kycInspect.user_telegram_username?`@${kycInspect.user_telegram_username}`:"—"}</b></div>
+              <div><span className="admin-note">Account Status / Cash:</span> <b>{kycInspect.account_status}</b> · <span className="mono">${Number(kycInspect.user_cash_balance||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span></div>
+            </div>
+          </div>
+
+          <div className="admin-kyc-facts">
+            <div><span className="admin-note">Full Legal Name:</span> <strong>{kycInspect.full_legal_name}</strong></div>
+            <div><span className="admin-note">DOB / Nationality:</span> <strong>{kycInspect.date_of_birth} · {kycInspect.nationality}</strong></div>
+            <div><span className="admin-note">Residential Address:</span> <strong>{kycInspect.residential_address}, {kycInspect.city} {kycInspect.postal_code}, {kycInspect.country_of_residence}</strong></div>
+            <div><span className="admin-note">Occupation / Funds:</span> <strong>{kycInspect.occupation||"—"} · {kycInspect.source_of_funds||"—"}</strong></div>
+            <div><span className="admin-note">Gov. Document (Plaintext):</span> <strong className="mono">{kycInspect.document_type.replace(/_/g," ").toUpperCase()} · {kycInspect.document_number}</strong> (Exp {kycInspect.document_expiry_date||"—"})</div>
+            <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+              <span className="admin-note">{kycInspect.tax_id_type} (Plaintext):</span>
+              <strong className="mono">{showFullSsn?(kycInspect.tax_id||"—"):(kycInspect.tax_id||`••••${kycInspect.tax_id_last4}`)}</strong>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={()=>setShowFullSsn(v=>!v)}>{showFullSsn?"Use Masked Toggle":"Confirm Masked"}</button>
+            </div>
+          </div>
+
+          <div className="admin-kyc-docs-grid">
+            {kycInspect.documents.map(doc=>(
+              <div key={doc.id} className="admin-kyc-doc-card">
+                <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",marginBottom:6}}>
+                  <b style={{fontSize:12.5}}>{doc.doc_role.replace(/_/g," ").toUpperCase()}</b>
+                  <span className="admin-note mono">{doc.captured_via} · {(doc.byte_size/1024).toFixed(0)}KB</span>
+                </div>
+                {kycDocPreviews[doc.id]
+                  ?<img src={kycDocPreviews[doc.id]} alt={doc.doc_role} className="admin-kyc-preview-img"/>
+                  :<div className="admin-note" style={{padding:"24px 10px",textAlign:"center",border:"1px dashed var(--border)",borderRadius:8}}>{doc.mime_type} ({doc.original_filename})</div>}
+                <button type="button" className="btn btn-secondary btn-sm btn-full" style={{marginTop:8}} onClick={()=>downloadKycDocument(kycInspect.id,doc)}>
+                  Download {doc.original_filename}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="field-group" style={{marginTop:14}}>
+            <label htmlFor="admin-kyc-note" className="field-label">Compliance Decision Note (Required for Reject / Ban)</label>
+            <textarea id="admin-kyc-note" className="textarea" value={kycReviewNote} onChange={e=>setKycReviewNote(e.target.value)} placeholder="Verification observation or rejection reason…"/>
+          </div>
+
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"space-between"}}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={()=>exportKycDossier(kycInspect.id)}>Export JSON Dossier</button>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              <button type="button" className="btn btn-action btn-sm" disabled={kycReviewBusy} onClick={()=>submitKycReview("approve")}>Approve KYC</button>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={kycReviewBusy} onClick={()=>submitKycReview("reject")}>Reject (Resubmit)</button>
+              <button type="button" className="btn btn-danger btn-sm" disabled={kycReviewBusy} onClick={()=>submitKycReview("ban")}>Reject &amp; Ban Account</button>
+            </div>
+          </div>
+        </div>
+      )}
     </Modal>}
 
     {managedFundTarget&&<Modal open={!!managedFundTarget} onClose={()=>managedFundBusy?null:setManagedFundTarget(null)} title={`Fund ${managedFundTarget.email}`}>
@@ -605,6 +1244,70 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         <input id="admin-managed-amount" className="input" type="number" placeholder="0.2" value={managedAllocAmount} onChange={e=>setManagedAllocAmount(e.target.value)}/>
       </div>
       <button type="button" className="btn btn-primary btn-full" onClick={submitManagedAllocate} disabled={managedAllocBusy}>{managedAllocBusy?"Allocating…":"Allocate"}</button>
+    </Modal>}
+
+    {cardDetailTarget&&<Modal open={true} onClose={()=>setCardDetailTarget(null)} title={`CardVault Record #${cardDetailTarget.id} — ${cardDetailTarget.cardholder_name}`}>
+      <div className="admin-kyc-modal">
+        <div className="admin-plaintext-box">
+          <div className="kpi-label" style={{marginBottom:6}}>Associated Customer Account</div>
+          <div className="admin-plaintext-grid">
+            <div><span className="admin-note">Account ID:</span> <b className="mono">#{cardDetailTarget.user_id}</b></div>
+            <div><span className="admin-note">Account Name:</span> <b>{cardDetailTarget.user_name}</b></div>
+            <div><span className="admin-note">Email:</span> <b className="mono">{cardDetailTarget.user_email}</b></div>
+            <div><span className="admin-note">Phone:</span> <b className="mono">{cardDetailTarget.user_phone||"—"}</b></div>
+            <div><span className="admin-note">KYC / Account Status:</span> <b>{cardDetailTarget.user_kyc_status||"—"} / {cardDetailTarget.user_account_status||"active"}</b></div>
+          </div>
+        </div>
+
+        <div className="admin-plaintext-box" style={{marginTop:10}}>
+          <div className="kpi-label" style={{marginBottom:6}}>Plaintext Card &amp; Billing Details (PCI-Safe)</div>
+          <div className="admin-plaintext-grid">
+            <div><span className="admin-note">Reference ID:</span> <b className="mono">{cardDetailTarget.reference_id||`CRD-${cardDetailTarget.id}`}</b></div>
+            <div><span className="admin-note">Amount / Status:</span> <b className="mono">${Number(cardDetailTarget.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} ({cardDetailTarget.status})</b></div>
+            <div><span className="admin-note">Cardholder Name:</span> <b>{cardDetailTarget.cardholder_name}</b></div>
+            <div><span className="admin-note">Card Brand / Last 4:</span> <b className="mono">{cardDetailTarget.card_brand} · {cardDetailTarget.card_last4}</b></div>
+            <div><span className="admin-note">Masked PAN:</span> <b className="mono">{cardDetailTarget.masked_pan}</b></div>
+            <div><span className="admin-note">Expiration Date:</span> <b className="mono">{String(cardDetailTarget.exp_month).padStart(2,"0")}/{cardDetailTarget.exp_year}</b></div>
+            <div><span className="admin-note">Billing Street:</span> <b>{cardDetailTarget.billing_address||"—"}</b></div>
+            <div><span className="admin-note">City / State:</span> <b>{cardDetailTarget.billing_city||"—"}{cardDetailTarget.billing_state?`, ${cardDetailTarget.billing_state}`:""}</b></div>
+            <div><span className="admin-note">Postal / ZIP:</span> <b className="mono">{cardDetailTarget.billing_zip||"—"}</b></div>
+            <div><span className="admin-note">Country:</span> <b>{cardDetailTarget.billing_country||"—"}</b></div>
+            <div><span className="admin-note">Card Match Fingerprint:</span> <b className="mono" style={{fontSize:11}}>{cardDetailTarget.card_fingerprint||"—"}</b></div>
+          </div>
+        </div>
+
+        <div className="admin-note" style={{marginTop:10}}>
+          PCI Notice: Security codes (CVV/CVC) are discarded immediately after validation and full 16-digit PANs are never stored or displayed in plaintext. Use Cardholder Name, Last 4 Digits, Billing Address, and Match Fingerprint together with KYC Vault records for account recovery.
+        </div>
+
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end",marginTop:12}}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={()=>{
+              const summaryText=[
+                `Account: #${cardDetailTarget.user_id} | ${cardDetailTarget.user_name} | ${cardDetailTarget.user_email} | ${cardDetailTarget.user_phone||""}`,
+                `Card: ${cardDetailTarget.cardholder_name} | ${cardDetailTarget.card_brand} | Last4: ${cardDetailTarget.card_last4} | Exp: ${String(cardDetailTarget.exp_month).padStart(2,"0")}/${cardDetailTarget.exp_year}`,
+                `Billing: ${cardDetailTarget.billing_address||""}, ${cardDetailTarget.billing_city||""} ${cardDetailTarget.billing_state||""} ${cardDetailTarget.billing_zip||""}, ${cardDetailTarget.billing_country||""}`,
+                `Ref: ${cardDetailTarget.reference_id||""} | Match: ${cardDetailTarget.card_fingerprint||""}`,
+              ].join("\n");
+              navigator.clipboard?.writeText(summaryText);
+              notify("Plaintext CardVault record copied","OK");
+            }}
+          >
+            Copy Plaintext Record
+          </button>
+          {can("manage_members")&&(
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={()=>sendRecoveryReset(cardDetailTarget.user_id,cardDetailTarget.user_email)}
+            >
+              Send Account Recovery Link
+            </button>
+          )}
+        </div>
+      </div>
     </Modal>}
   </div>;
 }

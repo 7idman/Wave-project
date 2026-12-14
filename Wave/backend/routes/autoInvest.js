@@ -8,10 +8,11 @@
 const router = require("express").Router();
 const { queryOne, queryAll, execute } = require("../db");
 const { parseMoneyToCents, dollarsFromCents } = require("../utils/money");
+const { requireKycVerified } = require("../middleware/kyc");
 
 const MIN_WEEKLY_AMOUNT = 25;
 
-router.post("/plans", async (req, res) => {
+router.post("/plans", requireKycVerified, async (req, res) => {
   try {
     const { symbol, weeklyAmount } = req.body;
     if (!symbol) return res.status(400).json({ error: "symbol is required" });

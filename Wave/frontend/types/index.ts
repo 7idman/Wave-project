@@ -6,20 +6,27 @@ export interface User {
   firstName?: string | null;
   lastName?: string | null;
   emailVerified?: boolean;
-  phoneVerified?: boolean;
+  phoneVerified?: boolean | number;
   phone?: string;
+  country?: string;
+  date_of_birth?: string;
   avatarUrl?: string;
   role?: string;
-  kycStatus?: string;
+  kycStatus?: "unverified" | "pending_review" | "verified" | "rejected" | string;
   kycIdStatus?: string;
   kycAddrStatus?: string;
+  kycSubmittedAt?: string | null;
+  kycReviewedAt?: string | null;
+  kycRejectionReason?: string | null;
+  telegramId?: string | null;
+  telegramUsername?: string | null;
   permissions?: Record<string, boolean>;
   totpEnabled?: boolean;
 }
 export interface Price { price: number; change24h: number; assetType?: string; }
 export interface Holding { symbol: string; amount: number; price: number; change24h: number; value: number; }
 export interface Portfolio { cashBalance: number; totalPortfolioValue: number; totalValue: number; holdings: Holding[]; }
-export interface Tx { id: number; type: string; symbol: string; amount: number; price: number; fee?: number; total: number; created_at: string; status: string; reference_id?: string; }
+export interface Tx { id: number; type: string; symbol: string; amount: number; price: number; fee?: number; total: number; created_at: string; status: string; reference_id?: string; release_eligible_at?: string | null; source?: string | null; }
 export interface Strategy { id: number; name: string; description: string; fee: number; status: string; }
 export interface CopierHolding { symbol: string; amount: number; price: number; value: number; }
 export interface CopierTrade { symbol: string; side: string; amount: number; price: number; value: number; createdAt: string; }

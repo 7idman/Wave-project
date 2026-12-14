@@ -23,7 +23,7 @@ let userId;
 before(async () => {
   await db.initSchema();
   const inserted = await db.execute(
-    "INSERT INTO users (email,password_hash,name,cash_balance,cash_balance_cents) VALUES (?,?,?,?,?)",
+    "INSERT INTO users (email,password_hash,name,cash_balance,cash_balance_cents,kyc_status,kyc_id_status,kyc_addr_status) VALUES (?,?,?,?,?,'verified','verified','verified')",
     ["http-user@example.com", "not-used", "HTTP User", 1000, 100000]
   );
   userId = inserted.lastInsertRowid;

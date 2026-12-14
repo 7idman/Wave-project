@@ -114,8 +114,14 @@ const safeUser = async (u) => {
     avatarUrl:     u.avatar_url     || null,
     dateOfBirth:   u.date_of_birth  || null,
     country:       u.country        || null,
+    kycStatus:     u.kyc_status     || (u.kyc_id_status === "verified" && u.kyc_addr_status === "verified" ? "verified" : "unverified"),
     kycIdStatus:   u.kyc_id_status  || "pending",
     kycAddrStatus: u.kyc_addr_status|| "pending",
+    kycSubmittedAt: u.kyc_submitted_at || null,
+    kycReviewedAt:  u.kyc_reviewed_at  || null,
+    kycRejectionReason: u.kyc_rejection_reason || null,
+    telegramId:    u.telegram_id || null,
+    telegramUsername: u.telegram_username || null,
     createdAt:     u.created_at,
     role:          u.role           || "user",
     totpEnabled:   Boolean(u.totp_enabled),
@@ -180,7 +186,7 @@ passport.use(new GoogleStrategy(
         } else {
           const { firstName, lastName } = splitDisplayName(name);
           const r = await execute(
-            "INSERT INTO users (google_id, email, name, first_name, last_name, email_verified, email_verified_at, cash_balance) VALUES (?, ?, ?, ?, ?, 1, datetime('now'), 0)",
+            "INSERT INTO users (google_id, email, name, first_name, last_name, email_verified, email_verified_at, kyc_status, cash_balance, cash_balance_cents) VALUES (?, ?, ?, ?, ?, 1, datetime('now'), 'unverified', 0, 0)",
             [profile.id, email, name, firstName || null, lastName || null]
           );
           const ownerEmail = (process.env.OWNER_EMAIL || "").trim().toLowerCase();
@@ -505,7 +511,7 @@ router.post("/register", async (req, res) => {
 
     const hash = await bcrypt.hash(password, 12);
     const r = await execute(
-    "INSERT INTO users (email, name, first_name, last_name, email_verified, password_hash, phone, phone_verified, date_of_birth, country, cash_balance, role) VALUES (?, ?, ?, ?, 0, ?, ?, 1, ?, ?, 0, ?)",
+    "INSERT INTO users (email, name, first_name, last_name, email_verified, password_hash, phone, phone_verified, date_of_birth, country, kyc_status, cash_balance, cash_balance_cents, role) VALUES (?, ?, ?, ?, 0, ?, ?, 1, ?, ?, 'unverified', 0, 0, ?)",
     [email, name, firstName, lastName, hash, normalizedPhone, date_of_birth || null, country || null, "user"]
     );
    const ownerEmail = (process.env.OWNER_EMAIL || "").trim().toLowerCase();
@@ -732,6 +738,234 @@ router.get("/google/callback",
     }
   }
 );
+
+// ── Telegram Login ───────────────────────────────────────────────────────────
+function verifyTelegramAuthPayload(payload = {}, botToken = process.env.TELEGRAM_BOT_TOKEN) {
+  if (!botToken) return { ok: false, reason: "telegram_not_configured" };
+  const hash = String(payload?.hash || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(hash)) return { ok: false, reason: "invalid_hash" };
+
+  const authDate = Number(payload.auth_date);
+  if (!Number.isFinite(authDate) || Math.abs(Math.floor(Date.now() / 1000) - authDate) > 300) {
+    return { ok: false, reason: "expired_auth_date" };
+  }
+
+  const tgId = String(payload.id || "").trim();
+  if (!/^\d{3,24}$/.test(tgId)) return { ok: false, reason: "invalid_id" };
+
+  const dataCheckString = Object.keys(payload)
+    .filter((k) => k !== "hash" && payload[k] !== undefined && payload[k] !== null && payload[k] !== "")
+    .sort()
+    .map((k) => `${k}=${payload[k]}`)
+    .join("\n");
+
+  const secretKey = crypto.createHash("sha256").update(botToken).digest();
+  const computed = crypto.createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
+  const valid = crypto.timingSafeEqual(Buffer.from(computed, "hex"), Buffer.from(hash, "hex"));
+  if (!valid) return { ok: false, reason: "signature_mismatch" };
+
+  return {
+    ok: true,
+    telegramId: tgId,
+    firstName: cleanNamePart(payload.first_name || "Telegram"),
+    lastName: cleanNamePart(payload.last_name || ""),
+    username: cleanNamePart(payload.username || ""),
+    photoUrl: typeof payload.photo_url === "string" && payload.photo_url.startsWith("https://")
+      ? payload.photo_url.slice(0, 500)
+      : null,
+  };
+}
+
+router.get("/telegram/config", (req, res) => {
+  const botUsername = String(process.env.TELEGRAM_BOT_USERNAME || "").trim().replace(/^@/, "");
+  const enabled = Boolean(process.env.TELEGRAM_BOT_TOKEN && botUsername);
+  res.json({ enabled, botUsername });
+});
+
+router.post("/telegram", async (req, res) => {
+  try {
+    const ipLimit = await recordRate("telegram_login", `ip:${req.ip}`, { max: 15, windowMinutes: 15 });
+    if (!ipLimit.allowed) {
+      return res.status(429).json({ error: "Too many Telegram sign-in attempts. Please wait a few minutes." });
+    }
+
+    const verified = verifyTelegramAuthPayload(req.body);
+    if (!verified.ok) {
+      if (verified.reason === "telegram_not_configured") {
+        return res.status(503).json({ error: "Telegram login is not configured on the server yet. Set TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME." });
+      }
+      await logSecurityEvent("TELEGRAM_AUTH_FAILED", { ip: req.ip, metadata: { reason: verified.reason } });
+      return res.status(401).json({ error: "Telegram verification failed or expired. Please try again." });
+    }
+
+    const { deviceId } = getOrSetDeviceId(req, res);
+    let user = await queryOne("SELECT * FROM users WHERE telegram_id = ?", [verified.telegramId]);
+    let isNew = false;
+
+    if (!user) {
+      isNew = true;
+      const fallbackEmail = `tg_${verified.telegramId}@telegram.wave.local`;
+      const fullName = makeDisplayName(verified.firstName, verified.lastName, verified.username ? `@${verified.username}` : `Trader ${verified.telegramId.slice(-4)}`);
+      const inserted = await execute(
+        `INSERT INTO users
+           (telegram_id, telegram_username, email, name, first_name, last_name, avatar_url, email_verified, email_verified_at, phone_verified, kyc_status, cash_balance, cash_balance_cents, role)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), 0, 'unverified', 0, 0, 'user')`,
+        [
+          verified.telegramId,
+          verified.username || null,
+          fallbackEmail,
+          fullName,
+          verified.firstName || null,
+          verified.lastName || null,
+          verified.photoUrl,
+        ]
+      );
+      try { await generateReferralCode(inserted.lastInsertRowid); } catch (e) { console.error("Referral code generation failed:", e.message); }
+      const refCode = typeof req.body?.referralCode === "string" ? req.body.referralCode.trim() : "";
+      if (refCode) {
+        try { await linkReferral(inserted.lastInsertRowid, refCode); } catch (e) { console.error("Referral link failed:", e.message); }
+      }
+      user = await queryOne("SELECT * FROM users WHERE id = ?", [inserted.lastInsertRowid]);
+      await logSecurityEvent("TELEGRAM_SIGNUP_INITIATED", { userId: user.id, ip: req.ip, metadata: { telegramId: verified.telegramId } });
+    } else {
+      if (user.account_status === "banned") {
+        return res.status(403).json({ error: user.ban_reason || TERMINATED_MESSAGE, code: "ACCOUNT_TERMINATED" });
+      }
+      await execute(
+        "UPDATE users SET telegram_username = COALESCE(?, telegram_username), avatar_url = COALESCE(avatar_url, ?), updated_at = datetime('now') WHERE id = ?",
+        [verified.username || null, verified.photoUrl, user.id]
+      );
+      user = await queryOne("SELECT * FROM users WHERE id = ?", [user.id]);
+    }
+
+    // Even when signing in/up via Telegram, Wave enforces a verified phone number.
+    if (!user.phone_verified || !user.phone) {
+      const telegramToken = jwt.sign(
+        { sub: user.id, type: "telegram_phone_pending", deviceId },
+        JWT_SECRET,
+        { expiresIn: "15m" }
+      );
+      return res.status(202).json({
+        requiresPhoneVerification: true,
+        isNewAccount: isNew,
+        telegramToken,
+        userPreview: {
+          name: user.name,
+          telegramUsername: user.telegram_username,
+          hasCustomEmail: !String(user.email || "").endsWith("@telegram.wave.local"),
+          email: String(user.email || "").endsWith("@telegram.wave.local") ? "" : user.email,
+        },
+      });
+    }
+
+    if (user.totp_enabled) {
+      const tempToken = jwt.sign({ sub: user.id, type: "2fa_pending", deviceTrusted: true, deviceId }, JWT_SECRET, { expiresIn: "5m" });
+      return res.json({ requires2FA: true, tempToken });
+    }
+
+    await trustDevice(user.id, deviceId, parseDevice(req.headers["user-agent"]));
+    const sessionId = await createSession(user.id, req, deviceId);
+    const accessToken = signAccessToken(user.id, sessionId);
+    const refreshToken = await signRefreshToken(user.id, sessionId);
+    await logSecurityEvent("TELEGRAM_LOGIN_SUCCESS", { userId: user.id, ip: req.ip });
+    res.json({ accessToken, refreshToken, user: await safeUser(user) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post("/telegram/complete-phone", async (req, res) => {
+  try {
+    const { telegramToken, phone, code, phoneVerificationToken, email, country, date_of_birth } = req.body || {};
+    if (!telegramToken || !phone) {
+      return res.status(400).json({ error: "telegramToken and phone are required." });
+    }
+
+    let payload;
+    try {
+      payload = jwt.verify(telegramToken, JWT_SECRET);
+    } catch {
+      return res.status(401).json({ error: "Telegram verification session expired — please sign in with Telegram again." });
+    }
+    if (payload.type !== "telegram_phone_pending") {
+      return res.status(401).json({ error: "Invalid Telegram verification token." });
+    }
+
+    const user = await queryOne("SELECT * FROM users WHERE id = ?", [payload.sub]);
+    if (!user) return res.status(404).json({ error: "User not found." });
+    if (user.account_status === "banned") {
+      return res.status(403).json({ error: user.ban_reason || TERMINATED_MESSAGE, code: "ACCOUNT_TERMINATED" });
+    }
+
+    const normalizedPhone = normalizeToE164(phone);
+    if (!normalizedPhone) return res.status(400).json({ error: "Please enter a valid phone number." });
+
+    const verifyLimit = await recordRate("telegram_phone_verify", `user:${user.id}`, { max: 6, windowMinutes: 15 });
+    if (!verifyLimit.allowed) {
+      return res.status(429).json({ error: "Too many verification attempts. Please request a new code." });
+    }
+
+    if (phoneVerificationToken) {
+      const tokenRow = await queryOne(
+        "SELECT id FROM signup_phone_tokens WHERE token_hash = ? AND phone = ? AND used_at IS NULL AND expires_at > datetime('now')",
+        [hashToken(String(phoneVerificationToken)), normalizedPhone]
+      );
+      if (!tokenRow) return res.status(401).json({ error: "Phone verification expired. Please verify your phone again." });
+      const consumed = await execute(
+        "UPDATE signup_phone_tokens SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL AND expires_at > datetime('now')",
+        [tokenRow.id]
+      );
+      if (consumed.rowsAffected !== 1) return res.status(401).json({ error: "Phone verification expired. Please verify your phone again." });
+    } else {
+      if (!code) return res.status(400).json({ error: "Enter your phone verification code." });
+      const check = await checkVerificationCode(normalizedPhone, code);
+      if (!check.approved) {
+        await logSecurityEvent("TELEGRAM_PHONE_VERIFICATION_FAILED", { userId: user.id, ip: req.ip });
+        return res.status(401).json({ error: "Invalid or expired verification code." });
+      }
+    }
+
+    const cleanEmail = typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
+    if (cleanEmail) {
+      if (await isDisposableEmail(cleanEmail)) {
+        return res.status(400).json({ error: "Please use a permanent email address." });
+      }
+      const existingEmail = await queryOne("SELECT id FROM users WHERE email = ? AND id <> ?", [cleanEmail, user.id]);
+      if (existingEmail) {
+        return res.status(409).json({ error: "That email is already registered to another account." });
+      }
+    }
+
+    if (date_of_birth) {
+      const age = (Date.now() - new Date(date_of_birth).getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+      if (age < 18) return res.status(400).json({ error: "You must be 18 or older to register." });
+    }
+
+    await execute(
+      `UPDATE users
+       SET phone = ?,
+           phone_verified = 1,
+           email = COALESCE(?, email),
+           country = COALESCE(?, country),
+           date_of_birth = COALESCE(?, date_of_birth),
+           updated_at = datetime('now')
+       WHERE id = ?`,
+      [normalizedPhone, cleanEmail, country || null, date_of_birth || null, user.id]
+    );
+
+    const updated = await queryOne("SELECT * FROM users WHERE id = ?", [user.id]);
+    const deviceId = payload.deviceId || getOrSetDeviceId(req, res).deviceId;
+    await trustDevice(updated.id, deviceId, parseDevice(req.headers["user-agent"]));
+    const sessionId = await createSession(updated.id, req, deviceId);
+    const accessToken = signAccessToken(updated.id, sessionId);
+    const refreshToken = await signRefreshToken(updated.id, sessionId);
+
+    await logSecurityEvent("TELEGRAM_PHONE_VERIFIED", { userId: updated.id, ip: req.ip });
+    res.json({ accessToken, refreshToken, user: await safeUser(updated) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // ── Me ────────────────────────────────────────────────────────────────────────
 router.get("/me", authenticate, async (req, res) => {
@@ -1178,4 +1412,5 @@ router.post("/risk-otp/verify", async (req, res) => {
   }
 });
 
+router.verifyTelegramAuthPayload = verifyTelegramAuthPayload;
 module.exports = router;

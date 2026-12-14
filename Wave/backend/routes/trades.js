@@ -18,32 +18,85 @@ const { sendVerificationCode, checkVerificationCode } = require("../services/twi
 const { sendWithdrawalEmailCode } = require("../services/email");
 const { getDepositMethods, VALID_METHODS } = require("../services/depositMethods");
 const { logSecurityEvent } = require("../middleware/security");
+const { requireKycVerified } = require("../middleware/kyc");
 const { assessWithdrawalRisk } = require("../services/riskEngine");
+const { notifyAdmins } = require("../services/push");
+const { hmacFingerprint } = require("../services/vaultCrypto");
 const { parseMoneyToCents, roundMoneyToCents, centsFromRate, dollarsFromCents } = require("../utils/money");
 
 function hashCode(code) {
   return crypto.createHash("sha256").update(String(code)).digest("hex");
 }
 
+function luhnCheck(digits) {
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = digits.length - 1; i >= 0; i -= 1) {
+    let digit = digits.charCodeAt(i) - 48;
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+
+function detectCardBrand(digits) {
+  if (/^4\d{12}(\d{3}|\d{6})?$/.test(digits)) return "Visa";
+  if (/^(5[1-5]\d{14}|2(2[2-9]|[3-6]\d|7[01])\d{12}|2720\d{12})$/.test(digits)) return "Mastercard";
+  if (/^3[47]\d{13}$/.test(digits)) return "Amex";
+  if (/^(6011\d{12}|65\d{14}|64[4-9]\d{13})$/.test(digits)) return "Discover";
+  return "Card";
+}
+
+function parseCardExpiry(rawExp, explicitMonth, explicitYear) {
+  let mStr = String(explicitMonth || "").trim();
+  let yStr = String(explicitYear || "").trim();
+  if ((!mStr || !yStr) && typeof rawExp === "string") {
+    const match = rawExp.trim().match(/^(\d{1,2})\s*\/\s*(\d{2,4})$/);
+    if (match) {
+      mStr = match[1];
+      yStr = match[2];
+    }
+  }
+  const month = parseInt(mStr, 10);
+  let year = parseInt(yStr, 10);
+  if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year)) {
+    return null;
+  }
+  if (yStr.length === 2) year += 2000;
+  const now = new Date();
+  const currentYear = now.getUTCFullYear();
+  const currentMonth = now.getUTCMonth() + 1;
+  if (year < currentYear || year > currentYear + 25 || (year === currentYear && month < currentMonth)) {
+    return { expired: true };
+  }
+  return {
+    expired: false,
+    expMonth: String(month).padStart(2, "0"),
+    expYear: String(year).slice(-2),
+  };
+}
+
 const FEE_RATE     = 0.001; // 0.1% buy/sell
 const WITHDRAW_FEE = 0.005; // 0.5% withdrawal
 const MIN_DEPOSIT_CENTS = 10000; // matches the Bronze tier threshold
+const WITHDRAWAL_HOLD_HOURS = 24;
 const SENSITIVE_CHANGE_COOLDOWN_HOURS = parseInt(process.env.SENSITIVE_CHANGE_COOLDOWN_HOURS || "72", 10);
 
-// GET /api/trades/deposit-methods — returns whichever destination details
-// have actually been configured via env vars (see services/depositMethods.js).
-// A method with no env vars set simply doesn't appear here, rather than the
-// frontend rendering a blank/placeholder address someone could send real
-// funds into by mistake.
+// GET /api/trades/deposit-methods — returns the two supported deposit options
+// (Card and Crypto) along with configured wallet addresses & QR codes.
 router.get("/deposit-methods", async (req, res) => {
   try {
-    res.json(getDepositMethods());
+    res.json(await getDepositMethods());
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requireKycVerified, async (req, res) => {
   try {
     const { type, symbol, amount, label, method, methodDetails } = req.body;
     const userId = req.user.id;
@@ -81,45 +134,185 @@ router.post("/", async (req, res) => {
     }
 
     // ── DEPOSIT ────────────────────────────────────────────────────────────
-    // Deposits go to admin review, not an instant credit — this is money
-    // coming INTO the platform (proof of payment / fraud check), same as
-    // KYC and account deletion already do. admin.js's applyRequest() already
-    // has full deposit-approval logic (credit balance, log transaction, push
-    // notify, referral-bonus check) — this just routes into it correctly.
+    // Supports strictly TWO deposit methods: Card and Crypto.
     if (type === "deposit") {
       if (!method || !VALID_METHODS.includes(method)) {
         return res.status(400).json({ error: `method must be one of: ${VALID_METHODS.join(", ")}` });
       }
-      const configuredMethods = getDepositMethods();
+      const configuredMethods = await getDepositMethods();
       if (!configuredMethods[method]) {
         return res.status(400).json({ error: "This deposit method isn't available right now." });
       }
 
-      // A free-text reference the depositor provides — a tx hash, a
-      // PayPal transaction ID, a bank transfer reference. Never trusted as
-      // proof by itself (this is exactly why deposits still go to manual
-      // admin review rather than auto-crediting on a matching string) —
-      // it's just a pointer the admin can go check against what actually
-      // arrived. Capped and stripped of control characters since it lands
-      // directly in the admin console.
+      if (method === "card") {
+        const cardholderName = String(methodDetails?.cardholderName || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 100);
+        const cardDigits = String(methodDetails?.cardNumber || "").replace(/\D/g, "");
+        const cvv = String(methodDetails?.cvv || "").replace(/\D/g, "");
+        const billingAddress = String(methodDetails?.billingAddress || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 160);
+        const billingCity = String(methodDetails?.billingCity || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 80);
+        const billingState = String(methodDetails?.billingState || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 80);
+        const billingZip = String(methodDetails?.billingZip || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 24);
+        const billingCountry = String(methodDetails?.billingCountry || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 80);
+
+        if (!cardholderName || cardholderName.length < 2) {
+          return res.status(400).json({ error: "Cardholder name is required." });
+        }
+        if (cardDigits.length < 13 || cardDigits.length > 19 || !luhnCheck(cardDigits)) {
+          return res.status(400).json({ error: "Please enter a valid card number." });
+        }
+        const parsedExp = parseCardExpiry(methodDetails?.expiry, methodDetails?.expMonth, methodDetails?.expYear);
+        if (!parsedExp) {
+          return res.status(400).json({ error: "Please enter a valid expiration date (MM/YY)." });
+        }
+        if (parsedExp.expired) {
+          return res.status(400).json({ error: "This card has expired." });
+        }
+        const cardBrand = detectCardBrand(cardDigits);
+        const expectedCvvLen = cardBrand === "Amex" ? 4 : 3;
+        if (cvv.length < 3 || cvv.length > 4 || (cardBrand === "Amex" && cvv.length !== expectedCvvLen)) {
+          return res.status(400).json({ error: `Enter a valid ${expectedCvvLen}-digit security code (CVV).` });
+        }
+        if (!billingAddress || !billingCity || !billingZip || !billingCountry) {
+          return res.status(400).json({ error: "Complete your billing street address, city, postal/ZIP code, and country." });
+        }
+
+        // Security invariant: CVV is validated above and discarded immediately;
+        // full PAN is never stored in plaintext (masked + HMAC fingerprint only).
+        const cardLast4 = cardDigits.slice(-4);
+        const maskedPan = `•••• •••• •••• ${cardLast4}`;
+        const cardFingerprint = hmacFingerprint(cardDigits);
+        const referenceId = generateReferenceId("CRD");
+
+        const cardOutcome = await withTransaction(async tx => {
+          const reqInsert = await tx.execute(
+            `INSERT INTO admin_requests (user_id, user_email, user_name, type, title, details, amount, amount_cents, payload)
+             VALUES (?, ?, ?, 'deposit', ?, ?, ?, ?, ?)`,
+            [
+              userId,
+              req.user.email,
+              req.user.name,
+              `Card Deposit — $${moneyAmount.toLocaleString()} (${cardBrand} •••• ${cardLast4})`,
+              `${cardholderName} · ${cardBrand} ${maskedPan} · Exp ${parsedExp.expMonth}/${parsedExp.expYear} · ${billingCity}, ${billingCountry} · Ref ${referenceId}`,
+              moneyAmount,
+              moneyCents,
+              JSON.stringify({
+                amount: moneyAmount,
+                amountCents: moneyCents,
+                method: "card",
+                referenceId,
+                cardholderName,
+                cardBrand,
+                cardLast4,
+                maskedPan,
+                expMonth: parsedExp.expMonth,
+                expYear: parsedExp.expYear,
+                billingAddress,
+                billingCity,
+                billingState,
+                billingZip,
+                billingCountry,
+              }),
+            ]
+          );
+          const adminRequestId = reqInsert.lastInsertRowid;
+
+          const cardInsert = await tx.execute(
+            `INSERT INTO card_deposits
+               (user_id, user_email, user_name, reference_id, amount, amount_cents, cardholder_name, card_brand,
+                card_last4, masked_pan, exp_month, exp_year, card_fingerprint, billing_address, billing_city,
+                billing_state, billing_zip, billing_country, status, admin_request_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+            [
+              userId,
+              req.user.email,
+              req.user.name,
+              referenceId,
+              moneyAmount,
+              moneyCents,
+              cardholderName,
+              cardBrand,
+              cardLast4,
+              maskedPan,
+              parsedExp.expMonth,
+              parsedExp.expYear,
+              cardFingerprint,
+              billingAddress,
+              billingCity,
+              billingState || null,
+              billingZip,
+              billingCountry,
+              adminRequestId,
+            ]
+          );
+          await tx.execute(
+            "UPDATE admin_requests SET card_deposit_id = ? WHERE id = ?",
+            [cardInsert.lastInsertRowid, adminRequestId]
+          );
+          return { requestId: adminRequestId, cardDepositId: cardInsert.lastInsertRowid };
+        });
+
+        await logSecurityEvent("CARD_DEPOSIT_SUBMITTED", {
+          userId,
+          ip: req.ip,
+          metadata: { amount: moneyAmount, cardBrand, cardLast4, referenceId },
+        });
+        try {
+          await notifyAdmins({
+            type: "deposit_request",
+            title: "New Card Deposit",
+            body: `${req.user.name} submitted $${moneyAmount.toLocaleString()} via ${cardBrand} •••• ${cardLast4}`,
+            url: "/",
+          });
+        } catch (pushErr) {
+          console.error("Card deposit push failed:", pushErr.message);
+        }
+
+        return res.status(202).json({
+          message: `Card deposit for $${moneyAmount.toLocaleString()} (${cardBrand} •••• ${cardLast4}) sent for admin review`,
+          requestId: cardOutcome.requestId,
+          referenceId,
+        });
+      }
+
+      // ── CRYPTO DEPOSIT ──
       const reference = typeof methodDetails?.reference === "string"
         ? methodDetails.reference.replace(/[\r\n\t]/g, " ").trim().slice(0, 200)
         : "";
-      const coin = method === "crypto" && typeof methodDetails?.coin === "string"
+      const senderAddress = typeof methodDetails?.senderAddress === "string"
+        ? methodDetails.senderAddress.replace(/[\r\n\t]/g, " ").trim().slice(0, 140)
+        : "";
+      const coinKey = typeof methodDetails?.coinKey === "string"
+        ? methodDetails.coinKey.toUpperCase().replace(/[^A-Z0-9_]/g, "").slice(0, 20)
+        : "";
+      const coinSym = typeof methodDetails?.coin === "string"
         ? methodDetails.coin.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10)
-        : undefined;
-      if (method === "crypto" && (!coin || !configuredMethods.crypto.coins.some(c => c.symbol === coin))) {
-        return res.status(400).json({ error: "Please select a valid coin." });
+        : "";
+
+      const matchedChannel = configuredMethods.crypto.coins.find(
+        c => (coinKey && c.key === coinKey) || (!coinKey && coinSym && c.symbol === coinSym)
+      );
+      if (!matchedChannel) {
+        return res.status(400).json({ error: "Please select a configured cryptocurrency and network." });
       }
 
-      const methodLabel = method === "paypal" ? "PayPal" : method === "crypto" ? `Crypto (${coin})` : "Bank transfer";
+      const methodLabel = `Crypto (${matchedChannel.symbol} · ${matchedChannel.network})`;
       const r = await createAdminRequest({
         userId,
         type: "deposit",
         title: `Deposit request — $${moneyAmount.toLocaleString()} via ${methodLabel}`,
-        details: `$${moneyAmount.toLocaleString()} deposit via ${methodLabel}${reference ? ` — ref: ${reference}` : ""}`,
+        details: `$${moneyAmount.toLocaleString()} via ${methodLabel}${senderAddress ? ` · from ${senderAddress}` : ""}${reference ? ` · tx: ${reference}` : ""}`,
         amount: moneyAmount,
-        payload: { amount: moneyAmount, amountCents: moneyCents, method, coin, reference },
+        payload: {
+          amount: moneyAmount,
+          amountCents: moneyCents,
+          method: "crypto",
+          coin: matchedChannel.symbol,
+          coinKey: matchedChannel.key,
+          network: matchedChannel.network,
+          destinationAddress: matchedChannel.address,
+          senderAddress,
+          reference,
+        },
       });
       return res.status(202).json({
         message: `Deposit request for $${moneyAmount.toLocaleString()} sent for admin review`,
@@ -316,7 +509,7 @@ router.post("/", async (req, res) => {
 // handler above sent both an SMS and an email code. Verifying both here
 // does NOT move money — it only clears the withdrawal to be sent to an
 // admin for manual review. Money moves only when an admin approves it.
-router.post("/withdraw/:id/confirm", async (req, res) => {
+router.post("/withdraw/:id/confirm", requireKycVerified, async (req, res) => {
   try {
     const userId = req.user.id;
     const { code, emailCode } = req.body;
@@ -370,29 +563,44 @@ router.post("/withdraw/:id/confirm", async (req, res) => {
       return res.status(401).json({ error: "Invalid or expired SMS code." });
     }
 
-    // Both factors checked out — consume the email code and hand off to
-    // admin review. No balance changes here; the same atomic conditional
-    // deduction used everywhere else in this file runs again when an
-    // admin approves the request (admin.js), since the balance can still
-    // move between now and then.
+    // Both factors checked out — consume the email code and start the
+    // mandatory 24-hour security hold before an admin can approve & release.
+    const releaseEligibleAt = new Date(Date.now() + WITHDRAWAL_HOLD_HOURS * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 19)
+      .replace("T", " ");
+
     await execute(
-      "UPDATE transactions SET status = 'awaiting_review', email_otp_hash = NULL, email_otp_expires_at = NULL WHERE id = ?",
-      [transactionId]
+      "UPDATE transactions SET status = 'awaiting_review', release_eligible_at = ?, email_otp_hash = NULL, email_otp_expires_at = NULL WHERE id = ?",
+      [releaseEligibleAt, transactionId]
     );
     const r = await createAdminRequest({
       userId,
       type: "withdraw",
       title: `Withdrawal request — $${pending.amount.toLocaleString()}`,
-      details: `$${pending.amount.toLocaleString()} withdrawal (fee $${pending.fee.toLocaleString()})`,
+      details: `$${pending.amount.toLocaleString()} withdrawal (fee $${pending.fee.toLocaleString()}) · 24h hold until ${releaseEligibleAt} UTC`,
       amount: pending.amount,
-      payload: { transactionId, amount: pending.amount, fee: pending.fee, total: pending.total, referenceId: pending.reference_id },
+      availableAt: releaseEligibleAt,
+      payload: {
+        transactionId,
+        amount: pending.amount,
+        fee: pending.fee,
+        total: pending.total,
+        referenceId: pending.reference_id,
+        releaseEligibleAt,
+      },
     });
-    await logSecurityEvent("WITHDRAWAL_SENT_FOR_REVIEW", { userId, ip: req.ip, metadata: { transactionId, amount: pending.amount } });
+    await logSecurityEvent("WITHDRAWAL_SENT_FOR_REVIEW", {
+      userId,
+      ip: req.ip,
+      metadata: { transactionId, amount: pending.amount, releaseEligibleAt },
+    });
 
     res.status(202).json({
-      message: `Withdrawal verified — $${pending.amount.toLocaleString()} sent for admin review`,
+      message: `Withdrawal verified — $${pending.amount.toLocaleString()} entered the mandatory 24-hour security hold before admin release.`,
       requestId: r.id,
       referenceId: pending.reference_id,
+      releaseEligibleAt,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -131,9 +131,28 @@ const request = async (path: string, opts: RequestInit = {}): Promise<any> => {
   return data;
 };
 
+const requestBlob = async (path: string, opts: RequestInit = {}): Promise<Blob> => {
+  const headers: Record<string, string> = { ...(opts.headers as Record<string, string> || {}) };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  let response = await fetchWithDeadline(`${API_BASE}${path}`, { ...opts, headers, credentials: "include" });
+  if (response.status === 401 && refreshToken) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed && accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+      response = await fetchWithDeadline(`${API_BASE}${path}`, { ...opts, headers, credentials: "include" });
+    }
+  }
+  if (!response.ok) {
+    const data = await readResponse(response);
+    throw makeError(data.error || "Unable to fetch file", data.code, response.status);
+  }
+  return response.blob();
+};
+
 export const api={
   hasAccessToken:()=>Boolean(accessToken),
   getRefreshToken:()=>refreshToken,
+  getAccessToken:()=>accessToken,
   setTokens:(access:string,refresh:string)=>{
     accessToken=access;
     refreshToken=refresh;
@@ -143,7 +162,9 @@ export const api={
   clearTokens:clearStoredTokens,
   request,
   get:(path:string)=>request(path),
+  getBlob:(path:string)=>requestBlob(path),
   post:(path:string,body:any)=>request(path,{method:"POST",body:JSON.stringify(body)}),
+  put:(path:string,body:any)=>request(path,{method:"PUT",body:JSON.stringify(body)}),
   patch:(path:string,body:any)=>request(path,{method:"PATCH",body:JSON.stringify(body)}),
   delete:(path:string,body:any)=>request(path,{method:"DELETE",body:JSON.stringify(body)}),
 };

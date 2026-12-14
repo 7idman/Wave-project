@@ -82,7 +82,13 @@ async function runDuePlans() {
 
 async function executeDuePlans() {
   const due = await queryAll(
-    "SELECT * FROM auto_invest_plans WHERE status = 'active' AND next_run_at <= datetime('now')"
+    `SELECT aip.*
+     FROM auto_invest_plans aip
+     JOIN users u ON u.id = aip.user_id
+     WHERE aip.status = 'active'
+       AND aip.next_run_at <= datetime('now')
+       AND u.account_status = 'active'
+       AND (u.kyc_status = 'verified' OR (u.kyc_id_status = 'verified' AND u.kyc_addr_status = 'verified'))`
   );
   const results = [];
   for (const plan of due) {

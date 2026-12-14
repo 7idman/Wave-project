@@ -9,6 +9,7 @@ const crypto = require("crypto");
 const { queryOne, queryAll, withTransaction } = require("../db");
 const { valuePortfolio } = require("../services/portfolioValuation");
 const { dollarsFromCents } = require("../utils/money");
+const { requireKycVerified } = require("../middleware/kyc");
 
 function generateReferenceId() {
   return "TRF-" + crypto.randomBytes(6).toString("hex").toUpperCase();
@@ -82,7 +83,7 @@ router.get("/my", async (req, res) => {
   }
 });
 
-router.post("/:id/subscribe", async (req, res) => {
+router.post("/:id/subscribe", requireKycVerified, async (req, res) => {
   const userId = req.user.id;
   const strategyId = parseInt(req.params.id, 10);
 

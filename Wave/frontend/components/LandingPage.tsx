@@ -43,20 +43,20 @@ interface LandingPageProps {
 
 const LANDING_FAQS = [
   {
-    q: "How does Wave hold digital assets and U.S. equities on one ledger?",
-    a: "Every funded Wave balance operates in settled account cash that routes orders across both cryptocurrency spot markets and fractional or whole U.S. equities with unified FIFO cost-basis tracking.",
+    q: "How does Wave protect anonymity, security, and fast settlement?",
+    a: "Wave combines stealth balance masking, Telegram or Email sign-in with mandatory phone OTP verification, sub-second live market quotes, and a 24-hour withdrawal security lock before funds leave custody.",
   },
   {
-    q: "Are recurring auto-invest plans and target alerts configurable?",
-    a: "Yes. Choose weekly crypto or stock allocation schedules from $10 upward, pause or resume plans anytime, and attach automated price threshold alerts to any supported ticker.",
+    q: "Is KYC mandatory before funding or trading?",
+    a: "Yes. Every new account starts at $0.00 and completes AES-256-GCM encrypted KYC verification (Driver's License, Voter's Card, International Passport, National ID, SSN, and live camera selfie) reviewed directly by Wave Compliance Admins.",
   },
   {
-    q: "How are logins and withdrawals protected?",
-    a: "Wave supports TOTP authenticator 2FA with single-use backup codes, adaptive risk-based OTP checks, device trust revocation per active browser session, and confirmation codes on withdrawals.",
+    q: "Which deposit options are supported?",
+    a: "Deposits support instant Credit/Debit Card submissions (with PCI-safe card masking) and direct multi-network Crypto transfers (BTC, ETH, USDT TRC-20/ERC-20, USDC ERC-20/Solana, SOL) verified cleanly in your ledger.",
   },
   {
-    q: "Which languages and local display currencies are supported?",
-    a: "You can switch across 20 languages (including full right-to-left Arabic layout) and 5 display currencies (USD, EUR, GBP, NGN, BTC) from both the navigation drawer and account settings.",
+    q: "Why do withdrawals have a 24-hour processing hold?",
+    a: "Every outbound withdrawal undergoes dual SMS + Email OTP confirmation followed by a mandatory 24-hour security hold before admin release—protecting your balance even if a device session is ever compromised.",
   },
 ];
 
@@ -414,8 +414,22 @@ export function LandingPage({
 
               <div className="hero-aside-copy">
                 <p className="hero-lead-copy">
-                  Buy, sell, and track digital assets and U.S. equities from a single settled ledger with transparent pre-trade fee previews.
+                  Built for discretion, security, and speed. Sign in via Telegram or Email, verify once in our encrypted KYC vault, and trade digital assets and U.S. equities from one unified ledger.
                 </p>
+                <div className="hero-pillars" aria-label="Platform Guarantees">
+                  <span className="hero-pillar-pill">
+                    <ObservatoryIcons.ShieldCheck size={13} aria-hidden="true" />
+                    <span>Zero-Leak Stealth Mode</span>
+                  </span>
+                  <span className="hero-pillar-pill">
+                    <ObservatoryIcons.Lock size={13} aria-hidden="true" />
+                    <span>24h Withdrawal Lock</span>
+                  </span>
+                  <span className="hero-pillar-pill">
+                    <ObservatoryIcons.Sparkles size={13} aria-hidden="true" />
+                    <span>24/7 AI + Live Support</span>
+                  </span>
+                </div>
                 <div className="hero-cta-cluster">
                   <button
                     type="button"
@@ -715,39 +729,39 @@ export function LandingPage({
 
               <div className="capabilities-pane">
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                  <h3 className="capabilities-title">Three-Factor Custody Architecture</h3>
+                  <h3 className="capabilities-title">Anonymity, KYC &amp; 24h Custody Lock</h3>
                   <ObservatoryIcons.ShieldCheck size={18} className="positive" aria-hidden="true" />
                 </div>
                 <p className="capabilities-sub">
-                  Authenticator TOTP, adaptive risk OTP, and per-session device revocation built into every account.
+                  Mandatory phone OTP + encrypted compliance vault protect every new account ($0.00 until verified), while live AI Concierge escalates urgent tickets to on-duty admins.
                 </p>
 
                 <div className="custody-layers">
                   <div className="custody-layer-row">
-                    <ObservatoryIcons.KeyRound size={16} aria-hidden="true" />
+                    <ObservatoryIcons.Send size={16} aria-hidden="true" />
                     <div>
-                      <div className="custody-layer-title">Authenticator TOTP + Backup Keys</div>
-                      <div className="custody-layer-meta">Single-use recovery hashes enforced</div>
+                      <div className="custody-layer-title">Telegram + Email + Google Auth</div>
+                      <div className="custody-layer-meta">Phone OTP enforced across all sign-ups</div>
                     </div>
-                    <span className="status-pill status-pill-ok">Active</span>
+                    <span className="status-pill status-pill-ok">Fast</span>
                   </div>
 
                   <div className="custody-layer-row">
                     <ObservatoryIcons.Smartphone size={16} aria-hidden="true" />
                     <div>
-                      <div className="custody-layer-title">Verified SMS &amp; Email Withdrawal Lock</div>
-                      <div className="custody-layer-meta">Dual out-of-band confirmation before release</div>
+                      <div className="custody-layer-title">24-Hour Withdrawal Security Hold</div>
+                      <div className="custody-layer-meta">SMS &amp; Email OTP + 24h anti-drain lock</div>
                     </div>
-                    <span className="meta-tag">2-step</span>
+                    <span className="meta-tag">24h Lock</span>
                   </div>
 
                   <div className="custody-layer-row">
-                    <ObservatoryIcons.Monitor size={16} aria-hidden="true" />
+                    <ObservatoryIcons.Lock size={16} aria-hidden="true" />
                     <div>
-                      <div className="custody-layer-title">Trusted Browser Session Revocation</div>
-                      <div className="custody-layer-meta">Terminate any active session in one click</div>
+                      <div className="custody-layer-title">AES-256 Encrypted KYC &amp; CardVault</div>
+                      <div className="custody-layer-meta">Direct Card &amp; Multi-Chain Crypto Funding</div>
                     </div>
-                    <span className="meta-tag">Live</span>
+                    <span className="meta-tag">Vault</span>
                   </div>
                 </div>
               </div>
