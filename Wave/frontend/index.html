@@ -8,7 +8,7 @@
     <link rel="preload" href="/fonts/space-grotesk-400-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#020001" />
+    <meta name="theme-color" content="#000000" />
     <meta
       name="description"
       content="Wave — Spot cryptocurrency and U.S. equities unified in one calibrated portfolio and execution ledger."
@@ -29,7 +29,7 @@
               : "dark";
           document.documentElement.dataset.theme = resolved;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute("content", resolved === "light" ? "#EBECEE" : "#020001");
+          if (meta) meta.setAttribute("content", resolved === "light" ? "#ffffff" : "#000000");
         } catch (e) {
           document.documentElement.dataset.theme = "dark";
         }

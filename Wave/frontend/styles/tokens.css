@@ -1,8 +1,8 @@
 /* ==========================================================================
    Wave Design System Tokens
-   Strict Monochrome Luxury: Pure Black & White Dark Mode + Crisp White & Black
-   Light Mode, refined neutral contrast, restrained semantic P&L, and sleek
-   compositor transitions with zero noisy background animations.
+   Obsidian & Crisp White + Neon Green Palette:
+   Pure Black dark mode with white ink & electric neon green accents +
+   Crisp Pure White light mode with black ink & electric neon green CTAs.
    ========================================================================== */
 
 @layer reset, tokens, base, components, layout, responsive;
@@ -18,7 +18,7 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
 
-    /* Typography (Portfolio-inspired: Space Grotesk + Poppins / Urbanist + IBM Plex Mono) */
+    /* Typography (Space Grotesk + Poppins / Urbanist + IBM Plex Mono) */
     --font-sans: "Poppins", "Urbanist", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-display: "Space Grotesk", "Poppins", "Noto Sans Arabic", sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -33,41 +33,41 @@
     --text-2xl: 1.375rem;    /* 22px */
     --text-3xl: 1.75rem;     /* 28px */
 
-    /* Obsidian Crimson Dark Surfaces */
-    --bg: #020001;
-    --bg-canvas: #020001;
-    --bg-subtle: #0a0204;
-    --bg-muted: #140408;
-    --surface: rgba(14, 3, 6, 0.72);
-    --surface-solid: #0a0204;
-    --surface-raised: #140408;
-    --surface-hover: rgba(25, 5, 10, 0.85);
-    --surface-overlay: rgba(18, 3, 6, 0.82);
+    /* Pure Black & Charcoal Dark Surfaces */
+    --bg: #000000;
+    --bg-canvas: #000000;
+    --bg-subtle: #09090b;
+    --bg-muted: #141615;
+    --surface: rgba(9, 10, 10, 0.78);
+    --surface-solid: #09090b;
+    --surface-raised: #111312;
+    --surface-hover: #181b19;
+    --surface-overlay: rgba(9, 10, 10, 0.86);
 
-    /* Typography Ink (WCAG AAA+ White / Zinc) */
+    /* Typography Ink (WCAG AAA+ Pure White / Zinc) */
     --ink: #ffffff;
-    --ink-2: #d4d4d8;
+    --ink-2: #a1a1aa;
     --ink-3: #83838d;
 
-    /* Crimson-Tinted Neutral Hairlines & Rim Glow */
-    --border: rgba(255, 80, 100, 0.14);
-    --border-strong: rgba(255, 191, 191, 0.28);
-    --border-control: rgba(255, 90, 115, 0.28);
+    /* Crisp Neutral Hairlines */
+    --border: rgba(255, 255, 255, 0.11);
+    --border-strong: rgba(255, 255, 255, 0.20);
+    --border-control: rgba(255, 255, 255, 0.26);
     --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 
-    /* Pale Rose Primary Accent & High-Contrast Charcoal Ink */
-    --accent: #FFBFBF;
-    --accent-hover: #ffffff;
-    --accent-active: #e0a3a3;
-    --accent-ink: #140205;
-    --accent-text: #FFBFBF;
-    --accent-soft: rgba(45, 6, 12, 0.72);
-    --accent-border: rgba(255, 191, 191, 0.45);
+    /* Electric Neon Green Accent + High-Contrast Jet Black CTA Ink */
+    --accent: #39FF14;
+    --accent-hover: #5CFF3B;
+    --accent-active: #2CE00B;
+    --accent-ink: #050505;
+    --accent-text: #4DFF2E;
+    --accent-soft: rgba(57, 255, 20, 0.12);
+    --accent-border: rgba(57, 255, 20, 0.45);
 
     /* Primary Pill CTA */
-    --cta-bg: #FFBFBF;
-    --cta-bg-hover: #ffffff;
-    --cta-ink: #140205;
+    --cta-bg: #39FF14;
+    --cta-bg-hover: #5CFF3B;
+    --cta-ink: #050505;
 
     /* Semantic Market & Status Indicators */
     --success: #16a34a;
@@ -85,17 +85,17 @@
     --error-bg: rgba(239, 68, 68, 0.14);
     --error-border: rgba(248, 113, 113, 0.30);
 
-    --info-ink: #FFBFBF;
-    --info-bg: rgba(45, 6, 12, 0.65);
-    --info-border: rgba(255, 191, 191, 0.28);
+    --info-ink: #4DFF2E;
+    --info-bg: rgba(57, 255, 20, 0.10);
+    --info-border: rgba(57, 255, 20, 0.30);
 
     /* Data Visualization */
-    --chart-grid: rgba(255, 80, 100, 0.10);
+    --chart-grid: rgba(255, 255, 255, 0.07);
     --chart-axis: #83838d;
-    --chart-zero: rgba(255, 191, 191, 0.22);
-    --chart-primary: #FFBFBF;
-    --chart-secondary: #d4d4d8;
-    --chart-tertiary: #83838d;
+    --chart-zero: rgba(255, 255, 255, 0.18);
+    --chart-primary: #39FF14;
+    --chart-secondary: #ffffff;
+    --chart-tertiary: #71717a;
 
     /* Radii */
     --radius-xs: 6px;
@@ -121,7 +121,7 @@
     --sidebar-collapsed: 72px;
     --topbar-height: 60px;
 
-    /* Atmospheric Obsidian Elevation */
+    /* Crisp Monochrome Elevation */
     --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.45), var(--glass-highlight);
     --shadow-sm: 0 8px 24px -6px rgba(0, 0, 0, 0.65), var(--glass-highlight);
     --shadow-overlay: 0 20px 48px -12px rgba(0, 0, 0, 0.85), var(--glass-highlight);
@@ -134,51 +134,51 @@
 
     /* Form Controls & Native Chrome */
     --target-size: 24px;
-    --wave-sb-thumb: rgba(255, 191, 191, 0.18);
+    --wave-sb-thumb: rgba(255, 255, 255, 0.16);
     --scrollbar-track: transparent;
-    --scrollbar-thumb: rgba(255, 191, 191, 0.36);
-    accent-color: #FFBFBF;
+    --scrollbar-thumb: rgba(57, 255, 20, 0.34);
+    accent-color: #39FF14;
   }
 
   :root[data-theme="light"] {
     color-scheme: light;
 
-    /* Alpine Volt Light Typography */
+    /* Crisp Light Typography */
     --font-sans: "Urbanist", "Poppins", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-display: "Syne", "Space Grotesk", "Poppins", sans-serif;
 
-    /* Alpine Ice Minimalist Surfaces */
-    --bg: #EBECEE;
-    --bg-canvas: #EBECEE;
-    --bg-subtle: #F6F7F8;
-    --bg-muted: #E0E2E6;
-    --surface: #F6F7F8;
-    --surface-solid: #FFFFFF;
-    --surface-raised: #FFFFFF;
-    --surface-hover: #FFFFFF;
+    /* Pure Crisp White & Neon Green Surfaces */
+    --bg: #ffffff;
+    --bg-canvas: #ffffff;
+    --bg-subtle: #f7f8f7;
+    --bg-muted: #eceded;
+    --surface: #ffffff;
+    --surface-solid: #ffffff;
+    --surface-raised: #ffffff;
+    --surface-hover: #f5f7f5;
     --surface-overlay: rgba(255, 255, 255, 0.90);
 
-    --ink: #101010;
-    --ink-2: #3D3D3D;
-    --ink-3: #64666B;
+    --ink: #050505;
+    --ink-2: #4a4d52;
+    --ink-3: #71757c;
 
-    --border: rgba(16, 16, 16, 0.13);
-    --border-strong: rgba(16, 16, 16, 0.24);
-    --border-control: #8A8C8F;
-    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    --border: rgba(0, 0, 0, 0.09);
+    --border-strong: rgba(0, 0, 0, 0.18);
+    --border-control: rgba(0, 0, 0, 0.26);
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.94);
 
-    /* Lichen Volt Pill CTA + High-Contrast Obsidian Ink */
-    --accent: #C4E326;
-    --accent-hover: #D3EE4F;
-    --accent-active: #A9C41A;
-    --accent-ink: #101010;
-    --accent-text: #101010;
-    --accent-soft: rgba(196, 227, 38, 0.22);
-    --accent-border: #101010;
+    /* Electric Neon Green Pill CTA + Accessible Saturated Emerald Text Links */
+    --accent: #39FF14;
+    --accent-hover: #2EE80D;
+    --accent-active: #25CC07;
+    --accent-ink: #050505;
+    --accent-text: #067A1A;
+    --accent-soft: rgba(57, 255, 20, 0.14);
+    --accent-border: rgba(6, 122, 26, 0.42);
 
-    --cta-bg: #C4E326;
-    --cta-bg-hover: #D3EE4F;
-    --cta-ink: #101010;
+    --cta-bg: #39FF14;
+    --cta-bg-hover: #2EE80D;
+    --cta-ink: #050505;
 
     --success: #15803d;
     --success-ink: #15803d;
@@ -195,25 +195,25 @@
     --error-bg: #fef2f2;
     --error-border: #fecaca;
 
-    --info-ink: #101010;
-    --info-bg: rgba(196, 227, 38, 0.16);
-    --info-border: rgba(16, 16, 16, 0.24);
+    --info-ink: #067A1A;
+    --info-bg: rgba(57, 255, 20, 0.14);
+    --info-border: rgba(6, 122, 26, 0.30);
 
-    --chart-grid: rgba(16, 16, 16, 0.08);
-    --chart-axis: #64666B;
-    --chart-zero: rgba(16, 16, 16, 0.22);
-    --chart-primary: #101010;
-    --chart-secondary: #3D3D3D;
-    --chart-tertiary: #64666B;
+    --chart-grid: rgba(0, 0, 0, 0.07);
+    --chart-axis: #71757c;
+    --chart-zero: rgba(0, 0, 0, 0.20);
+    --chart-primary: #067A1A;
+    --chart-secondary: #050505;
+    --chart-tertiary: #71757c;
 
-    --shadow-xs: 0 1px 2px rgba(16, 16, 16, 0.045), var(--glass-highlight);
-    --shadow-sm: 0 8px 24px -6px rgba(16, 16, 16, 0.09), var(--glass-highlight);
-    --shadow-overlay: 0 20px 44px -10px rgba(16, 16, 16, 0.16), var(--glass-highlight);
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.045), var(--glass-highlight);
+    --shadow-sm: 0 8px 24px -6px rgba(0, 0, 0, 0.08), var(--glass-highlight);
+    --shadow-overlay: 0 20px 44px -10px rgba(0, 0, 0, 0.15), var(--glass-highlight);
 
-    --wave-sb-thumb: rgba(16, 16, 16, 0.16);
+    --wave-sb-thumb: rgba(0, 0, 0, 0.14);
     --scrollbar-track: transparent;
-    --scrollbar-thumb: rgba(16, 16, 16, 0.34);
-    accent-color: #101010;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.34);
+    accent-color: #067A1A;
   }
 
   @media (pointer: coarse) {

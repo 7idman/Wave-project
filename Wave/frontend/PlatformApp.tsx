@@ -427,6 +427,8 @@ export default function App(){
     // CSS themes are explicit light/dark values. Resolve System before writing
     // the attribute so every authenticated route receives the same palette.
     root.dataset.theme=resolvedTheme.toLowerCase();
+    const themeMeta=document.querySelector('meta[name="theme-color"]');
+    if(themeMeta) themeMeta.setAttribute("content",resolvedTheme==="Light"?"#ffffff":"#000000");
     root.dir=appSettings.language==="Arabic"?"rtl":"ltr";
     const langMap:Record<string,string>={English:"en",French:"fr",Spanish:"es",German:"de",Portuguese:"pt",Italian:"it",Dutch:"nl",Russian:"ru",Ukrainian:"uk",Turkish:"tr",Arabic:"ar",Swahili:"sw",Yoruba:"yo",Hausa:"ha",Igbo:"ig",Hindi:"hi",Bengali:"bn",Japanese:"ja",Korean:"ko",Chinese:"zh"};
     root.lang=langMap[appSettings.language]||"en";
