@@ -28,9 +28,9 @@ async function sendEmail({ to, subject, html, text, tags }) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(`[email:dev] ${subject} -> ${to}`);
       if (text) console.warn(text);
-      return { skipped: true, reason: "resend_not_configured" };
+      return { skipped: true, reason: "email_not_configured" };
     }
-    return { error: new Error("Resend is not configured") };
+    return { error: new Error("Email delivery service is not configured") };
   }
 
   const result = await resend.emails.send({
@@ -45,20 +45,31 @@ async function sendEmail({ to, subject, html, text, tags }) {
   return { data: result.data };
 }
 
-async function sendVerificationEmail({ to, name, verifyUrl }) {
+async function sendVerificationEmail({ to, name, verifyUrl, verifyCode }) {
   const safeName = name || "there";
   const htmlName = escapeHtml(safeName);
   const htmlUrl = escapeHtml(verifyUrl);
-  const subject = "Verify your Wave email";
-  const text = `Hi ${safeName}, verify your Wave account by opening this link: ${verifyUrl}\n\nThis link expires in 60 minutes.`;
+  const safeCode = verifyCode ? String(verifyCode).trim() : "";
+  const htmlCode = safeCode ? escapeHtml(safeCode) : "";
+  const subject = safeCode ? `${safeCode} is your Wave verification code` : "Verify your Wave email";
+  const text = safeCode
+    ? `Hi ${safeName}, your Wave email verification code is: ${safeCode}\n\nYou can also verify your account by opening this link: ${verifyUrl}\n\nThis code and link expire in 60 minutes.`
+    : `Hi ${safeName}, verify your Wave account by opening this link: ${verifyUrl}\n\nThis link expires in 60 minutes.`;
+  const codeBlock = htmlCode
+    ? `<div style="margin:22px 0;text-align:center">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:#6b7280;margin-bottom:8px">Verification Code</div>
+        <span style="display:inline-block;font-size:32px;font-weight:800;letter-spacing:8px;background:#F3F4F6;padding:16px 24px;border-radius:12px;color:#111827">${htmlCode}</span>
+      </div>`
+    : "";
   const html = `
     <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:28px;color:#111827">
       <h1 style="margin:0 0 12px;font-size:24px">Verify your Wave email</h1>
-      <p style="line-height:1.6;color:#4b5563">Hi ${htmlName}, confirm this email address to finish setting up your Wave account.</p>
-      <p style="margin:26px 0">
+      <p style="line-height:1.6;color:#4b5563">Hi ${htmlName}, ${htmlCode ? "enter the 6-digit code below or click the verification button" : "confirm this email address"} to finish setting up your Wave account.</p>
+      ${codeBlock}
+      <p style="margin:24px 0;text-align:center">
         <a href="${htmlUrl}" style="display:inline-block;background:#14C88A;color:#fff;text-decoration:none;padding:13px 18px;border-radius:10px;font-weight:700">Verify email</a>
       </p>
-      <p style="line-height:1.6;color:#6b7280;font-size:13px">This link expires in 60 minutes. If you did not create a Wave account, you can ignore this email.</p>
+      <p style="line-height:1.6;color:#6b7280;font-size:13px">This code and link expire in 60 minutes. If you did not create a Wave account, you can ignore this email.</p>
     </div>
   `;
   return sendEmail({ to, subject, html, text, tags: [{ name: "type", value: "email_verification" }] });

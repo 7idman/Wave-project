@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Turnstile } from "./Turnstile";
+import { Turnstile, preloadTurnstileScript } from "./Turnstile";
 import { LegalDocumentView, type LegalDocKind } from "./LegalDocumentView";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
 
@@ -89,11 +89,17 @@ export interface AuthViewsProps {
   setRegPhoneCode: (v: string) => void;
   regPhoneChannel: "sms" | "voice";
   setRegPhoneChannel: (v: "sms" | "voice") => void;
+  regPhoneCodeSent?: boolean;
   regPhoneToken: string;
   regVerifiedPhone: string;
   phoneVerifyBusy: boolean;
   onSendSignupPhoneCode: () => void;
   onVerifySignupPhoneCode: () => void;
+  emailVerifyPending?: string | boolean;
+  verifyEmailCodeStr?: string;
+  setVerifyEmailCodeStr?: (v: string) => void;
+  verifyEmailLoading?: boolean;
+  onVerifyEmailCode?: (emailOverride?: string) => void;
   regAgree: boolean;
   setRegAgree: (v: boolean) => void;
   regReferralCode: string;
@@ -181,6 +187,13 @@ function TelegramLoginSection({
 export function AuthViews(p: AuthViewsProps) {
   const [showLoginPw, setShowLoginPw] = useState(false);
   const [showRegPw, setShowRegPw] = useState(false);
+  const [localEmailOtp, setLocalEmailOtp] = useState("");
+
+  useEffect(() => {
+    if (import.meta.env.VITE_TURNSTILE_SITE_KEY) {
+      void preloadTurnstileScript();
+    }
+  }, []);
 
   if (p.routeView === "terms" || p.routeView === "privacy") {
     return (
@@ -204,6 +217,20 @@ export function AuthViews(p: AuthViewsProps) {
 
   const pwLengthOk = p.regPw.length >= 8;
   const pwMixedOk = /[A-Z]/.test(p.regPw) && /[a-z]/.test(p.regPw) && /[0-9]/.test(p.regPw);
+  const emailOtpValue = p.verifyEmailCodeStr !== undefined ? p.verifyEmailCodeStr : localEmailOtp;
+  const updateEmailOtp = (next: string) => {
+    const clean = next.replace(/\D/g, "").slice(0, 6);
+    if (p.setVerifyEmailCodeStr) p.setVerifyEmailCodeStr(clean);
+    else setLocalEmailOtp(clean);
+  };
+  const pendingEmailString = typeof p.emailVerifyPending === "string" ? p.emailVerifyPending : "";
+  const verifyEmailTarget = (pendingEmailString || (isSignUp ? p.regEmail : p.email) || p.email || p.regEmail || "").trim();
+  const showEmailVerificationCard =
+    (Boolean(p.emailVerifyPending) || p.showResendVerification) &&
+    !p.pendingTelegramToken &&
+    !p.pendingMfaToken &&
+    !p.pending2FAToken &&
+    !p.pendingRiskOtpToken;
 
   return (
     <div className="auth-shell">
@@ -251,7 +278,7 @@ export function AuthViews(p: AuthViewsProps) {
         </div>
 
         <p className="auth-aside-foot">
-          Protected by Cloudflare Turnstile screening, encrypted token rotation, and real-time account alerts.
+          Protected by automated perimeter screening, encrypted token rotation, and real-time account alerts.
         </p>
       </aside>
 
@@ -445,6 +472,9 @@ export function AuthViews(p: AuthViewsProps) {
                   role="tab"
                   className="auth-mode-btn"
                   aria-selected={!isSignUp}
+                  onMouseEnter={() => {
+                    if (import.meta.env.VITE_TURNSTILE_SITE_KEY) void preloadTurnstileScript();
+                  }}
                   onClick={() => {
                     p.setLoginErr("");
                     p.onChangeRoute("signin");
@@ -457,6 +487,9 @@ export function AuthViews(p: AuthViewsProps) {
                   role="tab"
                   className="auth-mode-btn"
                   aria-selected={isSignUp}
+                  onMouseEnter={() => {
+                    if (import.meta.env.VITE_TURNSTILE_SITE_KEY) void preloadTurnstileScript();
+                  }}
                   onClick={() => {
                     p.setLoginErr("");
                     p.onChangeRoute("signup");
@@ -478,19 +511,82 @@ export function AuthViews(p: AuthViewsProps) {
                   <ObservatoryIcons.AlertTriangle size={16} aria-hidden="true" />
                   <div style={{ flex: 1 }}>
                     <div>{p.loginErr}</div>
-                    {p.showResendVerification && (
+                  </div>
+                </div>
+              )}
+
+              {showEmailVerificationCard && (
+                <section
+                  aria-labelledby="verify-email-card-title"
+                  className="surface-panel"
+                  style={{
+                    marginBottom: 16,
+                    padding: "14px 16px",
+                    borderColor: "var(--accent-border)",
+                    backgroundColor: "var(--bg-subtle)",
+                  }}
+                >
+                  <form
+                    method="POST"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      p.onVerifyEmailCode?.(verifyEmailTarget || undefined);
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                      <ObservatoryIcons.Mail size={16} style={{ color: "var(--accent-text)", flexShrink: 0 }} aria-hidden="true" />
+                      <h2 id="verify-email-card-title" style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--ink)" }}>
+                        Verify your email
+                      </h2>
+                    </div>
+                    <p id="auth-email-otp-hint" className="field-hint" style={{ marginBottom: 10 }}>
+                      {verifyEmailTarget ? (
+                        <>
+                          Enter the 6-digit verification code sent to <strong style={{ color: "var(--ink)" }}>{verifyEmailTarget}</strong>, or click the link in your email.
+                        </>
+                      ) : (
+                        "Enter the 6-digit verification code sent to your email address, or click the link in your email."
+                      )}
+                    </p>
+                    <div className="field-group" style={{ marginBlockEnd: 10 }}>
+                      <label htmlFor="auth-email-otp" className="field-label">
+                        6-Digit Email Code
+                      </label>
+                      <input
+                        id="auth-email-otp"
+                        name="emailVerificationCode"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="\d{6}"
+                        maxLength={6}
+                        aria-describedby="auth-email-otp-hint"
+                        className="input mono"
+                        placeholder="000000"
+                        value={emailOtpValue}
+                        onChange={(e) => updateEmailOtp(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <button
+                        type="submit"
+                        className="btn btn-primary btn-sm"
+                        disabled={Boolean(p.verifyEmailLoading)}
+                      >
+                        {p.verifyEmailLoading ? "Verifying…" : "Verify Email Code"}
+                      </button>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        style={{ marginTop: 8 }}
                         disabled={p.resendBusy}
                         onClick={p.onResendVerificationEmail}
                       >
                         {p.resendBusy ? "Sending…" : "Resend verification email"}
                       </button>
-                    )}
-                  </div>
-                </div>
+                    </div>
+                  </form>
+                </section>
               )}
 
               {p.pendingTelegramToken ? (
@@ -808,7 +904,8 @@ export function AuthViews(p: AuthViewsProps) {
                     {(p.loginTurnstileRequired || p.routeView === "signin") && (
                       <div className="field-group auth-turnstile-field">
                         <Turnstile
-                          key={p.loginTurnstileKey}
+                          key="signin-turnstile"
+                          resetTrigger={p.loginTurnstileKey}
                           onVerify={(tok) => p.setLoginTurnstileToken(tok)}
                           onError={() => p.setLoginTurnstileToken("")}
                         />
@@ -1003,26 +1100,37 @@ export function AuthViews(p: AuthViewsProps) {
                       )}
                     </div>
 
-                    {p.regPhoneToken && !p.regVerifiedPhone && (
-                      <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                        <input
-                          aria-label="6-digit phone verification code"
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          className="input mono"
-                          placeholder="Enter 6-digit code"
-                          value={p.regPhoneCode}
-                          onChange={(e) => p.setRegPhoneCode(e.target.value)}
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={p.phoneVerifyBusy}
-                          onClick={p.onVerifySignupPhoneCode}
-                        >
-                          Verify
-                        </button>
+                    {(p.regPhoneCodeSent || p.regPhoneToken) && !p.regVerifiedPhone && (
+                      <div style={{ marginTop: 10 }}>
+                        <label htmlFor="reg-phone-otp" className="field-label">
+                          Phone Verification Code
+                        </label>
+                        <p id="reg-phone-otp-hint" className="field-hint" style={{ marginBottom: 6 }}>
+                          Enter the 6-digit code sent via {p.regPhoneChannel === "voice" ? "voice call" : "SMS"}.
+                        </p>
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <input
+                            id="reg-phone-otp"
+                            name="phoneOtp"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            aria-describedby="reg-phone-otp-hint"
+                            className="input mono"
+                            placeholder="000000"
+                            value={p.regPhoneCode}
+                            onChange={(e) => p.setRegPhoneCode(e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={p.phoneVerifyBusy}
+                            onClick={p.onVerifySignupPhoneCode}
+                          >
+                            Verify
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1109,7 +1217,8 @@ export function AuthViews(p: AuthViewsProps) {
 
                   <div className="field-group">
                     <Turnstile
-                      key={p.regTurnstileKey}
+                      key="signup-turnstile"
+                      resetTrigger={p.regTurnstileKey}
                       onVerify={(tok) => p.setRegTurnstileToken(tok)}
                       onError={() => p.setRegTurnstileToken("")}
                     />

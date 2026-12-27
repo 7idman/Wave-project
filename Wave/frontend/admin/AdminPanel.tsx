@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import { Modal } from "../components/PlatformPrimitives";
 import { PanelLoading } from "../components/PlatformFeedback";
-import type { User } from "../types";
+import type { CryptoWalletChannel, PoolAddressSlot, User } from "../types";
 
 type Tab="requests"|"kyc"|"cards"|"support"|"guide"|"members"|"roles"|"violations"|"updates"|"search"|"strategies"|"managed"|"promotions"|"security"|"activity";
 type AdminRequest={id:number;type:string;status:string;amount?:number;title:string;details?:string;user_email:string;user_name:string;created_at:string;reviewed_by_email?:string;reviewed_at?:string;admin_note?:string;available_at?:string|null;kyc_submission_id?:number|null;card_deposit_id?:number|null};
@@ -57,7 +57,7 @@ type Violation={id:number;email:string;name:string;reason:string;severity:string
 type SiteUpdate={id:number|string;title:string;body:string;created_at:string};
 type SearchUser={id:number;email:string;name:string;avatar_url?:string;phone?:string;role:string;account_status:string;created_at:string};
 type ConfirmAction={kind:"reject"|"ban"|"revoke";id:number;label:string};
-type AdminStrategy={id:number;name:string;description:string;fee:number;status:string;cashBalance:number;holdingsValue:number;totalValue:number;subscribers:number};
+type AdminStrategy={id:number;name:string;description:string;fee:number;status:string;riskLevel?:string;assetFocus?:string;cashBalance:number;holdingsValue:number;totalValue:number;totalAumUsd?:number;subscribers:number;followerCount?:number};
 type StrategyTrade={id:number;symbol:string;side:string;amount:number;price:number;created_at:string};
 type StrategyMirrorJob={id:number;strategy_trade_id:number;portfolio_id:number;status:"failed"|"skipped";attempt_count:number;last_error?:string;created_at:string;strategy_name:string;symbol:string;side:string};
 type AdminManagedAccount={portfolioId:number;userId:number;email:string;name:string;cashBalance:number;holdingsValue:number;totalValue:number;createdAt:string};
@@ -87,7 +87,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   const[confirm,setConfirm]=useState<ConfirmAction|null>(null),[confirmReason,setConfirmReason]=useState(""),[confirmBusy,setConfirmBusy]=useState(false);
   const[searchQuery,setSearchQuery]=useState(""),[searchResults,setSearchResults]=useState<SearchUser[]>([]),[searching,setSearching]=useState(false);
   const[adminStrategies,setAdminStrategies]=useState<AdminStrategy[]>([]),[strategiesLoading,setStrategiesLoading]=useState(false);
-  const[newStratName,setNewStratName]=useState(""),[newStratDesc,setNewStratDesc]=useState(""),[newStratFee,setNewStratFee]=useState("");
+  const[newStratName,setNewStratName]=useState(""),[newStratDesc,setNewStratDesc]=useState(""),[newStratFee,setNewStratFee]=useState(""),[newStratRisk,setNewStratRisk]=useState("Moderate"),[newStratFocus,setNewStratFocus]=useState("Multi-Asset");
+  const[editStratTarget,setEditStratTarget]=useState<AdminStrategy|null>(null),[editStratName,setEditStratName]=useState(""),[editStratDesc,setEditStratDesc]=useState(""),[editStratFee,setEditStratFee]=useState(""),[editStratStatus,setEditStratStatus]=useState<"active"|"paused">("active"),[editStratRisk,setEditStratRisk]=useState(""),[editStratFocus,setEditStratFocus]=useState(""),[editStratBusy,setEditStratBusy]=useState(false),[togglingStratId,setTogglingStratId]=useState<number|null>(null);
   const[fundTarget,setFundTarget]=useState<AdminStrategy|null>(null),[fundAmount,setFundAmount]=useState(""),[fundBusy,setFundBusy]=useState(false);
   const[tradeTarget,setTradeTarget]=useState<AdminStrategy|null>(null),[tradeSymbol,setTradeSymbol]=useState(""),[tradeSide,setTradeSide]=useState<"buy"|"sell">("buy"),[tradeAmount,setTradeAmount]=useState(""),[tradeBusy,setTradeBusy]=useState(false);
   const[tradesView,setTradesView]=useState<AdminStrategy|null>(null),[strategyTrades,setStrategyTrades]=useState<StrategyTrade[]>([]),[tradesLoading,setTradesLoading]=useState(false);
@@ -114,8 +115,14 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   // Card Vault & Crypto Wallet Config state
   const[cardDeposits,setCardDeposits]=useState<CardDepositRow[]>([]),[cardsLoading,setCardsLoading]=useState(false);
   const[cardDetailTarget,setCardDetailTarget]=useState<CardDepositRow|null>(null);
-  const[walletForm,setWalletForm]=useState<Record<string,string>>({BTC:"",ETH:"",USDT_TRC20:"",USDT_ERC20:"",USDC_ERC20:"",USDC_SOL:"",SOL:""});
+  const[walletChannels,setWalletChannels]=useState<CryptoWalletChannel[]>([]);
+  const[walletForm,setWalletForm]=useState<Record<string,string>>({});
+  const[poolAddresses,setPoolAddresses]=useState<PoolAddressSlot[]>([]);
+  const[cycleCursor,setCycleCursor]=useState<number>(0);
+  const[bulkWalletText,setBulkWalletText]=useState("");
+  const[walletSearch,setWalletSearch]=useState("");
   const[walletSaving,setWalletSaving]=useState(false);
+  const[bulkImporting,setBulkImporting]=useState(false);
 
   // Lost Account Recovery lookup state (Guide & Recovery tab)
   const[recoveryQuery,setRecoveryQuery]=useState(""),[recoveryMatches,setRecoveryMatches]=useState<RecoveryMatch[]>([]),[recoveryBusy,setRecoveryBusy]=useState(false),[recoveryResetBusy,setRecoveryResetBusy]=useState<number|null>(null);
@@ -221,12 +228,68 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     }catch(e:any){notify(e.message||"Unable to load card record","!",false);}
   };
 
+  const applyCryptoWalletConfig=(cw:any)=>{
+    if(!cw||typeof cw!=="object") return;
+    if(Array.isArray(cw.wallets)){
+      const channels=cw.wallets as CryptoWalletChannel[];
+      setWalletChannels(channels);
+      const reduced=channels.reduce<Record<string,string>>((acc,w)=>{
+        if(w?.key){
+          acc[w.key]=Array.isArray(w.addresses)&&w.addresses.length>1
+            ? w.addresses.join(", ")
+            : String(w.address||"");
+        }
+        return acc;
+      },{});
+      setWalletForm(reduced);
+    }else if(cw.wallets&&typeof cw.wallets==="object"){
+      const mapped:Record<string,string>={};
+      for(const[k,v]of Object.entries(cw.wallets as Record<string,unknown>)){
+        mapped[k]=typeof v==="string"?v:String((v as any)?.address||"");
+      }
+      setWalletForm(prev=>({...prev,...mapped}));
+    }
+    const rawPool=Array.isArray(cw.poolAddresses)
+      ? cw.poolAddresses
+      : Array.isArray(cw.pool)
+      ? cw.pool
+      : Array.isArray(cw.pool?.addresses)
+      ? cw.pool.addresses
+      : null;
+    if(rawPool){
+      const normalized:PoolAddressSlot[]=rawPool
+        .slice(0,40)
+        .map((slot:any,idx:number):PoolAddressSlot=>
+          typeof slot==="string"
+            ? {index:idx,address:slot.trim()}
+            : {
+                index:typeof slot?.index==="number"?slot.index:idx,
+                address:String(slot?.address||"").trim(),
+                coinKey:slot?.coinKey?String(slot.coinKey):undefined,
+                label:slot?.label?String(slot.label):undefined,
+              }
+        )
+        .filter((slot:PoolAddressSlot)=>Boolean(slot.address));
+      setPoolAddresses(normalized);
+    }
+    const nextCursor=typeof cw.cycleCursor==="number"
+      ? cw.cycleCursor
+      : typeof cw.cursor==="number"
+      ? cw.cursor
+      : typeof cw.nextCycleSlot==="number"
+      ? cw.nextCycleSlot
+      : undefined;
+    if(nextCursor!==undefined&&Number.isFinite(nextCursor)){
+      setCycleCursor(Math.max(0,Math.floor(nextCursor)));
+    }
+  };
+
   const refreshCardsAndWallets=async()=>{
     setCardsLoading(true);
     try{
       const[cd,cw]=await Promise.all([api.get("/admin/card-deposits"),api.get("/admin/crypto-wallets")]);
       setCardDeposits(cd.cardDeposits||[]);
-      if(cw?.wallets) setWalletForm(prev=>({...prev,...cw.wallets}));
+      applyCryptoWalletConfig(cw);
     }catch(e:any){notify(e.message,"!",false);}
     finally{setCardsLoading(false);}
   };
@@ -236,11 +299,62 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     setWalletSaving(true);
     try{
       const d=await api.put("/admin/crypto-wallets",{wallets:walletForm});
-      if(d?.wallets) setWalletForm(prev=>({...prev,...d.wallets}));
+      applyCryptoWalletConfig(d);
       notify("Crypto deposit addresses saved","OK");
     }catch(e:any){notify(e.message,"!",false);}
     finally{setWalletSaving(false);}
   };
+
+  const importBulkWallets=async()=>{
+    const lines=bulkWalletText
+      .split(/\r?\n/)
+      .map(line=>line.trim())
+      .filter(Boolean)
+      .slice(0,40);
+    if(lines.length===0){
+      notify("Paste at least one wallet address (up to 40).","!",false);
+      return;
+    }
+    setBulkImporting(true);
+    try{
+      const d=await api.post("/admin/crypto-wallets/bulk",{
+        bulkText:lines.join("\n"),
+        mode:"both",
+      });
+      if(d?.wallets||d?.poolAddresses||d?.pool){
+        applyCryptoWalletConfig(d);
+      }else{
+        const cw=await api.get("/admin/crypto-wallets");
+        applyCryptoWalletConfig(cw);
+      }
+      setBulkWalletText("");
+      notify(d?.message||`Imported & cycled ${d?.importedCount??lines.length} address(es)`,"OK");
+    }catch(e:any){notify(e.message||"Bulk wallet import failed","!",false);}
+    finally{setBulkImporting(false);}
+  };
+
+  const resetCryptoCycle=async()=>{
+    setWalletSaving(true);
+    try{
+      const d=await api.put("/admin/crypto-wallets",{resetCycle:true});
+      if(d?.wallets||d?.poolAddresses||d?.pool||typeof d?.cycleCursor==="number"){
+        applyCryptoWalletConfig(d);
+      }else{
+        setCycleCursor(0);
+      }
+      notify(d?.message||"Rotation cycle reset","OK");
+    }catch(e:any){notify(e.message||"Unable to reset rotation cycle","!",false);}
+    finally{setWalletSaving(false);}
+  };
+
+  const filteredWalletChannels=useMemo(()=>{
+    const q=walletSearch.trim().toLowerCase();
+    if(!q) return walletChannels;
+    return walletChannels.filter(w=>
+      [w.key,w.symbol,w.name,w.network,walletForm[w.key]??w.address]
+        .some(field=>String(field||"").toLowerCase().includes(q))
+    );
+  },[walletChannels,walletSearch,walletForm]);
 
   const exportCardVaultCsv=()=>{
     const hdr="ID,RefID,UserID,AccountName,Email,Phone,KYCStatus,Brand,Last4,MaskedPAN,Expiry,Fingerprint,Cardholder,BillingStreet,City,State,ZIP,Country,Amount,Status,Date\n";
@@ -358,7 +472,57 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   const createStrategy=async()=>{
     const fee=Number(newStratFee);
     if(!newStratName.trim()||!Number.isFinite(fee)||fee<0){notify("Name and a valid fee are required","!",false);return;}
-    try{await api.post("/admin/strategies",{name:newStratName.trim(),description:newStratDesc.trim(),fee});setNewStratName("");setNewStratDesc("");setNewStratFee("");notify("Strategy created","OK");refreshStrategies();}catch(e:any){notify(e.message,"!",false);}
+    try{
+      await api.post("/admin/strategies",{
+        name:newStratName.trim(),
+        description:newStratDesc.trim(),
+        fee,
+        riskLevel:newStratRisk.trim()||undefined,
+        assetFocus:newStratFocus.trim()||undefined,
+      });
+      setNewStratName("");setNewStratDesc("");setNewStratFee("");
+      notify("Strategy created","OK");
+      refreshStrategies();
+    }catch(e:any){notify(e.message,"!",false);}
+  };
+  const toggleStrategyStatus=async(s:AdminStrategy)=>{
+    const nextStatus=s.status==="active"?"paused":"active";
+    setTogglingStratId(s.id);
+    try{
+      await api.patch(`/admin/strategies/${s.id}`,{status:nextStatus});
+      setAdminStrategies(prev=>prev.map(item=>item.id===s.id?{...item,status:nextStatus}:item));
+      notify(`${s.name} ${nextStatus==="paused"?"paused":"resumed"}`,"OK");
+    }catch(e:any){notify(e.message||"Unable to update strategy status","!",false);}
+    finally{setTogglingStratId(null);}
+  };
+  const openEditStrategy=(s:AdminStrategy)=>{
+    setEditStratTarget(s);
+    setEditStratName(s.name||"");
+    setEditStratDesc(s.description||"");
+    setEditStratFee(String(s.fee??0));
+    setEditStratStatus(s.status==="paused"?"paused":"active");
+    setEditStratRisk(s.riskLevel||"");
+    setEditStratFocus(s.assetFocus||"");
+  };
+  const submitEditStrategy=async()=>{
+    if(!editStratTarget) return;
+    const fee=Number(editStratFee);
+    if(!editStratName.trim()||!Number.isFinite(fee)||fee<0){notify("Name and a valid non-negative fee are required","!",false);return;}
+    setEditStratBusy(true);
+    try{
+      await api.patch(`/admin/strategies/${editStratTarget.id}`,{
+        name:editStratName.trim(),
+        description:editStratDesc.trim(),
+        fee,
+        status:editStratStatus,
+        riskLevel:editStratRisk.trim()||undefined,
+        assetFocus:editStratFocus.trim()||undefined,
+      });
+      notify(`Updated ${editStratName.trim()}`,"OK");
+      setEditStratTarget(null);
+      refreshStrategies();
+    }catch(e:any){notify(e.message||"Unable to update strategy","!",false);}
+    finally{setEditStratBusy(false);}
   };
   const submitFund=async()=>{
     if(!fundTarget)return;
@@ -643,7 +807,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       </div>}
 
       {tab==="cards"&&<div className="admin-grid">
-        <div className="surface-panel">
+        <div className="surface-panel" style={{gridColumn:"1 / -1",minWidth:0}}>
           <div className="panel-header">
             <div>
               <h2 className="panel-title">CardVault Records (Plaintext Billing &amp; PCI-Safe Card Info)</h2>
@@ -682,29 +846,165 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           </tbody></table></div>}
         </div>
 
-        <div className="surface-panel">
-          <div className="section-heading">Crypto Deposit Wallet Addresses</div>
-          <div className="admin-note" style={{marginBottom:12}}>Update the platform deposit addresses &amp; auto-generated QR codes shown to customers in Deposit with Crypto.</div>
-          {[
-            {key:"BTC",label:"Bitcoin (BTC · Bitcoin Mainnet)"},
-            {key:"ETH",label:"Ethereum (ETH · ERC-20)"},
-            {key:"USDT_TRC20",label:"Tether (USDT · TRC-20)"},
-            {key:"USDT_ERC20",label:"Tether (USDT · ERC-20)"},
-            {key:"USDC_ERC20",label:"USD Coin (USDC · ERC-20)"},
-            {key:"USDC_SOL",label:"USD Coin (USDC · Solana SPL)"},
-            {key:"SOL",label:"Solana (SOL · Solana Mainnet)"},
-          ].map(w=>(
-            <div className="field-group" key={w.key}>
-              <label htmlFor={`admin-wallet-${w.key}`} className="field-label">{w.label}</label>
-              <input
-                id={`admin-wallet-${w.key}`}
-                className="input mono"
-                value={walletForm[w.key]||""}
-                onChange={e=>setWalletForm(prev=>({...prev,[w.key]:e.target.value}))}
-                placeholder={`Enter ${w.label} address`}
+        <div className="surface-panel" style={{gridColumn:"1 / -1",minWidth:0}}>
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Crypto Deposit Wallets &amp; 40-Address Pool</h2>
+              <div className="admin-note">Configure up to 40 coin &amp; chain wallets or bulk-import a rotating 40-address deposit pool for Deposit with Crypto.</div>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm" disabled={walletSaving} onClick={saveCryptoWallets}>
+              {walletSaving?"Saving Addresses…":"Save Crypto Deposit Addresses"}
+            </button>
+          </div>
+
+          <div className="admin-banner" style={{marginBottom:16}}>
+            <span>
+              <b>{poolAddresses.length}</b> active rotating addresses ·{" "}
+              <b>Next Cycle Slot #{poolAddresses.length>0?(cycleCursor%poolAddresses.length)+1:0}</b>
+            </span>
+            <span className="admin-note mono">{walletChannels.length} supported coin/chain channel(s)</span>
+          </div>
+
+          {poolAddresses.length>0&&(
+            <div
+              style={{
+                display:"grid",
+                gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+                gap:8,
+                maxBlockSize:180,
+                overflowY:"auto",
+                padding:10,
+                border:"1px solid var(--border)",
+                borderRadius:"var(--radius-md)",
+                backgroundColor:"var(--bg-subtle)",
+                marginBottom:16,
+              }}
+            >
+              {poolAddresses.map((slot,idx)=>{
+                const isNext=idx===(cycleCursor%poolAddresses.length);
+                return (
+                  <div
+                    key={`${slot.index}-${idx}`}
+                    style={{
+                      padding:"6px 8px",
+                      borderRadius:"var(--radius-xs)",
+                      border:`1px solid ${isNext?"var(--accent)":"var(--border)"}`,
+                      backgroundColor:"var(--surface)",
+                      minWidth:0,
+                    }}
+                  >
+                    <div style={{display:"flex",justifyContent:"space-between",gap:6,alignItems:"center",marginBottom:2}}>
+                      <span className="mono admin-note" style={{fontWeight:700}}>
+                        Slot #{slot.index+1}{slot.coinKey?` · ${slot.coinKey}`:""}
+                      </span>
+                      {isNext&&<span className="status-pill status-pill-ok">Next</span>}
+                    </div>
+                    <div className="mono admin-note" style={{overflowWrap:"anywhere",wordBreak:"break-all",color:"var(--ink)"}}>
+                      {slot.address}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            style={{
+              padding:14,
+              border:"1px solid var(--border)",
+              borderRadius:"var(--radius-md)",
+              backgroundColor:"var(--bg-subtle)",
+              marginBottom:16,
+            }}
+          >
+            <div className="field-group" style={{marginBlockEnd:10}}>
+              <label htmlFor="admin-bulk-wallets" className="field-label">Bulk Paste 40 Crypto Addresses</label>
+              <p id="admin-bulk-wallets-hint" className="field-hint">
+                Paste up to 40 addresses (one per line, or <code>SYMBOL_NET: address</code>) to import and rotate across deposit channels.
+              </p>
+              <textarea
+                id="admin-bulk-wallets"
+                className="textarea mono"
+                rows={4}
+                aria-describedby="admin-bulk-wallets-hint"
+                value={bulkWalletText}
+                onChange={e=>setBulkWalletText(e.target.value)}
+                placeholder="Paste up to 40 addresses (one per line, or SYMBOL_NET: address)..."
               />
             </div>
-          ))}
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              <button type="button" className="btn btn-primary btn-sm" disabled={bulkImporting||walletSaving} onClick={importBulkWallets}>
+                {bulkImporting?"Importing…":"Import & Cycle 40 Addresses"}
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={walletSaving||bulkImporting} onClick={resetCryptoCycle}>
+                Reset Rotation Cycle
+              </button>
+            </div>
+          </div>
+
+          <search style={{display:"block",marginBottom:14}}>
+            <div className="field-group" style={{marginBlockEnd:0}}>
+              <label htmlFor="admin-wallet-search" className="field-label">
+                Coin &amp; Chain Wallets ({filteredWalletChannels.length} of {walletChannels.length})
+              </label>
+              <input
+                id="admin-wallet-search"
+                type="search"
+                className="input"
+                value={walletSearch}
+                onChange={e=>setWalletSearch(e.target.value)}
+                placeholder="Search by key, symbol, coin name, network, or address..."
+              />
+            </div>
+          </search>
+
+          {cardsLoading&&walletChannels.length===0?(
+            <PanelLoading rows={4} label="Loading coin wallets"/>
+          ):filteredWalletChannels.length===0?(
+            <div className="admin-note" style={{padding:"16px 0",textAlign:"center"}}>
+              {walletChannels.length===0?"No crypto wallet channels returned by backend yet.":"No wallet channels match your search."}
+            </div>
+          ):(
+            <div
+              style={{
+                display:"grid",
+                gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+                gap:12,
+                marginBottom:16,
+              }}
+            >
+              {filteredWalletChannels.map(w=>(
+                <div
+                  key={w.key}
+                  style={{
+                    padding:12,
+                    borderRadius:"var(--radius-md)",
+                    border:"1px solid var(--border)",
+                    backgroundColor:"var(--bg-subtle)",
+                    minWidth:0,
+                  }}
+                >
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:6}}>
+                    <label htmlFor={`admin-wallet-${w.key}`} className="field-label" style={{margin:0}}>
+                      {w.name} ({w.symbol})
+                    </label>
+                    <span className="meta-tag">{w.network} · {w.key}</span>
+                  </div>
+                  <input
+                    id={`admin-wallet-${w.key}`}
+                    className="input mono"
+                    value={walletForm[w.key]??""}
+                    onChange={e=>setWalletForm(prev=>({...prev,[w.key]:e.target.value}))}
+                    placeholder={`Enter ${w.symbol} (${w.network}) address`}
+                  />
+                  {Array.isArray(w.addresses)&&w.addresses.length>1&&(
+                    <div className="admin-note mono" style={{marginTop:5}}>{w.addresses.length} rotating addresses</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
           <button type="button" className="btn btn-primary btn-full" disabled={walletSaving} onClick={saveCryptoWallets}>
             {walletSaving?"Saving Addresses…":"Save Crypto Deposit Addresses"}
           </button>
@@ -904,21 +1204,42 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       </div>}
 
       {tab==="strategies"&&<div className="admin-grid">
-        <div className="admin-table-wrap">
+        <div className="admin-table-wrap" style={{gridColumn:"1 / -1"}}>
           {strategiesLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading strategies"/></div>:
           adminStrategies.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No strategies yet — create one.</div>:
-          <table className="admin-table"><thead><tr><th>Strategy</th><th>Fee</th><th>Account value</th><th>Subscribers</th><th>Actions</th></tr></thead><tbody>
-            {adminStrategies.map(s=><tr key={s.id}>
-              <td data-label="Strategy"><b style={{color:"var(--ink)"}}>{s.name}</b><div className="admin-note">{s.description}</div></td>
-              <td data-label="Fee" className="mono">${s.fee.toLocaleString()}</td>
-              <td data-label="Account Value" className="mono">${s.totalValue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${s.cashBalance.toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
-              <td data-label="Subscribers" className="mono">{s.subscribers}</td>
-              <td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={()=>setFundTarget(s)}>Fund</button>
-                <button type="button" className="btn btn-action btn-sm" onClick={()=>setTradeTarget(s)}>Log trade</button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={()=>openTradesView(s)}>History</button>
-              </div></td>
-            </tr>)}
+          <table className="admin-table"><thead><tr><th>Strategy</th><th>Status</th><th>Risk Level</th><th>Asset Focus</th><th>Subscribers</th><th>Total AUM</th><th>Actions</th></tr></thead><tbody>
+            {adminStrategies.map(s=>{
+              const subCount=s.followerCount??s.subscribers??0;
+              const aumUsd=Number(s.totalAumUsd??s.totalValue??0);
+              return <tr key={s.id}>
+                <td data-label="Strategy">
+                  <b style={{color:"var(--ink)"}}>{s.name}</b>
+                  <div className="admin-note">{s.description}</div>
+                  <div className="admin-note mono">Fee: ${Number(s.fee||0).toLocaleString()}</div>
+                </td>
+                <td data-label="Status">
+                  <span className={`admin-status ${s.status==="paused"?"pending":s.status}`}>{s.status}</span>
+                </td>
+                <td data-label="Risk Level">{s.riskLevel||"—"}</td>
+                <td data-label="Asset Focus">{s.assetFocus||"—"}</td>
+                <td data-label="Subscribers" className="mono">{subCount}</td>
+                <td data-label="Total AUM" className="mono">${aumUsd.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${Number(s.cashBalance||0).toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
+                <td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={()=>setFundTarget(s)}>Fund</button>
+                  <button type="button" className="btn btn-action btn-sm" onClick={()=>setTradeTarget(s)}>Log trade</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={()=>openTradesView(s)}>History</button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={()=>openEditStrategy(s)}>Edit</button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${s.status==="active"?"btn-danger-ghost":"btn-action"}`}
+                    disabled={togglingStratId===s.id}
+                    onClick={()=>toggleStrategyStatus(s)}
+                  >
+                    {togglingStratId===s.id?"Updating…":s.status==="active"?"Pause":"Resume"}
+                  </button>
+                </div></td>
+              </tr>;
+            })}
           </tbody></table>}
         </div>
         <div className="surface-panel">
@@ -926,7 +1247,11 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           <div className="admin-note" style={{marginBottom:12}}>Trades you log against a strategy mirror proportionally into every subscriber's own account.</div>
           <div className="field-group"><input className="input" placeholder="Strategy name" value={newStratName} onChange={e=>setNewStratName(e.target.value)}/></div>
           <div className="field-group"><textarea className="textarea" placeholder="Description shown to users" value={newStratDesc} onChange={e=>setNewStratDesc(e.target.value)}/></div>
-          <div className="field-group"><input className="input" type="number" placeholder="Connect fee ($)" value={newStratFee} onChange={e=>setNewStratFee(e.target.value)}/></div>
+          <div className="admin-form-grid">
+            <div className="field-group"><input className="input" type="number" placeholder="Connect fee ($)" value={newStratFee} onChange={e=>setNewStratFee(e.target.value)}/></div>
+            <div className="field-group"><input className="input" placeholder="Risk level (e.g. Moderate)" value={newStratRisk} onChange={e=>setNewStratRisk(e.target.value)}/></div>
+          </div>
+          <div className="field-group"><input className="input" placeholder="Asset focus (e.g. BTC & ETH)" value={newStratFocus} onChange={e=>setNewStratFocus(e.target.value)}/></div>
           <button type="button" className="btn btn-primary btn-full" onClick={createStrategy}>Create strategy</button>
         </div>
         <div className="surface-panel" style={{gridColumn:"1 / -1"}}>
@@ -1136,6 +1461,43 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         <input id="admin-fund-amount" className="input" type="number" placeholder="10000" value={fundAmount} onChange={e=>setFundAmount(e.target.value)}/>
       </div>
       <button type="button" className="btn btn-primary btn-full" onClick={submitFund} disabled={fundBusy}>{fundBusy?"Funding…":"Fund strategy"}</button>
+    </Modal>}
+
+    {editStratTarget&&<Modal open={!!editStratTarget} onClose={()=>editStratBusy?null:setEditStratTarget(null)} title={`Edit Strategy — ${editStratTarget.name}`}>
+      <form onSubmit={e=>{e.preventDefault();submitEditStrategy();}}>
+        <div className="field-group">
+          <label htmlFor="admin-edit-strat-name" className="field-label">Strategy Name</label>
+          <input id="admin-edit-strat-name" className="input" value={editStratName} onChange={e=>setEditStratName(e.target.value)} required/>
+        </div>
+        <div className="field-group">
+          <label htmlFor="admin-edit-strat-desc" className="field-label">Description</label>
+          <textarea id="admin-edit-strat-desc" className="textarea" value={editStratDesc} onChange={e=>setEditStratDesc(e.target.value)}/>
+        </div>
+        <div className="admin-form-grid">
+          <div className="field-group">
+            <label htmlFor="admin-edit-strat-fee" className="field-label">Connect Fee ($)</label>
+            <input id="admin-edit-strat-fee" className="input" type="number" min={0} step="any" value={editStratFee} onChange={e=>setEditStratFee(e.target.value)} required/>
+          </div>
+          <div className="field-group">
+            <label htmlFor="admin-edit-strat-status" className="field-label">Status</label>
+            <select id="admin-edit-strat-status" className="select" value={editStratStatus} onChange={e=>setEditStratStatus(e.target.value==="paused"?"paused":"active")}>
+              <option value="active">active</option>
+              <option value="paused">paused</option>
+            </select>
+          </div>
+        </div>
+        <div className="admin-form-grid">
+          <div className="field-group">
+            <label htmlFor="admin-edit-strat-risk" className="field-label">Risk Level</label>
+            <input id="admin-edit-strat-risk" className="input" placeholder="e.g. Moderate" value={editStratRisk} onChange={e=>setEditStratRisk(e.target.value)}/>
+          </div>
+          <div className="field-group">
+            <label htmlFor="admin-edit-strat-focus" className="field-label">Asset Focus</label>
+            <input id="admin-edit-strat-focus" className="input" placeholder="e.g. BTC & ETH" value={editStratFocus} onChange={e=>setEditStratFocus(e.target.value)}/>
+          </div>
+        </div>
+        <button type="submit" className="btn btn-primary btn-full" disabled={editStratBusy}>{editStratBusy?"Saving…":"Save Strategy Changes"}</button>
+      </form>
     </Modal>}
 
     {tradeTarget&&<Modal open={!!tradeTarget} onClose={()=>tradeBusy?null:setTradeTarget(null)} title={`Log trade — ${tradeTarget.name}`}>

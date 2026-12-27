@@ -64,13 +64,15 @@ function clientBaseUrl() {
 async function issueEmailVerification(user, req) {
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
+  const verifyCode = String(crypto.randomInt(100000, 1000000));
+  const codeHash = hashToken(verifyCode);
   await execute("DELETE FROM email_verification_tokens WHERE user_id = ? AND used_at IS NULL", [user.id]);
   await execute(
-    "INSERT INTO email_verification_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', ?))",
-    [user.id, tokenHash, `+${EMAIL_VERIFY_TTL_MINUTES} minutes`]
+    "INSERT INTO email_verification_tokens (user_id, token_hash, code_hash, expires_at) VALUES (?, ?, ?, datetime('now', ?))",
+    [user.id, tokenHash, codeHash, `+${EMAIL_VERIFY_TTL_MINUTES} minutes`]
   );
   const verifyUrl = `${apiBaseUrl(req)}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
-  return sendVerificationEmail({ to: user.email, name: user.name, verifyUrl });
+  return sendVerificationEmail({ to: user.email, name: user.name, verifyUrl, verifyCode });
 }
 
 async function maybeSendNewDeviceEmail(user, req, wasTrusted) {
@@ -308,6 +310,58 @@ router.get("/verify-email", async (req, res) => {
   }
 });
 
+router.post("/verify-email-code", async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const code = String(req.body?.code || "").trim();
+    if (!email || !/^\d{6}$/.test(code)) {
+      return res.status(400).json({ error: "A valid email and 6-digit verification code are required." });
+    }
+
+    const [ipLimit, emailLimit] = await Promise.all([
+      recordRate("email_verify_code", `ip:${req.ip}`, { max: 10, windowMinutes: 15 }),
+      recordRate("email_verify_code", `email:${email}`, { max: 8, windowMinutes: 15 }),
+    ]);
+    if (!ipLimit.allowed || !emailLimit.allowed) {
+      return res.status(429).json({ error: "Too many verification attempts. Please try again later." });
+    }
+
+    const user = await queryOne("SELECT id, email_verified FROM users WHERE email = ?", [email]);
+    if (!user) {
+      return res.status(400).json({ error: "Invalid or expired verification code." });
+    }
+    if (user.email_verified) {
+      return res.json({ verified: true, message: "Email is already verified. You can now sign in." });
+    }
+
+    const codeHash = hashToken(code);
+    const row = await queryOne(
+      "SELECT id, user_id FROM email_verification_tokens WHERE user_id = ? AND code_hash = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY id DESC LIMIT 1",
+      [user.id, codeHash]
+    );
+    if (!row) {
+      return res.status(400).json({ error: "Invalid or expired verification code." });
+    }
+
+    const used = await execute(
+      "UPDATE email_verification_tokens SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL AND expires_at > datetime('now')",
+      [row.id]
+    );
+    if (used.rowsAffected !== 1) {
+      return res.status(400).json({ error: "Invalid or expired verification code." });
+    }
+
+    await execute(
+      "UPDATE users SET email_verified = 1, email_verified_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+      [row.user_id]
+    );
+    await logSecurityEvent("EMAIL_VERIFIED", { userId: row.user_id, ip: req.ip, metadata: { method: "code" } });
+    res.json({ verified: true, message: "Email verified. You can now sign in." });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 const PASSWORD_RESET_TTL_MINUTES = parseInt(process.env.PASSWORD_RESET_TTL_MINUTES || "30", 10);
 
 // ── Forgot password ──────────────────────────────────────────────────────────
@@ -448,38 +502,39 @@ router.post("/register", async (req, res) => {
     const normalizedPhone = normalizeToE164(phone);
     if (!normalizedPhone) return res.status(400).json({ error: "Please enter a valid phone number." });
 
-    // Signup rate limiting — separate IP and email limits, checked BEFORE
-    // Turnstile so a flooded IP/email gets a cheap 429 without spending a
-    // Cloudflare verification call on a request we're going to reject anyway.
-    const ipLimit    = await recordRate("signup", `ip:${req.ip}`, { max: 5, windowMinutes: 30 });
-    const emailLimit = await recordRate("signup", `email:${email}`, { max: 5, windowMinutes: 30 });
+    // Signup rate limiting + independent local lookups run in parallel BEFORE
+    // Turnstile & bcrypt so flooded/disposable requests get rejected fast.
+    const phoneTokenHash = hashToken(String(phoneVerificationToken));
+    const [ipLimit, emailLimit, disposable, exists, phoneToken] = await Promise.all([
+      recordRate("signup", `ip:${req.ip}`, { max: 5, windowMinutes: 30 }),
+      recordRate("signup", `email:${email}`, { max: 5, windowMinutes: 30 }),
+      isDisposableEmail(email),
+      queryOne("SELECT id FROM users WHERE email = ?", [email]),
+      queryOne(
+        "SELECT id FROM signup_phone_tokens WHERE token_hash = ? AND phone = ? AND used_at IS NULL AND expires_at > datetime('now')",
+        [phoneTokenHash, normalizedPhone]
+      ),
+    ]);
     if (!ipLimit.allowed || !emailLimit.allowed) {
       await logSecurityEvent("SIGNUP_BLOCKED", { ip: req.ip, metadata: { reason: "rate_limit", email } });
       return res.status(429).json({ error: "Too many signup attempts. Please try again later." });
     }
 
-    if (await isDisposableEmail(email)) {
+    if (disposable) {
       await logSecurityEvent("SIGNUP_BLOCKED", { ip: req.ip, metadata: { reason: "disposable_email", email } });
       return res.status(400).json({ error: "Please use a permanent email address." });
     }
 
-    // Turnstile — required on every signup, no progressive exception (unlike
-    // login, there's no "trusted returning account" concept for a brand new
-    // signup, so there's nothing to condition it on).
-    const turnstileResult = await verifyTurnstileToken(turnstileToken, req.ip);
+    // Turnstile & risk check run concurrently after cheap local rate/disposable checks.
+    const [turnstileResult, signupRisk] = await Promise.all([
+      verifyTurnstileToken(turnstileToken, req.ip),
+      assessSignupRisk({ ip: req.ip }),
+    ]);
     if (!turnstileResult.success) {
       await logSecurityEvent("TURNSTILE_FAILED", { ip: req.ip, metadata: { route: "/register", reason: turnstileResult.reason } });
       return res.status(400).json({ error: "Verification failed — please try again.", code: "TURNSTILE_REQUIRED" });
     }
 
-    // Risk engine — HIGH signup risk (e.g. many signups from this IP in a
-    // short window, on top of repeated Turnstile failures) gets rejected
-    // outright, matching the security architecture's "High Risk -> Reject
-    // / manual review." MEDIUM isn't blocked here — Turnstile is already
-    // mandatory for every signup regardless, so there's nothing further to
-    // step up to short of rejecting, which per the doc should stay
-    // reserved for HIGH to avoid blocking legitimate signups.
-    const signupRisk = await assessSignupRisk({ ip: req.ip });
     await logSecurityEvent("RISK_ASSESSED", { ip: req.ip, metadata: { context: "signup", score: signupRisk.score, level: signupRisk.level, reasons: signupRisk.reasons, email } });
     if (signupRisk.level === "HIGH") {
       await logSecurityEvent("SIGNUP_BLOCKED", { ip: req.ip, metadata: { reason: "risk_high", email } });
@@ -492,14 +547,8 @@ router.post("/register", async (req, res) => {
       if (age < 18) return res.status(400).json({ error: "You must be 18 or older to register" });
     }
 
-    const exists = await queryOne("SELECT id FROM users WHERE email = ?", [email]);
     if (exists) return res.status(409).json({ error: "Email already registered, Log in to continue" });
 
-    const phoneTokenHash = hashToken(String(phoneVerificationToken));
-    const phoneToken = await queryOne(
-      "SELECT id FROM signup_phone_tokens WHERE token_hash = ? AND phone = ? AND used_at IS NULL AND expires_at > datetime('now')",
-      [phoneTokenHash, normalizedPhone]
-    );
     if (!phoneToken) return res.status(400).json({ error: "Phone verification expired. Please verify your phone again." });
     const consumedPhoneToken = await execute(
       "UPDATE signup_phone_tokens SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL AND expires_at > datetime('now')",
@@ -622,7 +671,7 @@ router.post("/login", async (req, res) => {
     }
     if (!user.email_verified) {
       await logSecurityEvent("LOGIN_BLOCKED", { userId: user.id, ip: req.ip, metadata: { reason: "email_unverified" } });
-      return res.status(403).json({ error: "Please verify your email before signing in.", code: "EMAIL_VERIFICATION_REQUIRED" });
+      return res.status(403).json({ error: "Please verify your email before signing in.", code: "EMAIL_VERIFICATION_REQUIRED", email });
     }
 
     if (!deviceTrusted) await logSecurityEvent("NEW_DEVICE_LOGIN", { userId: user.id, ip: req.ip, metadata: { device: parseDevice(req.headers["user-agent"]) } });
@@ -1075,7 +1124,7 @@ router.patch("/password", authenticate, async (req, res) => {
 
     const user = await queryOne("SELECT * FROM users WHERE id = ?", [req.user.id]);
     if (!user.password_hash)
-      return res.status(400).json({ error: "Account uses Google login — no password set" });
+      return res.status(400).json({ error: "Account uses external sign-in — no password set" });
 
     const valid = await bcrypt.compare(currentPassword, user.password_hash);
     if (!valid) return res.status(401).json({ error: "Current password is incorrect" });
@@ -1159,7 +1208,7 @@ router.post("/2fa/disable", authenticate, async (req, res) => {
     const { password, code } = req.body;
     const user = await queryOne("SELECT * FROM users WHERE id = ?", [req.user.id]);
     if (!user.totp_enabled) return res.status(400).json({ error: "2FA is not enabled" });
-    if (!user.password_hash) return res.status(400).json({ error: "Account uses Google login — no password set" });
+    if (!user.password_hash) return res.status(400).json({ error: "Account uses external sign-in — no password set" });
 
     const validPassword = password && await bcrypt.compare(password, user.password_hash);
     if (!validPassword) return res.status(401).json({ error: "Incorrect password" });

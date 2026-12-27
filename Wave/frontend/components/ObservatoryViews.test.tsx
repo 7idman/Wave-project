@@ -36,6 +36,7 @@ import { ReferralsPage } from "../pages/ReferralsPage";
 import { AssetIcon, CoinIcon } from "./PlatformPrimitives";
 import { LiveTickerStrip } from "./LiveTickerStrip";
 import { buildHonestChart } from "../utils/charts";
+import { fetchLiveCoinMetrics, fetchLiveFxRates } from "../data/market";
 import { formatAdaptiveCurrency, getMetricScale } from "../utils/metrics";
 
 afterEach(cleanup);
@@ -417,5 +418,163 @@ describe("Wave Observatory Redesigned Views", () => {
 
     expect(screen.getByText("Ready to fund")).toBeTruthy();
     expect(screen.getByText("Cash-only ledger")).toBeTruthy();
+  });
+
+  it("renders email verification code UI and resend action cleanly on Sign-In and Sign-Up", () => {
+    const onVerifyEmailCode = vi.fn();
+    const onResendVerificationEmail = vi.fn();
+    const setVerifyEmailCodeStr = vi.fn();
+
+    const sharedAuthProps = {
+      onChangeRoute: vi.fn(),
+      theme: "Light" as const,
+      onCycleTheme: vi.fn(),
+      email: "trader@wave.test",
+      setEmail: vi.fn(),
+      pw: "",
+      setPw: vi.fn(),
+      loginErr: "Please verify your email before signing in.",
+      setLoginErr: vi.fn(),
+      authNotice: "",
+      loading: false,
+      loginTurnstileRequired: false,
+      setLoginTurnstileToken: vi.fn(),
+      loginTurnstileKey: 0,
+      showResendVerification: true,
+      resendBusy: false,
+      onResendVerificationEmail,
+      onSubmitLogin: vi.fn(),
+      onOAuthClick: vi.fn(),
+      pending2FAToken: null,
+      pendingRiskOtpToken: null,
+      pendingMfaToken: null,
+      pendingMfaFactors: [],
+      pendingMfaPhoneRecommended: false,
+      twoFACode: "",
+      setTwoFACode: vi.fn(),
+      mfaEmailCode: "",
+      setMfaEmailCode: vi.fn(),
+      mfaResendBusy: false,
+      onResendMfaCode: vi.fn(),
+      onSubmitTwoFA: vi.fn(),
+      onSubmitMfa: vi.fn(),
+      onCancelChallenge: vi.fn(),
+      showForgotPw: false,
+      setShowForgotPw: vi.fn(),
+      forgotPwEmail: "",
+      setForgotPwEmail: vi.fn(),
+      forgotPwSent: false,
+      forgotPwBusy: false,
+      onSubmitForgotPw: vi.fn(),
+      resetPwToken: "",
+      resetPwNew: "",
+      setResetPwNew: vi.fn(),
+      resetPwConfirm: "",
+      setResetPwConfirm: vi.fn(),
+      resetPwBusy: false,
+      resetPwErr: "",
+      resetPwDone: false,
+      onSubmitResetPw: vi.fn(),
+      onClearResetPw: vi.fn(),
+      phoneCountries: [{ code: "US", name: "United States", dial: "+1" }],
+      regFirstName: "",
+      setRegFirstName: vi.fn(),
+      regLastName: "",
+      setRegLastName: vi.fn(),
+      regEmail: "new@wave.test",
+      setRegEmail: vi.fn(),
+      regPw: "Abcdefg1",
+      setRegPw: vi.fn(),
+      regPw2: "Abcdefg1",
+      setRegPw2: vi.fn(),
+      regDob: "",
+      setRegDob: vi.fn(),
+      regCountry: "United States",
+      setRegCountry: vi.fn(),
+      regPhoneCountry: "US",
+      setRegPhoneCountry: vi.fn(),
+      regPhone: "5550109988",
+      setRegPhone: vi.fn(),
+      regPhoneCode: "",
+      setRegPhoneCode: vi.fn(),
+      regPhoneChannel: "sms" as const,
+      setRegPhoneChannel: vi.fn(),
+      regPhoneCodeSent: true,
+      regPhoneToken: "",
+      regVerifiedPhone: "",
+      phoneVerifyBusy: false,
+      onSendSignupPhoneCode: vi.fn(),
+      onVerifySignupPhoneCode: vi.fn(),
+      emailVerifyPending: true,
+      verifyEmailCodeStr: "654321",
+      setVerifyEmailCodeStr,
+      verifyEmailLoading: false,
+      onVerifyEmailCode,
+      regAgree: false,
+      setRegAgree: vi.fn(),
+      regReferralCode: "",
+      setRegReferralCode: vi.fn(),
+      setRegTurnstileToken: vi.fn(),
+      regTurnstileKey: 0,
+      onSubmitRegister: vi.fn(),
+    };
+
+    const { rerender } = render(<AuthViews routeView="signin" {...sharedAuthProps} />);
+    expect(screen.getByRole("heading", { name: /Verify your email/i })).toBeTruthy();
+    const emailOtpInput = screen.getByLabelText(/6-Digit Email Code/i) as HTMLInputElement;
+    expect(emailOtpInput.value).toBe("654321");
+
+    fireEvent.click(screen.getByRole("button", { name: /Verify Email Code/i }));
+    expect(onVerifyEmailCode).toHaveBeenCalledWith("trader@wave.test");
+
+    fireEvent.click(screen.getByRole("button", { name: /Resend verification email/i }));
+    expect(onResendVerificationEmail).toHaveBeenCalledTimes(1);
+
+    rerender(<AuthViews routeView="signup" {...sharedAuthProps} />);
+    expect(screen.getByLabelText(/Phone Verification Code/i)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Verify your email/i })).toBeTruthy();
+  });
+
+  it("queries Wave anonymous backend endpoints for live metrics and FX rates without direct third-party leaks", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/prices/live-metrics")) {
+        return new Response(
+          JSON.stringify({
+            BTC: { marketCap: 1.9e12, volume24h: 4.5e10, circulatingSupply: 19.7e6, rank: 1, ath: 108000 },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/prices/fx")) {
+        return new Response(JSON.stringify({ base: "USD", rates: { USD: 1, EUR: 0.92, GBP: 0.79, NGN: 1580 } }), {
+          status: 200,
+        });
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    try {
+      const metrics = await fetchLiveCoinMetrics();
+      const fx = await fetchLiveFxRates();
+
+      expect(fetchSpy).toHaveBeenCalledWith("/api/prices/live-metrics", expect.any(Object));
+      expect(fetchSpy).toHaveBeenCalledWith("/api/prices/fx", expect.any(Object));
+      for (const call of fetchSpy.mock.calls) {
+        const url = String(call[0]);
+        expect(url).not.toContain("coingecko.com");
+        expect(url).not.toContain("open.er-api.com");
+      }
+      expect(metrics.BTC).toEqual({
+        cap: "$1.90T",
+        vol: "$45.00B",
+        supply: "19.7M",
+        rank: "#1",
+        ath: "$108,000",
+      });
+      expect(fx).toEqual({ USD: 1, EUR: 0.92, GBP: 0.79, NGN: 1580 });
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

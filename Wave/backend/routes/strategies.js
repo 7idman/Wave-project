@@ -1,12 +1,14 @@
 /**
  * routes/strategies.js
- * GET  /api/strategies               — list active strategies users can copy
- * POST /api/strategies/:id/subscribe — connect to a strategy (real money, real portfolio)
+ * GET   /api/strategies                      — list active strategies with DB-derived metrics
+ * GET   /api/strategies/my                   — subscriber's copier portfolios & mirror settings
+ * PATCH /api/strategies/copiers/:portfolioId — update pause/ratio/SL/TP mirror settings
+ * POST  /api/strategies/:id/subscribe        — connect to a strategy (real money, real portfolio)
  */
 
 const router = require("express").Router();
 const crypto = require("crypto");
-const { queryOne, queryAll, withTransaction } = require("../db");
+const { queryOne, queryAll, execute, withTransaction } = require("../db");
 const { valuePortfolio } = require("../services/portfolioValuation");
 const { dollarsFromCents } = require("../utils/money");
 const { requireKycVerified } = require("../middleware/kyc");
@@ -15,12 +17,159 @@ function generateReferenceId() {
   return "TRF-" + crypto.randomBytes(6).toString("hex").toUpperCase();
 }
 
+function computeStrategyMetrics(tradesAsc, priceMap) {
+  const positions = new Map();
+  let evaluatedOutcomes = 0;
+  let wins = 0;
+
+  const thirtyDaysCutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  let recentInvested = 0;
+  let recentRealizedOrMarked = 0;
+  const recentHoldings = new Map();
+
+  for (const t of tradesAsc) {
+    const qty = Number(t.amount || 0);
+    const price = Number(t.price || 0);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) continue;
+
+    const currentPrice = Number(priceMap[t.symbol] ?? price);
+    const pos = positions.get(t.symbol) || { qty: 0, cost: 0 };
+    const tradeMs = Date.parse(String(t.created_at || "").replace(" ", "T") + "Z");
+    const isWithin30d = Number.isFinite(tradeMs) && tradeMs >= thirtyDaysCutoffMs;
+
+    if (t.side === "buy") {
+      pos.qty += qty;
+      pos.cost += qty * price;
+      positions.set(t.symbol, pos);
+      if (isWithin30d) {
+        recentInvested += qty * price;
+        recentHoldings.set(t.symbol, (recentHoldings.get(t.symbol) || 0) + qty);
+      }
+    } else if (t.side === "sell") {
+      if (pos.qty > 0) {
+        const avgEntry = pos.cost / pos.qty;
+        evaluatedOutcomes += 1;
+        if (price > avgEntry) wins += 1;
+        const closedQty = Math.min(qty, pos.qty);
+        pos.qty -= closedQty;
+        pos.cost = Math.max(0, pos.cost - closedQty * avgEntry);
+        positions.set(t.symbol, pos);
+      }
+      if (isWithin30d) {
+        recentRealizedOrMarked += qty * price;
+        const prevRecent = recentHoldings.get(t.symbol) || 0;
+        recentHoldings.set(t.symbol, Math.max(0, prevRecent - qty));
+      }
+    }
+
+    // Track unrealized buy mark-to-market when no sells occurred yet for that leg
+    if (t.side === "buy" && currentPrice !== price && tradesAsc.every(other => other.side !== "sell" || other.symbol !== t.symbol)) {
+      evaluatedOutcomes += 1;
+      if (currentPrice > price) wins += 1;
+    }
+  }
+
+  for (const [sym, remQty] of recentHoldings.entries()) {
+    if (remQty > 0) {
+      const mark = Number(priceMap[sym] || 0);
+      recentRealizedOrMarked += remQty * mark;
+    }
+  }
+
+  const winRate = evaluatedOutcomes > 0 ? Number(((wins / evaluatedOutcomes) * 100).toFixed(1)) : 0;
+  const roi30d = recentInvested > 0
+    ? Number((((recentRealizedOrMarked - recentInvested) / recentInvested) * 100).toFixed(2))
+    : 0;
+
+  return { winRate, roi30d };
+}
+
 router.get("/", async (req, res) => {
   try {
     const strategies = await queryAll(
-      "SELECT id, name, description, fee, status FROM strategies WHERE status = 'active' ORDER BY id"
+      "SELECT id, name, description, fee, status, risk_level, asset_focus FROM strategies WHERE status = 'active' ORDER BY id"
     );
-    res.json({ strategies });
+    if (!strategies.length) return res.json({ strategies: [] });
+
+    const strategyIds = strategies.map(s => s.id);
+    const placeholders = strategyIds.map(() => "?").join(",");
+
+    const [followerRows, holdingsRows, tradeRows, priceRows] = await Promise.all([
+      queryAll(
+        `SELECT strategy_id,
+                COUNT(*) AS follower_count,
+                COALESCE(SUM(cash_balance_cents), 0) AS cash_cents
+         FROM portfolios
+         WHERE type = 'copier' AND strategy_id IN (${placeholders})
+         GROUP BY strategy_id`,
+        strategyIds
+      ),
+      queryAll(
+        `SELECT p.strategy_id,
+                COALESCE(SUM(ph.amount * COALESCE(pc.price, 0)), 0) AS holdings_usd
+         FROM portfolios p
+         JOIN portfolio_holdings ph ON ph.portfolio_id = p.id
+         LEFT JOIN price_cache pc ON pc.symbol = ph.symbol
+         WHERE p.type = 'copier' AND p.strategy_id IN (${placeholders}) AND ph.amount > 0
+         GROUP BY p.strategy_id`,
+        strategyIds
+      ),
+      queryAll(
+        `SELECT id, strategy_id, symbol, side, amount, price, created_at
+         FROM strategy_trades
+         WHERE strategy_id IN (${placeholders})
+         ORDER BY created_at ASC, id ASC`,
+        strategyIds
+      ),
+      queryAll("SELECT symbol, price FROM price_cache"),
+    ]);
+
+    const priceMap = {};
+    for (const p of priceRows) priceMap[p.symbol] = Number(p.price || 0);
+
+    const followersByStrategy = new Map(followerRows.map(r => [r.strategy_id, r]));
+    const holdingsByStrategy = new Map(holdingsRows.map(r => [r.strategy_id, Number(r.holdings_usd || 0)]));
+    const tradesByStrategy = new Map();
+    for (const t of tradeRows) {
+      if (!tradesByStrategy.has(t.strategy_id)) tradesByStrategy.set(t.strategy_id, []);
+      tradesByStrategy.get(t.strategy_id).push(t);
+    }
+
+    const enriched = strategies.map(s => {
+      const f = followersByStrategy.get(s.id);
+      const copierCashUsd = dollarsFromCents(Number(f?.cash_cents || 0));
+      const copierHoldingsUsd = holdingsByStrategy.get(s.id) || 0;
+      const totalAumUsd = Number((copierCashUsd + copierHoldingsUsd).toFixed(2));
+
+      const sTrades = tradesByStrategy.get(s.id) || [];
+      const { winRate, roi30d } = computeStrategyMetrics(sTrades, priceMap);
+      const recentTrades = sTrades.slice(-5).reverse().map(t => ({
+        id: t.id,
+        symbol: t.symbol,
+        side: t.side,
+        amount: t.amount,
+        price: t.price,
+        createdAt: t.created_at,
+      }));
+
+      return {
+        id: s.id,
+        name: s.name,
+        description: s.description,
+        fee: s.fee,
+        status: s.status,
+        riskLevel: s.risk_level || "Balanced",
+        assetFocus: s.asset_focus || "Crypto & U.S. Equities",
+        followerCount: Number(f?.follower_count || 0),
+        tradeCount: sTrades.length,
+        winRate,
+        roi30d,
+        totalAumUsd,
+        recentTrades,
+      };
+    });
+
+    res.json({ strategies: enriched });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -28,13 +177,14 @@ router.get("/", async (req, res) => {
 
 // Everything the Signal Copier page needs: each portfolio the user has
 // connected, its real current value/holdings, how much they've actually
-// put in (so the frontend can show real unrealized P&L, not a fake
-// "profit" number), and their real mirrored-trade history.
+// put in net of withdrawals, mirror preferences, and their real mirrored-trade history.
 router.get("/my", async (req, res) => {
   try {
     const userId = req.user.id;
     const rows = await queryAll(
-      `SELECT p.id AS portfolio_id, p.strategy_id, s.name AS strategy_name, s.fee
+      `SELECT p.id AS portfolio_id, p.strategy_id, p.mirror_paused, p.mirror_ratio,
+              p.stop_loss_pct, p.take_profit_pct,
+              s.name AS strategy_name, s.fee, s.risk_level, s.asset_focus
        FROM portfolios p JOIN strategies s ON s.id = p.strategy_id
        WHERE p.user_id = ? AND p.type = 'copier'
        ORDER BY p.created_at DESC`,
@@ -45,14 +195,22 @@ router.get("/my", async (req, res) => {
     for (const row of rows) {
       const value = await valuePortfolio(row.portfolio_id);
       const contributedRow = await queryOne(
-        "SELECT COALESCE(SUM(amount_cents),0) AS total FROM internal_transfers WHERE portfolio_id = ? AND direction = 'to_portfolio'",
+        `SELECT COALESCE(SUM(
+           CASE
+             WHEN direction = 'to_portfolio' THEN amount_cents
+             WHEN direction = 'from_portfolio' THEN -amount_cents
+             ELSE 0
+           END
+         ), 0) AS total
+         FROM internal_transfers
+         WHERE portfolio_id = ? AND status = 'completed'`,
         [row.portfolio_id]
       );
       const contributed = dollarsFromCents(Number(contributedRow.total));
       const trades = await queryAll(
         `SELECT st.symbol, st.side, stm.mirrored_amount, stm.mirrored_price, stm.created_at
          FROM strategy_trade_mirrors stm JOIN strategy_trades st ON st.id = stm.strategy_trade_id
-         WHERE stm.portfolio_id = ? ORDER BY stm.created_at DESC LIMIT 20`,
+         WHERE stm.portfolio_id = ? ORDER BY stm.created_at DESC, stm.id DESC LIMIT 50`,
         [row.portfolio_id]
       );
       portfolios.push({
@@ -60,6 +218,12 @@ router.get("/my", async (req, res) => {
         strategyId: row.strategy_id,
         strategyName: row.strategy_name,
         fee: row.fee,
+        riskLevel: row.risk_level || "Balanced",
+        assetFocus: row.asset_focus || "Crypto & U.S. Equities",
+        mirrorPaused: Boolean(row.mirror_paused),
+        mirrorRatio: Number(row.mirror_ratio ?? 1.0),
+        stopLossPct: row.stop_loss_pct != null ? Number(row.stop_loss_pct) : null,
+        takeProfitPct: row.take_profit_pct != null ? Number(row.take_profit_pct) : null,
         cashBalance: value.cashBalance,
         holdingsValue: value.holdingsValue,
         totalValue: value.totalValue,
@@ -78,6 +242,85 @@ router.get("/my", async (req, res) => {
     }
 
     res.json({ portfolios });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.patch("/copiers/:portfolioId", async (req, res) => {
+  try {
+    const portfolioId = parseInt(req.params.portfolioId, 10);
+    if (!Number.isInteger(portfolioId) || portfolioId <= 0) {
+      return res.status(400).json({ error: "Invalid portfolioId" });
+    }
+
+    const portfolio = await queryOne(
+      "SELECT id, user_id, type, mirror_paused, mirror_ratio, stop_loss_pct, take_profit_pct FROM portfolios WHERE id = ? AND user_id = ? AND type = 'copier'",
+      [portfolioId, req.user.id]
+    );
+    if (!portfolio) return res.status(404).json({ error: "Copier portfolio not found" });
+
+    const { mirrorPaused, mirrorRatio, stopLossPct, takeProfitPct } = req.body || {};
+    const sets = [];
+    const vals = [];
+
+    if (mirrorPaused !== undefined) {
+      sets.push("mirror_paused = ?");
+      vals.push(mirrorPaused ? 1 : 0);
+    }
+    if (mirrorRatio !== undefined) {
+      const ratio = Number(mirrorRatio);
+      if (!Number.isFinite(ratio) || ratio < 0.25 || ratio > 2.0) {
+        return res.status(400).json({ error: "mirrorRatio must be between 0.25 and 2.0" });
+      }
+      sets.push("mirror_ratio = ?");
+      vals.push(Number(ratio.toFixed(2)));
+    }
+    if (stopLossPct !== undefined) {
+      if (stopLossPct === null || stopLossPct === "") {
+        sets.push("stop_loss_pct = NULL");
+      } else {
+        const sl = Number(stopLossPct);
+        if (!Number.isFinite(sl) || sl <= 0 || sl > 100) {
+          return res.status(400).json({ error: "stopLossPct must be between 0 and 100" });
+        }
+        sets.push("stop_loss_pct = ?");
+        vals.push(Number(sl.toFixed(2)));
+      }
+    }
+    if (takeProfitPct !== undefined) {
+      if (takeProfitPct === null || takeProfitPct === "") {
+        sets.push("take_profit_pct = NULL");
+      } else {
+        const tp = Number(takeProfitPct);
+        if (!Number.isFinite(tp) || tp <= 0 || tp > 10000) {
+          return res.status(400).json({ error: "takeProfitPct must be a positive percentage" });
+        }
+        sets.push("take_profit_pct = ?");
+        vals.push(Number(tp.toFixed(2)));
+      }
+    }
+
+    if (sets.length === 0) {
+      return res.status(400).json({ error: "No mirror settings provided to update" });
+    }
+
+    sets.push("updated_at = datetime('now')");
+    vals.push(portfolioId, req.user.id);
+    await execute(`UPDATE portfolios SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`, vals);
+
+    const updated = await queryOne(
+      "SELECT id, mirror_paused, mirror_ratio, stop_loss_pct, take_profit_pct FROM portfolios WHERE id = ?",
+      [portfolioId]
+    );
+    res.json({
+      message: "Mirror settings updated",
+      portfolioId: updated.id,
+      mirrorPaused: Boolean(updated.mirror_paused),
+      mirrorRatio: Number(updated.mirror_ratio ?? 1.0),
+      stopLossPct: updated.stop_loss_pct != null ? Number(updated.stop_loss_pct) : null,
+      takeProfitPct: updated.take_profit_pct != null ? Number(updated.take_profit_pct) : null,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

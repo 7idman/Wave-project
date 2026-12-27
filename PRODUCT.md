@@ -22,13 +22,13 @@ A calm, disciplined multi-asset investing platform where investors see exact bal
 
 ## Operating Context
 
-- **Public entry & conversion:** Visitors arrive at the standalone editorial Landing page with live CoinGecko market quotes, interactive portfolio growth chart (`1W`/`1M`/`1Y`), product overview, security highlights, platform stats, steps, member quotes, FAQ, and clear calls to action into dedicated Sign In / Create Account / Password Recovery flows.
-- **Authenticated workspace:** Investors move continuously between market monitoring (TradingView ticker tape, candlestick terminal chart, 47 US stocks, 5 core crypto assets BTC/ETH/SOL/ADA/LINK), order execution, funding/withdrawals (PayPal, Crypto wallet/address, Bank Transfer), portfolio allocation, and account/KYC/2FA/device-session management.
+- **Public entry & conversion:** Visitors arrive at the standalone editorial Landing page with live Wave-proxied market quotes, interactive portfolio growth chart (`1W`/`1M`/`1Y`), product overview, security highlights, platform stats, steps, member quotes, FAQ, and clear calls to action into dedicated Sign In / Create Account / Password Recovery flows.
+- **Authenticated workspace:** Investors move continuously between market monitoring (native `LiveTickerStrip` ticker tape, candlestick terminal chart, 47 US stocks, 5 core crypto assets BTC/ETH/SOL/ADA/LINK), order execution, funding/withdrawals (CardVault & multi-chain Crypto deposits across 40+ coins & rotating addresses, plus 24h-locked withdrawals), portfolio allocation, and account/KYC/2FA/device-session management.
 - **Theme & locale environment:** Investors use Wave across bright daylight and low-light environments (`Dark`, `Light`, and `System` modes), across 5 display currencies (`USD`, `EUR`, `GBP`, `NGN`, `BTC`) and 20 interface languages.
 
 ## Capabilities and Constraints
 
-- **Frontend:** React 18, TypeScript, Vite, Recharts, TradingView embed widget, Cloudflare Turnstile widget, Web Push service worker (`public/sw.js`).
+- **Frontend:** React 18, TypeScript, Vite, Recharts, native `LiveTickerStrip`, Cloudflare Turnstile widget, Web Push service worker (`public/sw.js`).
 - **Backend API & persistence:** Express + libSQL/Turso (`Wave/backend/server.js`, `db.js`), integer-cents ledger (`cash_balance_cents`), JWT + rotating refresh tokens, TOTP 2FA + backup codes, Twilio SMS/voice OTP, Resend email verification/MFA/password reset, Cloudinary avatar uploads, Finnhub stock quotes, CoinGecko live prices.
 - **Stocks scope:** Stock trading uses live Finnhub/price-cache quotes for paper trading only (explicitly noted as no brokerage execution).
 - **Public vs. Auth separation (Confirmed):** Standalone Landing page paired with dedicated Sign In / Create Account / Password Recovery views (instead of embedding full registration inside the landing hero).
@@ -43,7 +43,7 @@ A calm, disciplined multi-asset investing platform where investors see exact bal
 ## Evidence on Hand
 
 - **Live API & Price Feeds:** `GET /api/prices`, `GET /api/portfolio`, `GET /api/transactions`, `GET /api/account/tier`, `GET /api/account/balance-history`, `GET /api/account/wallet-analytics`, `GET /api/strategies`, `GET /api/managed/my`, `GET /api/referrals/me`, `GET /api/auto-invest/plans`, `GET /api/price-alerts`, `GET /api/trades/deposit-methods`, `GET /api/admin/*`.
-- **Frontend Source & Static Data:** `Wave/frontend/data/market.ts` (`COINS`, `FB_PRICES`, `LANDING_CHARTS`, `LANDING_META`, `COIN_STATS`, `COIN_DETAILS`), `Wave/frontend/data/languages.ts` (20 languages), `Wave/frontend/components/StockLogo.tsx`, `Wave/frontend/components/TradingViewTicker.tsx`, `Wave/frontend/components/Turnstile.tsx`.
+- **Frontend Source & Static Data:** `Wave/frontend/data/market.ts` (`COINS`, `fetchLiveCoinMetrics`, `fetchLiveFxRates`), `Wave/frontend/data/languages.ts` (20 languages), `Wave/frontend/components/StockLogo.tsx`, `Wave/frontend/components/LiveTickerStrip.tsx`, `Wave/frontend/components/Turnstile.tsx`.
 - **Legal & Compliance Text:** Inline Terms of Service and Privacy Policy copy inside `Wave/frontend/PlatformApp.tsx`.
 
 ## Product Principles

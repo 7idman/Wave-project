@@ -64,6 +64,15 @@ async function finishJob(tx, jobId, status, lastError = null) {
   );
 }
 
+async function skipJobWithActivity(tx, job, reason, activityDetail = reason) {
+  await finishJob(tx, job.id, "skipped", reason);
+  await tx.execute(
+    "INSERT INTO activity_log (user_id, type, label, amount) VALUES (?, 'strategy_mirror_skipped', ?, 0)",
+    [job.user_id, `${job.strategy_name}: ${job.side} ${job.symbol} skipped — ${activityDetail}`]
+  );
+  return { jobId: job.id, portfolioId: job.portfolio_id, status: "skipped", reason };
+}
+
 async function applyClaimedJob(jobId) {
   return withTransaction(async tx => {
     const job = await tx.queryOne(
@@ -71,7 +80,8 @@ async function applyClaimedJob(jobId) {
               t.id AS trade_id, t.strategy_id, t.symbol, t.side, t.price,
               s.name AS strategy_name,
               p.user_id AS portfolio_user_id, p.type AS portfolio_type,
-              p.strategy_id AS portfolio_strategy_id
+              p.strategy_id AS portfolio_strategy_id,
+              p.mirror_paused, p.mirror_ratio, p.stop_loss_pct, p.take_profit_pct
        FROM strategy_mirror_jobs j
        JOIN strategy_trades t ON t.id = j.strategy_trade_id
        JOIN strategies s ON s.id = t.strategy_id
@@ -107,6 +117,10 @@ async function applyClaimedJob(jobId) {
       return { jobId, portfolioId: job.portfolio_id, status: "skipped", reason };
     }
 
+    if (Number(job.mirror_paused) === 1) {
+      return skipJobWithActivity(tx, job, "Copying paused by subscriber");
+    }
+
     const value = await tx.queryOne(
       `SELECT p.cash_balance_cents AS cash_balance_cents,
               COALESCE(SUM(ph.amount * pc.price), 0) AS holdings_value
@@ -119,17 +133,20 @@ async function applyClaimedJob(jobId) {
     );
     const totalValue = dollarsFromCents(Number(value?.cash_balance_cents || 0)) + Number(value?.holdings_value || 0);
     const price = Number(job.price);
-    const proportion = Number(job.proportion);
+    const rawRatio = Number(job.mirror_ratio);
+    const mirrorRatio = Number.isFinite(rawRatio) && rawRatio > 0
+      ? Math.min(2.0, Math.max(0.25, rawRatio))
+      : 1.0;
+    const proportion = Number(job.proportion) * mirrorRatio;
     if (!Number.isFinite(totalValue) || totalValue <= 0 || !Number.isFinite(price) || price <= 0 || !Number.isFinite(proportion) || proportion <= 0) {
-      const reason = "Portfolio value or mirror sizing is unavailable";
-      await finishJob(tx, jobId, "skipped", reason);
-      return { jobId, portfolioId: job.portfolio_id, status: "skipped", reason };
+      return skipJobWithActivity(tx, job, "Portfolio value or mirror sizing is unavailable");
     }
 
     const mirroredCents = roundMoneyToCents(totalValue * proportion);
     const mirroredDollar = dollarsFromCents(mirroredCents);
-    const mirroredQty = Number((mirroredDollar / price).toFixed(8));
-    if (mirroredDollar <= 0 || mirroredQty <= 0) {
+    let appliedQty = Number((mirroredDollar / price).toFixed(8));
+    let appliedDollar = mirroredDollar;
+    if (mirroredDollar <= 0 || appliedQty <= 0) {
       const reason = "Mirror amount rounds to zero";
       await finishJob(tx, jobId, "skipped", reason);
       return { jobId, portfolioId: job.portfolio_id, status: "skipped", reason };
@@ -141,30 +158,42 @@ async function applyClaimedJob(jobId) {
         [mirroredCents, job.portfolio_id, mirroredCents]
       );
       if (deduction.rowsAffected === 0) {
-        const reason = "Insufficient cash";
-        await finishJob(tx, jobId, "skipped", reason);
-        return { jobId, portfolioId: job.portfolio_id, status: "skipped", reason };
+        return skipJobWithActivity(tx, job, "Insufficient cash", "insufficient cash in copier account");
       }
       await tx.execute(
         `INSERT INTO portfolio_holdings (portfolio_id, symbol, amount, updated_at)
          VALUES (?, ?, ?, datetime('now'))
          ON CONFLICT(portfolio_id, symbol) DO UPDATE
          SET amount = amount + excluded.amount, updated_at = excluded.updated_at`,
-        [job.portfolio_id, job.symbol, mirroredQty]
+        [job.portfolio_id, job.symbol, appliedQty]
       );
     } else {
-      const deduction = await tx.execute(
-        "UPDATE portfolio_holdings SET amount = amount - ?, updated_at = datetime('now') WHERE portfolio_id = ? AND symbol = ? AND amount >= ?",
-        [mirroredQty, job.portfolio_id, job.symbol, mirroredQty]
+      const holdingRow = await tx.queryOne(
+        "SELECT amount FROM portfolio_holdings WHERE portfolio_id = ? AND symbol = ?",
+        [job.portfolio_id, job.symbol]
       );
-      if (deduction.rowsAffected === 0) {
-        const reason = "Insufficient holdings";
+      const availableQty = Number(holdingRow?.amount || 0);
+      if (!Number.isFinite(availableQty) || availableQty <= 0) {
+        return skipJobWithActivity(tx, job, "Insufficient holdings", `insufficient ${job.symbol} holdings`);
+      }
+      appliedQty = Math.min(appliedQty, availableQty);
+      const sellCents = roundMoneyToCents(appliedQty * price);
+      appliedDollar = dollarsFromCents(sellCents);
+      if (appliedQty <= 0 || sellCents <= 0) {
+        const reason = "Mirror amount rounds to zero";
         await finishJob(tx, jobId, "skipped", reason);
         return { jobId, portfolioId: job.portfolio_id, status: "skipped", reason };
       }
+      const deduction = await tx.execute(
+        "UPDATE portfolio_holdings SET amount = amount - ?, updated_at = datetime('now') WHERE portfolio_id = ? AND symbol = ? AND amount >= ?",
+        [appliedQty, job.portfolio_id, job.symbol, appliedQty]
+      );
+      if (deduction.rowsAffected === 0) {
+        return skipJobWithActivity(tx, job, "Insufficient holdings", `insufficient ${job.symbol} holdings`);
+      }
       await tx.execute(
         "UPDATE portfolios SET cash_balance_cents = cash_balance_cents + ?, updated_at = datetime('now') WHERE id = ?",
-        [mirroredCents, job.portfolio_id]
+        [sellCents, job.portfolio_id]
       );
     }
 
@@ -172,14 +201,14 @@ async function applyClaimedJob(jobId) {
       `INSERT INTO strategy_trade_mirrors
          (strategy_trade_id, user_id, portfolio_id, mirrored_amount, mirrored_price)
        VALUES (?, ?, ?, ?, ?)`,
-      [job.trade_id, job.user_id, job.portfolio_id, mirroredQty, price]
+      [job.trade_id, job.user_id, job.portfolio_id, appliedQty, price]
     );
     await tx.execute(
       "INSERT INTO activity_log (user_id, type, label, amount) VALUES (?, 'strategy_mirror', ?, 0)",
       [job.user_id, `${job.strategy_name}: ${job.side === "buy" ? "bought" : "sold"} ${job.symbol} mirrored into your copier account`]
     );
     await finishJob(tx, jobId, "completed");
-    return { jobId, portfolioId: job.portfolio_id, status: "completed", mirroredDollar, mirroredQty };
+    return { jobId, portfolioId: job.portfolio_id, status: "completed", mirroredDollar: appliedDollar, mirroredQty: appliedQty };
   });
 }
 

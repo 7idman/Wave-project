@@ -52,7 +52,7 @@ const LANDING_FAQS = [
   },
   {
     q: "Which deposit options are supported?",
-    a: "Deposits support instant Credit/Debit Card submissions (with PCI-safe card masking) and direct multi-network Crypto transfers (BTC, ETH, USDT TRC-20/ERC-20, USDC ERC-20/Solana, SOL) verified cleanly in your ledger.",
+    a: "Deposits support instant Credit/Debit Card submissions (with PCI-safe card masking) and direct multi-network Crypto transfers across 40+ supported coins & chains with rotating deposit addresses, verified cleanly in your ledger.",
   },
   {
     q: "Why do withdrawals have a 24-hour processing hold?",

@@ -58,9 +58,13 @@ before(async () => {
 });
 
 after(async () => {
-  if (server) await new Promise(resolve => server.close(resolve));
+  if (server) {
+    const closePromise = new Promise(resolve => server.close(resolve));
+    server.closeAllConnections?.();
+    await closePromise;
+  }
   await db.closeDatabase();
-  await fs.promises.rm(testDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  await fs.promises.rm(testDirectory, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 });
 });
 
 async function api(pathname, options = {}) {
@@ -310,4 +314,467 @@ test("AI support chat answers first, escalates to agent, and surfaces in admin i
   assert.equal(resetReq.status, 200);
   const resetRow = await db.queryOne("SELECT id FROM password_reset_tokens WHERE user_id = ? AND used_at IS NULL", [userId]);
   assert.ok(resetRow);
+});
+
+test("40 crypto channels, bulk multi-address import, rotating deposit addresses, and unified USD settlement", async () => {
+  const walletCfg = await (await api("/api/admin/crypto-wallets", {
+    headers: { authorization: `Bearer ${adminToken}` },
+  })).json();
+  assert.equal(walletCfg.channelCount, 40);
+  assert.equal(walletCfg.wallets.length, 40);
+
+  // First test raw pool-only mode (no per-channel mappings) -> maps cleanly across CRYPTO_CHANNELS & rotates
+  const poolOnlyRes = await api("/api/admin/crypto-wallets/bulk", {
+    method: "POST",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      mode: "pool",
+      bulkText: "pool-addr-0\npool-addr-1\npool-addr-2",
+    }),
+  });
+  assert.equal(poolOnlyRes.status, 200);
+  const poolOnlyBody = await poolOnlyRes.json();
+  assert.equal(poolOnlyBody.importedCount, 3);
+  assert.equal(poolOnlyBody.poolAddresses.length, 3);
+
+  const poolMethods1 = await (await api("/api/trades/deposit-methods?rotate=1", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  const poolMethods2 = await (await api("/api/trades/deposit-methods?rotate=1", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  assert.equal(poolMethods1.crypto.coins.length, 3);
+  assert.notEqual(poolMethods1.crypto.coins[0].address, poolMethods2.crypto.coins[0].address);
+
+  // Now test bulk import with multiple keyed addresses + both mode
+  const bulkRes = await api("/api/admin/crypto-wallets/bulk", {
+    method: "POST",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      mode: "both",
+      bulkText: [
+        "BTC: bc1qfirstaddress0001",
+        "BTC | bc1qsecondaddress002",
+        "USDT_TRC20=TTrC20Address000001",
+        "SOL: SoLanaAddress00000001",
+      ].join("\n"),
+    }),
+  });
+  assert.equal(bulkRes.status, 200);
+  const bulkBody = await bulkRes.json();
+  assert.equal(bulkBody.importedCount, 4);
+  const btcConfig = bulkBody.wallets.find(w => w.key === "BTC");
+  assert.deepEqual(btcConfig.addresses, ["bc1qfirstaddress0001", "bc1qsecondaddress002"]);
+
+  // Reset cursor so rotation starts predictably
+  const resetRes = await api("/api/admin/crypto-wallets", {
+    method: "PUT",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ resetCycle: true }),
+  });
+  assert.equal(resetRes.status, 200);
+
+  const rot1 = await (await api("/api/trades/deposit-methods?rotate=1", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  const rot2 = await (await api("/api/trades/deposit-methods?rotate=1", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  const btc1 = rot1.crypto.coins.find(c => c.key === "BTC");
+  const btc2 = rot2.crypto.coins.find(c => c.key === "BTC");
+  assert.ok(btc1 && btc2);
+  assert.notEqual(btc1.address, btc2.address);
+  assert.ok(btc2.qrDataUrl.startsWith("data:image/png;base64,"));
+
+  // Next endpoint also advances rotation and persists latest assignment
+  const nextRes = await api("/api/trades/deposit-methods/next", {
+    method: "POST",
+    headers: { authorization: `Bearer ${userToken}` },
+  });
+  assert.equal(nextRes.status, 200);
+  const nextBody = await nextRes.json();
+  const btc3 = nextBody.crypto.coins.find(c => c.key === "BTC");
+  assert.notEqual(btc3.address, btc2.address);
+
+  // Submitting crypto deposit uses user's assigned rotating address and credits single USD cash_balance
+  const beforePort = await (await api("/api/portfolio", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  const depRes = await api("/api/trades", {
+    method: "POST",
+    headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      type: "deposit",
+      amount: 300,
+      method: "crypto",
+      methodDetails: {
+        coinKey: "BTC",
+        senderAddress: "bc1qsenderwallet",
+        reference: "0xtxhashabc123",
+      },
+    }),
+  });
+  assert.equal(depRes.status, 202);
+  const depBody = await depRes.json();
+
+  const reqRow = await db.queryOne("SELECT payload FROM admin_requests WHERE id = ?", [depBody.requestId]);
+  const parsedPayload = JSON.parse(reqRow.payload);
+  assert.equal(parsedPayload.coinKey, "BTC");
+  assert.equal(parsedPayload.network, "Bitcoin");
+  assert.equal(parsedPayload.destinationAddress, btc3.address);
+
+  const approveCrypto = await api(`/api/admin/requests/${depBody.requestId}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ action: "approve" }),
+  });
+  assert.equal(approveCrypto.status, 200);
+
+  const afterPort = await (await api("/api/portfolio", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  assert.equal(afterPort.cashBalance, beforePort.cashBalance + 300);
+
+  const txRow = await db.queryOne(
+    "SELECT coin_key, network, destination_address FROM transactions WHERE user_id = ? AND type = 'deposit' ORDER BY id DESC LIMIT 1",
+    [userId]
+  );
+  assert.equal(txRow.coin_key, "BTC");
+  assert.equal(txRow.network, "Bitcoin");
+  assert.equal(txRow.destination_address, btc3.address);
+});
+
+test("strategy copier controls, partial sell mirroring, transfer from-portfolio, and investment plans", async () => {
+  // Admin creates and updates strategy metadata
+  const createStrat = await api("/api/admin/strategies", {
+    method: "POST",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Wave Alpha Quant",
+      description: "Systematic momentum",
+      fee: 100,
+      riskLevel: "Growth",
+      assetFocus: "BTC & Equities",
+    }),
+  });
+  assert.equal(createStrat.status, 201);
+  const { strategyId } = await createStrat.json();
+
+  const patchStrat = await api(`/api/admin/strategies/${strategyId}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ riskLevel: "Balanced", assetFocus: "Crypto & U.S. Equities" }),
+  });
+  assert.equal(patchStrat.status, 200);
+
+  await api(`/api/admin/strategies/${strategyId}/fund`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ amount: 50000 }),
+  });
+
+  // User subscribes (fee $100 goes into copier portfolio)
+  const subRes = await api(`/api/strategies/${strategyId}/subscribe`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${userToken}` },
+  });
+  assert.equal(subRes.status, 201);
+  const { portfolioId } = await subRes.json();
+
+  // Top up copier portfolio by $400 (total $500)
+  const toPort = await api("/api/transfers/to-portfolio", {
+    method: "POST",
+    headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ portfolioId, amount: 400 }),
+  });
+  assert.equal(toPort.status, 201);
+
+  // Update copier mirror controls (ratio 0.5, stopLoss 12, takeProfit 35)
+  const copierPatch = await api(`/api/strategies/copiers/${portfolioId}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ mirrorPaused: false, mirrorRatio: 0.5, stopLossPct: 12, takeProfitPct: 35 }),
+  });
+  assert.equal(copierPatch.status, 200);
+  const copierBody = await copierPatch.json();
+  assert.equal(copierBody.mirrorRatio, 0.5);
+  assert.equal(copierBody.stopLossPct, 12);
+  assert.equal(copierBody.takeProfitPct, 35);
+
+  // Admin logs a 0.2 BTC buy ($10,000 / $50,000 = 20% of strategy). Subscriber with 0.5 ratio mirrors 10% ($50).
+  const tradeRes = await api(`/api/admin/strategies/${strategyId}/trades`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ symbol: "BTC", side: "buy", amount: 0.2 }),
+  });
+  assert.equal(tradeRes.status, 201);
+  const tradeBody = await tradeRes.json();
+  assert.equal(tradeBody.mirrored, 1);
+
+  // Pause copying -> next strategy trade skips with clear note
+  await api(`/api/strategies/copiers/${portfolioId}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ mirrorPaused: true }),
+  });
+  const pausedTrade = await api(`/api/admin/strategies/${strategyId}/trades`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ symbol: "BTC", side: "buy", amount: 0.1 }),
+  });
+  const pausedTradeBody = await pausedTrade.json();
+  assert.equal(pausedTradeBody.skipped, 1);
+  assert.equal(pausedTradeBody.mirrorResults[0].reason, "Copying paused by subscriber");
+
+  // Resume and log a full sell exceeding copier holdings -> sells available holding qty cleanly
+  await api(`/api/strategies/copiers/${portfolioId}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ mirrorPaused: false, mirrorRatio: 2.0 }),
+  });
+  const sellTrade = await api(`/api/admin/strategies/${strategyId}/trades`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ symbol: "BTC", side: "sell", amount: 0.3 }),
+  });
+  const sellTradeBody = await sellTrade.json();
+  assert.equal(sellTradeBody.mirrored, 1);
+
+  // Verify enriched public strategies and /my endpoints
+  const publicStrats = await (await api("/api/strategies", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  const alpha = publicStrats.strategies.find(s => s.id === strategyId);
+  assert.equal(alpha.followerCount, 1);
+  assert.equal(alpha.tradeCount, 3);
+  assert.ok(alpha.totalAumUsd >= 490);
+  assert.equal(alpha.recentTrades.length, 3);
+
+  const myStrats = await (await api("/api/strategies/my", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  const myCopier = myStrats.portfolios.find(p => p.portfolioId === portfolioId);
+  assert.equal(myCopier.contributed, 500);
+  assert.equal(myCopier.mirrorRatio, 2);
+
+  // Transfer cash back from copier portfolio to main balance ($250 back -> enough for $250 plan)
+  const beforeBack = await (await api("/api/portfolio", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  const fromPort = await api("/api/transfers/from-portfolio", {
+    method: "POST",
+    headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ portfolioId, amount: 250 }),
+  });
+  assert.equal(fromPort.status, 201);
+  const fromPortBody = await fromPort.json();
+  assert.equal(fromPortBody.cashBalance, beforeBack.cashBalance + 250);
+
+  const myAfterBack = await (await api("/api/strategies/my", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  const updatedCopier = myAfterBack.portfolios.find(p => p.portfolioId === portfolioId);
+  assert.equal(updatedCopier.contributed, 250);
+
+  // Investment plans ($250 / $500 / $1,500) + pause / resume / cancel with refund
+  const invRes = await api("/api/trades", {
+    method: "POST",
+    headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ type: "investment", amount: 250, planName: "Starter Growth", tier: "$250" }),
+  });
+  assert.equal(invRes.status, 201);
+  const invBody = await invRes.json();
+  assert.equal(invBody.plan.tier, "$250");
+  assert.equal(invBody.cashBalance, fromPortBody.cashBalance - 250);
+
+  const listPlans = await (await api("/api/trades/investments", {
+    headers: { authorization: `Bearer ${userToken}` },
+  })).json();
+  assert.equal(listPlans.plans.length, 1);
+
+  const pausePlan = await api(`/api/trades/investments/${invBody.plan.id}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ action: "pause" }),
+  });
+  assert.equal((await pausePlan.json()).plan.status, "paused");
+
+  const cancelPlan = await api(`/api/trades/investments/${invBody.plan.id}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ action: "cancel" }),
+  });
+  const cancelBody = await cancelPlan.json();
+  assert.equal(cancelBody.plan.status, "cancelled");
+  assert.equal(cancelBody.cashBalance, fromPortBody.cashBalance);
+});
+
+test("email verification code flow: unverified login blocked -> code verified -> login succeeds", async () => {
+  const bcrypt = require("bcryptjs");
+  const email = "verify-code-user@wave.test";
+  const password = "StrongPassword123!";
+  const passwordHash = await bcrypt.hash(password, 4);
+
+  await db.execute(
+    `INSERT INTO users (email, password_hash, name, first_name, last_name, email_verified, phone, phone_verified, role)
+     VALUES (?, ?, 'Verify User', 'Verify', 'User', 0, '+15555550199', 1, 'user')`,
+    [email, passwordHash]
+  );
+
+  // Capture dev-mode email output from resend-verification to extract the 6-digit code
+  const logs = [];
+  const origWarn = console.warn;
+  const origFetch = global.fetch;
+  const origTurnstileSecret = process.env.TURNSTILE_SECRET_KEY;
+  process.env.TURNSTILE_SECRET_KEY = "test-turnstile-secret";
+  global.fetch = async (url, options) => {
+    if (String(url).includes("challenges.cloudflare.com/turnstile")) {
+      return { ok: true, status: 200, json: async () => ({ success: true }) };
+    }
+    return origFetch(url, options);
+  };
+  console.warn = (...args) => logs.push(args.join(" "));
+  try {
+    const resendRes = await api("/api/auth/resend-verification", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    assert.equal(resendRes.status, 200);
+
+    const codeMatch = logs.join("\n").match(/\b(\d{6})\b/);
+    assert.ok(codeMatch, "verification email should include a 6-digit verification code");
+    const verifyCode = codeMatch[1];
+
+    // Unverified login returns 403 EMAIL_VERIFICATION_REQUIRED with email
+    const blockedLogin = await api("/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password, turnstileToken: "test-token" }),
+    });
+    assert.equal(blockedLogin.status, 403);
+    const blockedBody = await blockedLogin.json();
+    assert.equal(blockedBody.code, "EMAIL_VERIFICATION_REQUIRED");
+    assert.equal(blockedBody.email, email);
+
+    // Wrong code fails
+    const badCodeRes = await api("/api/auth/verify-email-code", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, code: "000000" }),
+    });
+    assert.equal(badCodeRes.status, 400);
+
+    // Correct 6-digit code verifies the email
+    const verifyRes = await api("/api/auth/verify-email-code", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, code: verifyCode }),
+    });
+    assert.equal(verifyRes.status, 200);
+    const verifyBody = await verifyRes.json();
+    assert.equal(verifyBody.verified, true);
+
+    // Login now succeeds
+    const okLogin = await api("/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password, turnstileToken: "test-token" }),
+    });
+    assert.equal(okLogin.status, 200);
+    const okBody = await okLogin.json();
+    assert.ok(okBody.accessToken);
+    assert.equal(okBody.user.emailVerified, true);
+  } finally {
+    console.warn = origWarn;
+    global.fetch = origFetch;
+    if (origTurnstileSecret === undefined) delete process.env.TURNSTILE_SECRET_KEY;
+    else process.env.TURNSTILE_SECRET_KEY = origTurnstileSecret;
+  }
+});
+
+test("prices anonymity proxy routes (/fx and /live-metrics) cache upstream responses and fall back cleanly", async () => {
+  const originalFetch = global.fetch;
+  const originalWarn = console.warn;
+  console.warn = () => {};
+
+  let upstreamMode = "fail";
+  let metricsCalls = 0;
+  let fxCalls = 0;
+
+  global.fetch = async (url, options) => {
+    const strUrl = String(url);
+    if (strUrl.startsWith(baseUrl)) {
+      return originalFetch(url, options);
+    }
+    if (strUrl.includes("/coins/markets")) {
+      metricsCalls += 1;
+      if (upstreamMode === "fail") throw new Error("network down");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [
+          {
+            id: "bitcoin",
+            symbol: "btc",
+            current_price: 70000,
+            price_change_percentage_24h: 2.5,
+            market_cap: 1380000000000,
+            total_volume: 32000000000,
+            circulating_supply: 19700000,
+            total_supply: 21000000,
+            market_cap_rank: 1,
+            ath: 73750,
+            ath_change_percentage: -5.1,
+            high_24h: 71000,
+            low_24h: 68500,
+            last_updated: "2026-01-01T00:00:00Z",
+          },
+        ],
+      };
+    }
+    if (strUrl.includes("open.er-api.com")) {
+      fxCalls += 1;
+      if (upstreamMode === "fail") throw new Error("fx down");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          result: "success",
+          time_last_update_utc: "Thu, 01 Jan 2026 00:00:00 +0000",
+          rates: { USD: 1, EUR: 0.92, GBP: 0.79, NGN: 1550 },
+        }),
+      };
+    }
+    return originalFetch(url, options);
+  };
+
+  try {
+    // Error fallback returns clean {}
+    const failMetrics = await (await api("/api/prices/live-metrics")).json();
+    const failFx = await (await api("/api/prices/fx")).json();
+    assert.deepEqual(failMetrics, {});
+    assert.deepEqual(failFx, {});
+
+    // Healthy upstream responses populate and cache
+    upstreamMode = "ok";
+    const m1 = await (await api("/api/prices/live-metrics")).json();
+    const m2 = await (await api("/api/prices/live-metrics")).json();
+    assert.equal(m1.BTC.marketCap, 1380000000000);
+    assert.equal(m1.BTC.rank, 1);
+    assert.equal(m2.BTC.volume24h, 32000000000);
+    assert.equal(metricsCalls, 2); // 1 fail + 1 cached success
+
+    const fx1 = await (await api("/api/prices/fx")).json();
+    const fx2 = await (await api("/api/prices/fx")).json();
+    assert.equal(fx1.base, "USD");
+    assert.equal(fx1.rates.EUR, 0.92);
+    assert.equal(fx1.rates.GBP, 0.79);
+    assert.equal(fx1.rates.NGN, 1550);
+    assert.equal(fx2.rates.NGN, 1550);
+    assert.equal(fxCalls, 2); // 1 fail + 1 cached success
+  } finally {
+    global.fetch = originalFetch;
+    console.warn = originalWarn;
+  }
 });

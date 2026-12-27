@@ -273,6 +273,7 @@ async function initSchema() {
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       token_hash TEXT    UNIQUE NOT NULL,
+      code_hash  TEXT,
       expires_at TEXT    NOT NULL,
       used_at    TEXT,
       created_at TEXT    NOT NULL DEFAULT (datetime('now'))
@@ -420,6 +421,10 @@ async function initSchema() {
       strategy_id  INTEGER REFERENCES strategies(id),
       cash_balance REAL    NOT NULL DEFAULT 0,
       cash_balance_cents INTEGER NOT NULL DEFAULT 0,
+      mirror_paused INTEGER NOT NULL DEFAULT 0,
+      mirror_ratio REAL    NOT NULL DEFAULT 1.0,
+      stop_loss_pct REAL,
+      take_profit_pct REAL,
       created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
       updated_at   TEXT    NOT NULL DEFAULT (datetime('now'))
     )`,
@@ -431,6 +436,8 @@ async function initSchema() {
       fee_cents    INTEGER NOT NULL DEFAULT 0,
       portfolio_id INTEGER REFERENCES portfolios(id),
       status       TEXT    NOT NULL DEFAULT 'active',
+      risk_level   TEXT    NOT NULL DEFAULT 'Balanced',
+      asset_focus  TEXT    NOT NULL DEFAULT 'Crypto & U.S. Equities',
       created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
     )`,
     `CREATE TABLE IF NOT EXISTS strategy_trades (
@@ -772,6 +779,27 @@ async function initSchema() {
       metadata        TEXT DEFAULT '{}',
       created_at      TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
+    `CREATE TABLE IF NOT EXISTS crypto_deposit_assignments (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      channel_key TEXT    NOT NULL,
+      address     TEXT    NOT NULL,
+      slot_index  INTEGER NOT NULL,
+      created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE TABLE IF NOT EXISTS investment_plans (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      plan_name    TEXT    NOT NULL,
+      tier         TEXT    NOT NULL,
+      amount       REAL    NOT NULL,
+      amount_cents INTEGER NOT NULL DEFAULT 0,
+      frequency    TEXT    NOT NULL DEFAULT 'monthly',
+      status       TEXT    NOT NULL DEFAULT 'active' CHECK(status IN ('active','paused','cancelled')),
+      next_run_at  TEXT,
+      created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
+      updated_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+    )`,
   ];
 
   const columnMigrations = [
@@ -828,6 +856,17 @@ async function initSchema() {
     ["referral_bonus_grants", "amount_cents", "ALTER TABLE referral_bonus_grants ADD COLUMN amount_cents INTEGER NOT NULL DEFAULT 0"],
     ["referrals", "threshold_amount_cents", "ALTER TABLE referrals ADD COLUMN threshold_amount_cents INTEGER NOT NULL DEFAULT 10000"],
     ["auto_invest_plans", "weekly_amount_cents", "ALTER TABLE auto_invest_plans ADD COLUMN weekly_amount_cents INTEGER NOT NULL DEFAULT 0"],
+    ["email_verification_tokens", "code_hash", "ALTER TABLE email_verification_tokens ADD COLUMN code_hash TEXT"],
+    ["portfolios", "mirror_paused", "ALTER TABLE portfolios ADD COLUMN mirror_paused INTEGER NOT NULL DEFAULT 0"],
+    ["portfolios", "mirror_ratio", "ALTER TABLE portfolios ADD COLUMN mirror_ratio REAL NOT NULL DEFAULT 1.0"],
+    ["portfolios", "stop_loss_pct", "ALTER TABLE portfolios ADD COLUMN stop_loss_pct REAL"],
+    ["portfolios", "take_profit_pct", "ALTER TABLE portfolios ADD COLUMN take_profit_pct REAL"],
+    ["strategies", "risk_level", "ALTER TABLE strategies ADD COLUMN risk_level TEXT NOT NULL DEFAULT 'Balanced'"],
+    ["strategies", "asset_focus", "ALTER TABLE strategies ADD COLUMN asset_focus TEXT NOT NULL DEFAULT 'Crypto & U.S. Equities'"],
+    ["transactions", "coin_key", "ALTER TABLE transactions ADD COLUMN coin_key TEXT"],
+    ["transactions", "network", "ALTER TABLE transactions ADD COLUMN network TEXT"],
+    ["transactions", "destination_address", "ALTER TABLE transactions ADD COLUMN destination_address TEXT"],
+    ["transactions", "metadata", "ALTER TABLE transactions ADD COLUMN metadata TEXT"],
   ];
 
   const indexMigrations = [
@@ -849,12 +888,15 @@ async function initSchema() {
     "CREATE INDEX IF NOT EXISTS idx_auto_invest_status_next_run ON auto_invest_plans(status, next_run_at)",
     "CREATE INDEX IF NOT EXISTS idx_price_alerts_status_symbol ON price_alerts(status, symbol)",
     "CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_hash ON email_verification_tokens(token_hash)",
+    "CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_code_hash ON email_verification_tokens(code_hash)",
     "CREATE INDEX IF NOT EXISTS idx_signup_phone_tokens_hash ON signup_phone_tokens(token_hash)",
     "CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_hash ON password_reset_tokens(token_hash)",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_bonus_grants_transaction ON bonus_grants(transaction_id) WHERE transaction_id IS NOT NULL",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_strategy_trade_mirrors_trade_portfolio ON strategy_trade_mirrors(strategy_trade_id, portfolio_id)",
     "CREATE INDEX IF NOT EXISTS idx_strategy_mirror_jobs_status_claimed ON strategy_mirror_jobs(status, claimed_at, id)",
     "CREATE INDEX IF NOT EXISTS idx_strategy_mirror_jobs_trade ON strategy_mirror_jobs(strategy_trade_id, id)",
+    "CREATE INDEX IF NOT EXISTS idx_crypto_deposit_assignments_user ON crypto_deposit_assignments(user_id, id DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_investment_plans_user ON investment_plans(user_id, created_at DESC)",
   ];
 
   // Fiat values are persisted as integer cents. The legacy REAL columns stay
@@ -883,6 +925,7 @@ async function initSchema() {
     { table: "referral_bonus_grants", legacy: "amount", cents: "amount_cents" },
     { table: "referrals", legacy: "threshold_amount", cents: "threshold_amount_cents" },
     { table: "auto_invest_plans", legacy: "weekly_amount", cents: "weekly_amount_cents" },
+    { table: "investment_plans", legacy: "amount", cents: "amount_cents" },
   ];
 
   const repairStatements = [

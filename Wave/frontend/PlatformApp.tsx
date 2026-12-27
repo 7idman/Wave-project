@@ -9,7 +9,7 @@ const AuthViews = lazy(() => import("./components/AuthViews").then((module) => (
 import { LegalDocumentView } from "./components/LegalDocumentView";
 import { ObservatoryIcons } from "./components/ObservatoryIcons";
 import { api } from "./api/client";
-import type { User, Price, Portfolio, Tx, Strategy, CopierPortfolio, ManagedPortfolio, TierInfo, BalancePoint, WalletAnalytics } from "./types";
+import type { User, Price, Portfolio, Tx, Strategy, CopierPortfolio, ManagedPortfolio, TierInfo, BalancePoint, WalletAnalytics, InvestmentPlanRecord } from "./types";
 import type { AppSettings, SiteUpdate, LoginEvent, Activity, ChartPt } from "./types/platform";
 import { LANG, LANGUAGE_OPTIONS } from "./data/languages";
 import { COINS, fetchLiveCoinMetrics, fetchLiveFxRates, type LiveCoinMetrics, type Range } from "./data/market";
@@ -17,7 +17,7 @@ import { buildHonestChart, type PriceHistoryRow } from "./utils/charts";
 import { formatAdaptiveCurrency, getMetricScale } from "./utils/metrics";
 import { useWindowWidth as useWW } from "./hooks/useWindowWidth";
 import { AssetIcon, CoinIcon, WaveLogo, AppIcon, CT, Toggle, Modal } from "./components/PlatformPrimitives";
-import { Turnstile } from "./components/Turnstile";
+import { Turnstile, preloadTurnstileScript } from "./components/Turnstile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { WalletBalanceHistoryChart } from "./components/PlatformCharts";
 import { BusyText, EmptyState, PanelLoading } from "./components/PlatformFeedback";
@@ -146,7 +146,7 @@ export default function App(){
   },[]);
   const[page,setPage]         =useState("dashboard");
   const[autoTier,setAutoTier] =useState("Balanced");
-  const[autoAmount,setAutoAmount]=useState("250");
+  const[autoAmount,setAutoAmount]=useState("500");
   const[autoFrequency,setAutoFrequency]=useState("Monthly");
   const[authTab,setAuthTab]   =useState<"login"|"register">("login");
   const[unauthRoute,setUnauthRoute]=useState<"landing"|"signin"|"signup"|"terms"|"privacy">(()=>{
@@ -219,11 +219,16 @@ export default function App(){
   const[regPhoneChannel,setRegPhoneChannel]=useState<"sms"|"voice">("sms");
   const[regPhoneToken,setRegPhoneToken]=useState("");
   const[regVerifiedPhone,setRegVerifiedPhone]=useState("");
+  const[regPhoneCodeSent,setRegPhoneCodeSent]=useState(false);
   const[phoneVerifyBusy,setPhoneVerifyBusy]=useState(false);
   const[regAgree,setRegAgree] =useState(false);
   const[regReferralCode,setRegReferralCode]=useState("");
   const[regTurnstileToken,setRegTurnstileToken]=useState("");
-  const[regTurnstileKey,setRegTurnstileKey]=useState(0); // bumped to force a fresh widget after a failed/used token
+  const[regTurnstileKey]=useState(0);
+  const[regTurnstileResetTrigger,setRegTurnstileResetTrigger]=useState(0);
+  const[emailVerifyPending,setEmailVerifyPending]=useState(false);
+  const[verifyEmailCodeStr,setVerifyEmailCodeStr]=useState("");
+  const[verifyEmailLoading,setVerifyEmailLoading]=useState(false);
   // A referral link (?ref=CODE) pre-fills the signup field so a friend
   // doesn't have to type the code by hand.
   useEffect(()=>{
@@ -237,6 +242,9 @@ export default function App(){
       const params=new URLSearchParams(window.location.search);
       if(params.get("emailVerified")==="1"){
         setAuthTab("login");
+        setUnauthRoute("signin");
+        setEmailVerifyPending(false);
+        setShowResendVerification(false);
         setAuthNotice("Email verified. You can sign in now.");
         params.delete("emailVerified");
         const next=`${window.location.pathname}${params.toString()?`?${params}`:""}${window.location.hash}`;
@@ -357,6 +365,16 @@ export default function App(){
   const[strategies,setStrategies]=useState<Strategy[]>([]);
   const[myCopiers,setMyCopiers]=useState<CopierPortfolio[]>([]);
   const[copierLoading,setCopierLoading]=useState(false);
+  const[expandedStrategySignals,setExpandedStrategySignals]=useState<Record<number,boolean>>({});
+  const[copierBusyId,setCopierBusyId]=useState<number|null>(null);
+  const[copierTransferOpen,setCopierTransferOpen]=useState<{portfolioId:number;strategyName:string;mode:"add"|"withdraw";maxWithdraw:number}|null>(null);
+  const[copierTransferAmt,setCopierTransferAmt]=useState("");
+  const[copierTransferBusy,setCopierTransferBusy]=useState(false);
+  const[copierOtpPending,setCopierOtpPending]=useState<{transferId:number;portfolioId:number;amount:number;message?:string}|null>(null);
+  const[copierOtpCode,setCopierOtpCode]=useState("");
+  const[investmentPlans,setInvestmentPlans]=useState<InvestmentPlanRecord[]>([]);
+  const[investmentPlansLoading,setInvestmentPlansLoading]=useState(false);
+  const[investmentBusyId,setInvestmentBusyId]=useState<number|null>(null);
   const[myManaged,setMyManaged]=useState<ManagedPortfolio[]>([]);
   const[managedLoading,setManagedLoading]=useState(false);
   const[tierInfo,setTierInfo]=useState<TierInfo|null>(null);
@@ -658,41 +676,50 @@ export default function App(){
     try{
       const k=await api.get("/kyc/status");
       setKycSummary(k);
-      setKycStatus(prev=>({
-        ...prev,
-        id:k.kycStatus==="verified"?"verified":k.kycStatus==="pending_review"?"review":k.kycStatus==="rejected"?"rejected":"pending",
-        address:k.kycStatus==="verified"?"verified":k.kycStatus==="pending_review"?"review":k.kycStatus==="rejected"?"rejected":"pending",
-      }));
-      setUser(u=>u?{...u,kycStatus:k.kycStatus,kycIdStatus:k.kycIdStatus,kycAddrStatus:k.kycAddrStatus,kycRejectionReason:k.kycRejectionReason||null}:u);
+      setKycStatus(prev=>{
+        const nextId=k.kycStatus==="verified"?"verified":k.kycStatus==="pending_review"?"review":k.kycStatus==="rejected"?"rejected":"pending";
+        const nextAddr=k.kycStatus==="verified"?"verified":k.kycStatus==="pending_review"?"review":k.kycStatus==="rejected"?"rejected":"pending";
+        if(prev.id===nextId&&prev.address===nextAddr) return prev;
+        return {...prev,id:nextId,address:nextAddr};
+      });
+      setUser(u=>{
+        if(!u) return u;
+        const nextReason=k.kycRejectionReason||null;
+        if(u.kycStatus===k.kycStatus&&u.kycIdStatus===k.kycIdStatus&&u.kycAddrStatus===k.kycAddrStatus&&(u.kycRejectionReason||null)===nextReason){
+          return u;
+        }
+        return {...u,kycStatus:k.kycStatus,kycIdStatus:k.kycIdStatus,kycAddrStatus:k.kycAddrStatus,kycRejectionReason:nextReason};
+      });
     }catch(e:any){console.warn("kyc status:",e.message);}
   },[]);
+  const userId=user?.id??null;
   useEffect(()=>{
-    if(!user) return;
+    if(!userId) return;
     setAccountLoading(true);
     loadData().finally(()=>setAccountLoading(false));
     loadKycStatus();
     api.get("/account/tier").then(setTierInfo).catch(e=>console.warn("tier:",e.message));
     if(!localStorage.getItem("wave_tour_seen")) setShowTour(true);
-  },[user,loadData,loadKycStatus]);
+  },[userId,loadData,loadKycStatus]);
   // Keep account balances and transaction history current while the dashboard is open.
   useEffect(()=>{
-    if(!user) return;
+    if(!userId) return;
     const interval=window.setInterval(()=>{loadData();},30000);
     return()=>window.clearInterval(interval);
-  },[user,loadData]);
+  },[userId,loadData]);
 
   useEffect(()=>{
-    if(!user||(page!=="notifications"&&page!=="dashboard")) return;
+    if(!userId||(page!=="notifications"&&page!=="dashboard")) return;
     setNotifLoading(true);
     Promise.allSettled([
       api.get("/notifications/updates").then(d=>setSiteUpdates(d.updates??[])).catch(e=>console.warn("site updates:",e.message)),
       api.get("/auth/sessions").then(d=>setLoginHistory(d.sessions??[])).catch(e=>console.warn("login history:",e.message)),
       api.get("/notifications/activity").then(d=>setActivities(d.activities??[])).catch(e=>console.warn("activity:",e.message)),
     ]).finally(()=>setNotifLoading(false));
-  },[page,user]);
+  },[page,userId]);
 
   const loadCopiers=useCallback(async()=>{
-    if(!user) return;
+    if(!userId) return;
     setCopierLoading(true);
     try{
       const[stratRes,myRes]=await Promise.all([
@@ -706,15 +733,15 @@ export default function App(){
     }finally{
       setCopierLoading(false);
     }
-  },[user]);
+  },[userId]);
 
   useEffect(()=>{
-    if(!user||(page!=="copy"&&page!=="transactions")) return;
+    if(!userId||(page!=="copy"&&page!=="transactions")) return;
     loadCopiers();
-  },[page,user,loadCopiers]);
+  },[page,userId,loadCopiers]);
 
   const loadManaged=useCallback(async()=>{
-    if(!user) return;
+    if(!userId) return;
     setManagedLoading(true);
     try{
       const d=await api.get("/managed/my");
@@ -724,18 +751,44 @@ export default function App(){
     }finally{
       setManagedLoading(false);
     }
-  },[user]);
+  },[userId]);
 
   useEffect(()=>{
-    if(!user||(page!=="managed"&&page!=="transactions")) return;
+    if(!userId||(page!=="managed"&&page!=="transactions")) return;
     loadManaged();
-  },[page,user,loadManaged]);
+  },[page,userId,loadManaged]);
 
   useEffect(()=>{
-    if(!user||page!=="transactions") return;
+    if(!userId||page!=="transactions") return;
     api.get("/account/balance-history").then(d=>setBalanceHistory(d.points??[])).catch(e=>console.warn("balance history:",e.message));
     api.get("/account/wallet-analytics").then(setWalletAnalytics).catch(e=>console.warn("wallet analytics:",e.message));
-  },[page,user]);
+  },[page,userId]);
+
+  useEffect(()=>{
+    if((!userId&&(unauthRoute==="signin"||unauthRoute==="signup"))||(userId&&page==="transactions")){
+      void preloadTurnstileScript();
+    }
+  },[userId,unauthRoute,page]);
+
+  const loadInvestmentPlans=useCallback(async()=>{
+    if(!userId) return;
+    setInvestmentPlansLoading(true);
+    try{
+      const d=await api.get("/trades/investments");
+      const list=Array.isArray(d)?d:Array.isArray(d?.investments)?d.investments:Array.isArray(d?.plans)?d.plans:[];
+      setInvestmentPlans(list);
+    }catch(e:any){
+      console.warn("investments:",e.message);
+      setInvestmentPlans([]);
+    }finally{
+      setInvestmentPlansLoading(false);
+    }
+  },[userId]);
+
+  useEffect(()=>{
+    if(!userId||page!=="invest") return;
+    loadInvestmentPlans();
+  },[page,userId,loadInvestmentPlans]);
 
   const handleConnectStrategy=async(strategyId:number,strategyName:string)=>{
     if((kycSummary?.kycStatus||user?.kycStatus)!=="verified"){
@@ -757,7 +810,89 @@ export default function App(){
     }
   };
 
-  const chargeCashBalance=async(label:string,amount:number)=>{
+  const handleToggleCopierPause=async(c:CopierPortfolio)=>{
+    const nextPaused=!Boolean(c.mirrorPaused);
+    setCopierBusyId(c.portfolioId);
+    try{
+      const d=await api.patch(`/strategies/copiers/${c.portfolioId}`,{mirrorPaused:nextPaused});
+      await loadCopiers();
+      toast2(d?.message||`${c.strategyName} mirroring ${nextPaused?"paused":"resumed"}`);
+    }catch(e:any){
+      toast2(e.message||"Unable to update mirroring status.","⚠",false);
+    }finally{
+      setCopierBusyId(null);
+    }
+  };
+
+  const handleChangeCopierMultiplier=async(c:CopierPortfolio,mirrorRatio:number)=>{
+    setCopierBusyId(c.portfolioId);
+    try{
+      const d=await api.patch(`/strategies/copiers/${c.portfolioId}`,{mirrorRatio});
+      await loadCopiers();
+      toast2(d?.message||`${c.strategyName} mirror size set to ${mirrorRatio}x`);
+    }catch(e:any){
+      toast2(e.message||"Unable to update mirror size.","⚠",false);
+    }finally{
+      setCopierBusyId(null);
+    }
+  };
+
+  const submitCopierTransfer=async()=>{
+    if(!copierTransferOpen) return;
+    const amt=parseFloat(copierTransferAmt);
+    if(!Number.isFinite(amt)||amt<=0){
+      return toast2("Enter a valid transfer amount","⚠",false);
+    }
+    setCopierTransferBusy(true);
+    try{
+      const endpoint=copierTransferOpen.mode==="add"?"/transfers/to-portfolio":"/transfers/from-portfolio";
+      const d=await api.post(endpoint,{
+        portfolioId:copierTransferOpen.portfolioId,
+        amount:Number(amt.toFixed(2)),
+      });
+      if(d?.requiresVerification||d?.verification?.required||(d?.transferId&&!d?.cashBalance)){
+        setCopierOtpPending({
+          transferId:Number(d.transferId),
+          portfolioId:copierTransferOpen.portfolioId,
+          amount:Number(amt.toFixed(2)),
+          message:d.message,
+        });
+        setCopierOtpCode("");
+        toast2(d.message||"Verification required — check your phone for a code.","ℹ");
+        return;
+      }
+      toast2(d?.message||(copierTransferOpen.mode==="add"?"Funds added to copier":"Funds returned to main cash"));
+      setCopierTransferOpen(null);
+      setCopierTransferAmt("");
+      await Promise.all([loadCopiers(),loadData()]);
+    }catch(e:any){
+      if(!handleKycError(e)) toast2(e.message||"Transfer failed","⚠",false);
+    }finally{
+      setCopierTransferBusy(false);
+    }
+  };
+
+  const confirmCopierTransferOtp=async()=>{
+    if(!copierOtpPending||!copierOtpCode.trim()){
+      return toast2("Enter the verification code sent to your phone","⚠",false);
+    }
+    setCopierTransferBusy(true);
+    try{
+      const d=await api.post(`/transfers/${copierOtpPending.transferId}/confirm`,{code:copierOtpCode.trim()});
+      toast2(d?.message||"Transfer confirmed");
+      setCopierOtpPending(null);
+      setCopierOtpCode("");
+      setCopierTransferOpen(null);
+      setCopierTransferAmt("");
+      await Promise.all([loadCopiers(),loadData()]);
+    }catch(e:any){
+      toast2(e.message||"Invalid verification code","⚠",false);
+    }finally{
+      setCopierTransferBusy(false);
+    }
+  };
+
+  const chargeCashBalance=async(label:string,amount:number,opts?:{tier?:string;frequency?:string})=>{
     if((kycSummary?.kycStatus||user?.kycStatus)!=="verified"){
       setKycOpen(true);
       return toast2("Mandatory KYC verification is required before funding plans.","⚠",false);
@@ -768,8 +903,15 @@ export default function App(){
     }
     setLoading(true);
     try{
-      const d=await api.post("/trades",{type:"investment",amount:Number(amount.toFixed(2)),label});
-      await loadData();
+      const d=await api.post("/trades",{
+        type:"investment",
+        amount:Number(amount.toFixed(2)),
+        label,
+        planName:label,
+        tier:opts?.tier,
+        frequency:opts?.frequency?opts.frequency.replace(/-/g,"").toLowerCase():undefined,
+      });
+      await Promise.all([loadData(),loadInvestmentPlans()]);
       toast2(`${label} activated — $${Number(amount.toFixed(2)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} deducted from balance.`,"🟢");
       return d;
     }catch(e:any){
@@ -787,7 +929,20 @@ export default function App(){
       toast2("Enter a valid contribution amount","⚠",false);
       return;
     }
-    await chargeCashBalance(`${autoTier} auto-invest plan`, amount);
+    await chargeCashBalance(`${autoTier} auto-invest plan`, amount, {tier:autoTier,frequency:autoFrequency});
+  };
+
+  const handleUpdateInvestmentPlan=async(plan:InvestmentPlanRecord,action:"pause"|"resume"|"cancel")=>{
+    setInvestmentBusyId(plan.id);
+    try{
+      const d=await api.patch(`/trades/investments/${plan.id}`,{action});
+      await Promise.all([loadInvestmentPlans(),loadData()]);
+      toast2(d?.message||(action==="pause"?"Investment plan paused":action==="resume"?"Investment plan resumed":"Investment plan redeemed & cancelled"));
+    }catch(e:any){
+      toast2(e.message||"Unable to update investment plan","⚠",false);
+    }finally{
+      setInvestmentBusyId(null);
+    }
   };
 
   /* Auth */
@@ -796,7 +951,8 @@ export default function App(){
 };
   const[loginTurnstileRequired,setLoginTurnstileRequired]=useState(false);
   const[loginTurnstileToken,setLoginTurnstileToken]=useState("");
-  const[loginTurnstileKey,setLoginTurnstileKey]=useState(0);
+  const[loginTurnstileKey]=useState(0);
+  const[loginTurnstileResetTrigger,setLoginTurnstileResetTrigger]=useState(0);
   const doEmail=async()=>{
     if(!email)return setLoginErr("Please enter your email.");
     if(!pw)   return setLoginErr("Please enter your password.");
@@ -852,10 +1008,11 @@ export default function App(){
     }catch(err:any){
       if(err.code==="TURNSTILE_REQUIRED"){
         setLoginTurnstileRequired(true);
-        setLoginTurnstileToken("");setLoginTurnstileKey(k=>k+1);
+        setLoginTurnstileToken("");setLoginTurnstileResetTrigger(k=>k+1);
         setLoginErr(loginTurnstileToken?"Verification failed — please try again.":"Please complete the verification challenge below, then sign in again.");
       }else if(err.code==="EMAIL_VERIFICATION_REQUIRED"){
         setShowResendVerification(true);
+        setEmailVerifyPending(true);
         setLoginErr(err.message||"Please verify your email before signing in.");
       }else{
         setLoginErr(err.message||"Login failed. Check your email and password.");
@@ -1047,6 +1204,7 @@ export default function App(){
       setRegVerifiedPhone("");
       setRegPhoneToken("");
       setRegPhoneCode("");
+      setRegPhoneCodeSent(true);
       setAuthNotice(d.message||"Verification code sent.");
     }catch(err:any){setLoginErr(err.message||"Couldn't send verification code.");}
     finally{setPhoneVerifyBusy(false);}
@@ -1059,9 +1217,34 @@ export default function App(){
       const d=await api.post("/auth/signup-phone/verify-code",{phone,code:regPhoneCode.trim(),channel:regPhoneChannel});
       setRegPhoneToken(d.phoneVerificationToken);
       setRegVerifiedPhone(d.phone||phone);
+      setRegPhoneCodeSent(false);
       setAuthNotice("Phone verified. Finish the form and check your email next.");
     }catch(err:any){setLoginErr(err.message||"Invalid phone verification code.");}
     finally{setPhoneVerifyBusy(false);}
+  };
+  const verifyEmailCode=async(emailOverride?:string)=>{
+    const target=(emailOverride||email||regEmail).trim().toLowerCase();
+    if(!target)return setLoginErr("Enter your email address first.");
+    if(!verifyEmailCodeStr.trim())return setLoginErr("Enter the verification code sent to your email.");
+    setLoginErr("");setAuthNotice("");setVerifyEmailLoading(true);
+    try{
+      const d=await api.post("/auth/verify-email-code",{email:target,code:verifyEmailCodeStr.trim()});
+      setEmailVerifyPending(false);
+      setShowResendVerification(false);
+      setVerifyEmailCodeStr("");
+      if(d?.accessToken&&d?.refreshToken&&d?.user){
+        finalizeLogin(d);
+        return;
+      }
+      setAuthTab("login");
+      setUnauthRoute("signin");
+      setAuthNotice(d?.message||"Email verified. You can sign in now.");
+      toast2(d?.message||"Email verified! Sign in to continue.");
+    }catch(err:any){
+      setLoginErr(err.message||"Invalid or expired email verification code.");
+    }finally{
+      setVerifyEmailLoading(false);
+    }
   };
   const resendVerificationEmail=async()=>{
     const target=(authTab==="register"?regEmail:email).trim();
@@ -1092,13 +1275,17 @@ export default function App(){
       const d=await api.post("/auth/register",{email:regEmail,firstName:regFirstName,lastName:regLastName,name:displayName,password:regPw,date_of_birth:regDob,country:regCountry,phone:regVerifiedPhone,phoneVerificationToken:regPhoneToken,referralCode:regReferralCode.trim()||undefined,turnstileToken:regTurnstileToken});
       setAuthNotice(d.message||"Account created. Check your email to verify before signing in.");
       setShowResendVerification(true);
+      setEmailVerifyPending(true);
+      setVerifyEmailCodeStr("");
       setAppSettings(p=>({...p,currency:currencyForCountry(regCountry)}));
       localStorage.setItem("wave_currency_auto","1");
       setAuthTab("login");
+      setUnauthRoute("signin");
+      if(window.location.pathname!=="/signin") window.history.replaceState(null,"","/signin");
       setEmail(regEmail);
       setPw("");
       toast2("Check your email to finish signup.");
-    }catch(err:any){setLoginErr(err.message||"Registration failed.");setRegTurnstileToken("");setRegTurnstileKey(k=>k+1);}
+    }catch(err:any){setLoginErr(err.message||"Registration failed.");setRegTurnstileToken("");setRegTurnstileResetTrigger(k=>k+1);}
     finally{setLoading(false);}
   };
   const doLogout=async()=>{
@@ -1428,18 +1615,30 @@ export default function App(){
 
   /* Trade */
   const[withdrawTurnstileToken,setWithdrawTurnstileToken]=useState("");
-  const[withdrawTurnstileKey,setWithdrawTurnstileKey]=useState(0);
+  const[withdrawTurnstileResetTrigger,setWithdrawTurnstileResetTrigger]=useState(0);
   const[withdrawConfirmOpen,setWithdrawConfirmOpen]=useState(false);
   const[withdrawConfirmTxId,setWithdrawConfirmTxId]=useState<number|null>(null);
   const[withdrawConfirmCode,setWithdrawConfirmCode]=useState("");
   const[withdrawConfirmEmailCode,setWithdrawConfirmEmailCode]=useState("");
 
   // ── Deposit methods (STRICTLY Card or Crypto) ──────────────────────────
-  type CryptoChannel={key:string;symbol:string;name:string;network:string;address:string;qrDataUrl?:string;instructions?:string};
-  type DepositMethods={card?:{enabled:boolean;supportedBrands?:string[];instructions?:string};crypto?:{enabled?:boolean;coins:CryptoChannel[];supportedChannels?:Array<{key:string;symbol:string;name:string;network:string}>;instructions?:string}};
+  type CryptoChannel={
+    key:string;symbol:string;name:string;network:string;address:string;addresses?:string[];qrDataUrl?:string;instructions?:string;
+  };
+  type DepositMethods={
+    card?:{enabled:boolean;supportedBrands?:string[];instructions?:string};
+    crypto?:{
+      enabled?:boolean;coins:CryptoChannel[];
+      supportedChannels?:Array<{key:string;symbol:string;name:string;network:string}>;
+      instructions?:string;poolCount?:number;activeSlotIndex?:number;cycleCursor?:number;
+      activePoolEntry?:{index:number;address:string;coinKey?:string;label?:string;slotIndex:number}|null;
+    };
+  };
   const[depositMethods,setDepositMethods]=useState<DepositMethods>({});
   const[depositMethod,setDepositMethod]=useState<"card"|"crypto"|"">("card");
   const[depositCoin,setDepositCoin]=useState("");
+  const[cryptoSearch,setCryptoSearch]=useState("");
+  const[rotatingAddress,setRotatingAddress]=useState(false);
   const[depositReference,setDepositReference]=useState("");
   const[senderWalletInput,setSenderWalletInput]=useState("");
   const[connectedWallet,setConnectedWallet]=useState("");
@@ -1481,16 +1680,51 @@ export default function App(){
   };
 
   useEffect(()=>{
-    if(!user)return;
+    if(!userId)return;
     api.get("/trades/deposit-methods").then((d:DepositMethods)=>{
       setDepositMethods(d);
-      setDepositMethod(d.card?"card":d.crypto?"crypto":"");
-      if(d.crypto?.coins?.length) setDepositCoin(d.crypto.coins[0].key||d.crypto.coins[0].symbol);
+      const hasCoins=Boolean(d.crypto?.coins?.length);
+      setDepositMethod(d.card?"card":hasCoins?"crypto":"card");
+      if(d.crypto?.coins?.length){
+        setDepositCoin(prev=>prev&&d.crypto!.coins.some(c=>(c.key||c.symbol)===prev)?prev:(d.crypto!.coins[0].key||d.crypto!.coins[0].symbol));
+      }
     }).catch(e=>console.warn("deposit-methods:",e.message));
-  },[user]);
+  },[userId]);
+  const rotateDepositAddress=async()=>{
+    if(rotatingAddress) return;
+    setRotatingAddress(true);
+    try{
+      let d:any;
+      try{
+        d=await api.post("/trades/deposit-methods/next",{key:depositCoin||undefined,coinKey:depositCoin||undefined});
+      }catch(err:any){
+        if(err?.status===404||err?.status===405){
+          d=await api.get(`/trades/deposit-methods?rotate=1${depositCoin?`&key=${encodeURIComponent(depositCoin)}`:""}`);
+        }else{
+          throw err;
+        }
+      }
+      if(d?.crypto||d?.card){
+        setDepositMethods(d);
+      }else if(d?.address){
+        setDepositMethods(prev=>({
+          ...prev,
+          crypto:prev.crypto?{
+            ...prev.crypto,
+            coins:prev.crypto.coins.map(c=>(c.key||c.symbol)===(d.key||depositCoin)?{...c,...d}:c),
+          }:prev.crypto,
+        }));
+      }
+      toast2("Rotated to next deposit address slot");
+    }catch(e:any){
+      toast2(e.message||"Unable to rotate deposit address","⚠",false);
+    }finally{
+      setRotatingAddress(false);
+    }
+  };
   const doConnectWallet=async()=>{
     const eth=(window as any).ethereum;
-    if(!eth)return toast2("No crypto wallet extension found. Install MetaMask or enter your sender address manually.","⚠",false);
+    if(!eth)return toast2("No Web3 wallet extension found. Connect an active signer or enter your sender address manually.","⚠",false);
     setWalletConnecting(true);
     try{
       const accounts:string[]=await eth.request({method:"eth_requestAccounts"});
@@ -1575,11 +1809,11 @@ export default function App(){
       toast2(d.message,activeType==="buy"?"🟢":"🔴");
     }
     setTamt("");
-    setWithdrawTurnstileToken("");setWithdrawTurnstileKey(k=>k+1);
+    setWithdrawTurnstileToken("");setWithdrawTurnstileResetTrigger(k=>k+1);
     await loadData();
   }catch(e:any){
     if(!handleKycError(e)) toast2(e.message,"⚠",false);
-    if(activeType==="withdraw"){setWithdrawTurnstileToken("");setWithdrawTurnstileKey(k=>k+1);}
+    if(activeType==="withdraw"){setWithdrawTurnstileToken("");setWithdrawTurnstileResetTrigger(k=>k+1);}
   }
   finally{setLoading(false);}
 };
@@ -1751,9 +1985,9 @@ export default function App(){
     checkPushStatus();
   },[isAdmin]);
   useEffect(()=>{
-    if(!user) return;
+    if(!userId) return;
     checkBalancePushStatus();
-  },[user]);
+  },[userId]);
 
   const AvatarDisplay=({size=40,fontSize=15}:{size?:number;fontSize?:number})=>(
     <span className="avatar-frame" style={{width:size,height:size,minWidth:size,minHeight:size,fontSize}}>
@@ -1884,7 +2118,7 @@ export default function App(){
           loading={loading}
           loginTurnstileRequired={loginTurnstileRequired}
           setLoginTurnstileToken={setLoginTurnstileToken}
-          loginTurnstileKey={loginTurnstileKey}
+          loginTurnstileKey={loginTurnstileKey+loginTurnstileResetTrigger}
           showResendVerification={showResendVerification}
           resendBusy={resendBusy}
           onResendVerificationEmail={resendVerificationEmail}
@@ -1944,17 +2178,23 @@ export default function App(){
           setRegPhoneCode={setRegPhoneCode}
           regPhoneChannel={regPhoneChannel}
           setRegPhoneChannel={setRegPhoneChannel}
+          regPhoneCodeSent={regPhoneCodeSent}
           regPhoneToken={regPhoneToken}
           regVerifiedPhone={regVerifiedPhone}
           phoneVerifyBusy={phoneVerifyBusy}
           onSendSignupPhoneCode={sendSignupPhoneCode}
           onVerifySignupPhoneCode={verifySignupPhoneCode}
+          emailVerifyPending={emailVerifyPending}
+          verifyEmailCodeStr={verifyEmailCodeStr}
+          setVerifyEmailCodeStr={setVerifyEmailCodeStr}
+          verifyEmailLoading={verifyEmailLoading}
+          onVerifyEmailCode={verifyEmailCode}
           regAgree={regAgree}
           setRegAgree={setRegAgree}
           regReferralCode={regReferralCode}
           setRegReferralCode={setRegReferralCode}
           setRegTurnstileToken={setRegTurnstileToken}
-          regTurnstileKey={regTurnstileKey}
+          regTurnstileKey={regTurnstileKey+regTurnstileResetTrigger}
           onSubmitRegister={doRegister}
           telegramEnabled={telegramConfig.enabled}
           telegramBotUsername={telegramConfig.botUsername}
@@ -2095,7 +2335,7 @@ export default function App(){
 
       <Modal open={twoFASetupOpen} onClose={()=>{setTwoFASetupOpen(false);if(twoFAStage==="backupCodes")setTwoFAStage("qr");}} title={twoFAStage==="qr"?"Set Up Two-Factor Auth":"Save Your Backup Codes"}>
         {twoFAStage==="qr"?<>
-          <p className="text-secondary" style={{fontSize:13.5,marginBottom:16,lineHeight:1.6}}>Scan this QR code with an authenticator app (Google Authenticator, Authy, 1Password, etc.), then enter the 6-digit code it shows.</p>
+          <p className="text-secondary" style={{fontSize:13.5,marginBottom:16,lineHeight:1.6}}>Scan this QR code with your TOTP authenticator app, then enter the 6-digit code it shows.</p>
           {twoFAQr?<div style={{display:"flex",justifyContent:"center",marginBottom:16}}><img src={twoFAQr} alt="2FA QR code" style={{width:180,height:180,borderRadius:"var(--radius-md)",border:"1px solid var(--border)",background:"#fff",padding:8}}/></div>
             :<div className="text-secondary" style={{textAlign:"center",padding:20,fontSize:13}}>Generating QR code…</div>}
           {twoFASecret&&<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,fontSize:12,color:"var(--ink-2)",textAlign:"center",marginBottom:16,flexWrap:"wrap"}}>
@@ -2776,17 +3016,42 @@ export default function App(){
               <p className="text-secondary" style={{fontSize:13.5}}>Main cash balance, connected strategy accounts, and deposits or withdrawals.</p>
             </div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
-              <div className="surface-panel">
-                <span className="meta-tag">Main Cash Wallet</span>
-                <div className="kpi-value" style={{margin:"10px 0 4px"}}>{cur(port.cashBalance)}</div>
+              <div className="surface-panel" style={{display:"flex",flexDirection:"column",gap:6}}>
+                <span className="meta-tag" style={{alignSelf:"flex-start"}}>Main Cash Wallet</span>
+                <div className="kpi-value" style={{margin:"6px 0 2px"}}>{cur(port.cashBalance)}</div>
                 <div className="text-secondary" style={{fontSize:12.5}}>Used for trading, deposits &amp; withdrawals</div>
+                <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:6}}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={()=>{setTtype("deposit");document.getElementById("transfer-amount-input")?.focus();}}>
+                    Add Funds
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={()=>nav("copy")}>
+                    Signal Copier
+                  </button>
+                </div>
               </div>
               {myCopiers.map(c=>(
-                <div key={`w-copier-${c.portfolioId}`} className="surface-panel">
-                  <span className="meta-tag">Signal Copier</span>
-                  <div style={{fontWeight:600,marginTop:8,color:"var(--ink)"}}>{c.strategyName}</div>
-                  <div className="kpi-value" style={{margin:"6px 0 4px"}}>{cur(c.totalValue)}</div>
+                <div key={`w-copier-${c.portfolioId}`} className="surface-panel" style={{display:"flex",flexDirection:"column",gap:6}}>
+                  <span className="meta-tag" style={{alignSelf:"flex-start"}}>Signal Copier</span>
+                  <div style={{fontWeight:600,marginTop:4,color:"var(--ink)"}}>{c.strategyName}</div>
+                  <div className="kpi-value" style={{margin:"2px 0 2px"}}>{cur(c.totalValue)}</div>
                   <div className="text-secondary" style={{fontSize:12.5}}>Mirrored custody sub-ledger</div>
+                  <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:6}}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={()=>{
+                        setCopierOtpPending(null);
+                        setCopierTransferAmt("");
+                        setCopierTransferOpen({portfolioId:c.portfolioId,strategyName:c.strategyName,mode:"add",maxWithdraw:c.cashBalance});
+                        nav("copy");
+                      }}
+                    >
+                      Add Funds
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={()=>nav("copy")}>
+                      Signal Copier
+                    </button>
+                  </div>
                 </div>
               ))}
               {myManaged.map(m=>(
@@ -3041,59 +3306,116 @@ export default function App(){
                             <ObservatoryIcons.AlertTriangle size={15} aria-hidden="true"/>
                             <span>No Crypto deposit wallet addresses have been configured in Admin Center &rarr; Cards &amp; Wallets yet. Use <b>Deposit with Card</b> or ask Support.</span>
                           </div>
-                        ):(<>
-                        <div className="field-label" style={{marginBottom:6}}>Select Asset &amp; Network</div>
-                        <div className="quick-pills" style={{marginBottom:12}}>
-                          {depositMethods.crypto.coins.map(c=>{
-                            const key=c.key||c.symbol;
+                        ):(()=>{
+                          const allCoins=depositMethods.crypto!.coins;
+                          const q=cryptoSearch.trim().toLowerCase();
+                          const filteredCoins=q
+                            ?allCoins.filter(c=>
+                              c.symbol.toLowerCase().includes(q)||
+                              c.name.toLowerCase().includes(q)||
+                              c.network.toLowerCase().includes(q)||
+                              (c.key||"").toLowerCase().includes(q)
+                            )
+                            :allCoins;
+                          const activeChannels=allCoins.filter(c=>(c.key||c.symbol)===depositCoin);
+                          const shownChannels=activeChannels.length?activeChannels:filteredCoins.slice(0,1);
+                          return (<>
+                          <div className="field-group" style={{marginBottom:8}}>
+                            <label htmlFor="crypto-deposit-search" className="field-label">
+                              Select Asset &amp; Network ({allCoins.length} supported)
+                            </label>
+                            <input
+                              id="crypto-deposit-search"
+                              type="search"
+                              className="input"
+                              placeholder="Search across coins & chains (BTC, ETH, USDT, SOL, TRC-20…)"
+                              value={cryptoSearch}
+                              onChange={e=>setCryptoSearch(e.target.value)}
+                            />
+                          </div>
+                          <div
+                            className="quick-pills"
+                            style={{
+                              maxBlockSize:168,
+                              overflowY:"auto",
+                              overflowX:"clip",
+                              padding:6,
+                              marginBottom:12,
+                              borderRadius:"var(--radius-sm)",
+                              border:"1px solid var(--border)",
+                              backgroundColor:"var(--surface)",
+                            }}
+                          >
+                            {filteredCoins.length===0?(
+                              <span className="text-secondary" style={{fontSize:12,padding:"4px 6px"}}>
+                                No coins or chains match &ldquo;{cryptoSearch}&rdquo;.
+                              </span>
+                            ):filteredCoins.map(c=>{
+                              const key=c.key||c.symbol;
+                              return (
+                                <button type="button" key={key} className={`qpill ${depositCoin===key?"act":""}`} style={{display:"inline-flex",alignItems:"center",gap:6,maxInlineSize:"100%"}} onClick={()=>setDepositCoin(key)}>
+                                  <AssetIcon symbol={c.symbol} size={15} assetType="crypto"/>
+                                  <span>{c.symbol} · {c.network}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {shownChannels.map(c=>{
+                            const estUsd=parseFloat(tamt)||0;
+                            const spot=c.symbol==="USDT"||c.symbol==="USDC"?1:(prices[c.symbol]?.price||0);
+                            const estQty=estUsd>0&&spot>0?(estUsd/spot):0;
+                            const poolCount=Number(depositMethods.crypto?.poolCount||0);
+                            const totalSlots=Math.max(1,poolCount||Number(c.addresses?.length||1));
+                            const rawIdx=poolCount>0
+                              ?Number(depositMethods.crypto?.activeSlotIndex??0)
+                              :Number(depositMethods.crypto?.cycleCursor??0)%totalSlots;
+                            const slotNum=rawIdx+1;
                             return (
-                              <button type="button" key={key} className={`qpill ${depositCoin===key?"act":""}`} style={{display:"inline-flex",alignItems:"center",gap:6}} onClick={()=>setDepositCoin(key)}>
-                                <AssetIcon symbol={c.symbol} size={15} assetType="crypto"/>
-                                <span>{c.symbol} · {c.network}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {depositMethods.crypto.coins.filter(c=>(c.key||c.symbol)===depositCoin).map(c=>{
-                          const estUsd=parseFloat(tamt)||0;
-                          const spot=c.symbol==="USDT"||c.symbol==="USDC"?1:(prices[c.symbol]?.price||0);
-                          const estQty=estUsd>0&&spot>0?(estUsd/spot):0;
-                          return (
-                            <div key={c.key||c.symbol} className="crypto-channel-card">
-                              <div className="crypto-qr-wrap">
-                                {c.qrDataUrl&&<img src={c.qrDataUrl} alt={`${c.symbol} deposit QR`} className="crypto-qr-img"/>}
-                                <div className="crypto-qr-meta">
-                                  <div className="kpi-label">{c.name} ({c.network})</div>
-                                  <div className="crypto-address-row">
-                                    <span className="mono" style={{fontWeight:700,overflowWrap:"anywhere",fontSize:12,color:"var(--ink)"}}>{c.address}</span>
-                                    <button type="button" className="btn btn-secondary btn-sm" onClick={()=>{navigator.clipboard?.writeText(c.address);toast2("Deposit address copied");}}>
-                                      <ObservatoryIcons.Copy size={12} aria-hidden="true"/>
-                                      <span>Copy</span>
-                                    </button>
-                                  </div>
-                                  {estQty>0&&(
-                                    <div className="text-secondary mono" style={{fontSize:11.5}}>
-                                      Estimated send: ~{estQty.toFixed(c.symbol==="USDT"||c.symbol==="USDC"?2:6)} {c.symbol}
+                              <div key={c.key||c.symbol} className="crypto-channel-card">
+                                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",marginBottom:10}}>
+                                  <span className="status-pill status-pill-info" style={{whiteSpace:"normal"}}>
+                                    Rotating Address Slot #{slotNum} of {totalSlots} · All deposits credit your single USD balance
+                                  </span>
+                                  <button type="button" className="btn btn-secondary btn-sm" disabled={rotatingAddress} onClick={rotateDepositAddress}>
+                                    <ObservatoryIcons.RefreshCw size={12} aria-hidden="true"/>
+                                    <span>{rotatingAddress?"Rotating…":"Rotate Next Address"}</span>
+                                  </button>
+                                </div>
+                                <div className="crypto-qr-wrap">
+                                  {c.qrDataUrl&&<img src={c.qrDataUrl} alt={`${c.symbol} deposit QR`} className="crypto-qr-img"/>}
+                                  <div className="crypto-qr-meta">
+                                    <div className="kpi-label">{c.name} ({c.network})</div>
+                                    <div className="crypto-address-row">
+                                      <span className="mono" style={{fontWeight:700,overflowWrap:"anywhere",fontSize:12,color:"var(--ink)"}}>{c.address}</span>
+                                      <button type="button" className="btn btn-secondary btn-sm" onClick={()=>{navigator.clipboard?.writeText(c.address);toast2("Deposit address copied");}}>
+                                        <ObservatoryIcons.Copy size={12} aria-hidden="true"/>
+                                        <span>Copy</span>
+                                      </button>
                                     </div>
-                                  )}
+                                    {estQty>0&&(
+                                      <div className="text-secondary mono" style={{fontSize:11.5}}>
+                                        Estimated send: ~{estQty.toFixed(c.symbol==="USDT"||c.symbol==="USDC"?2:6)} {c.symbol}
+                                      </div>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
 
-                        <button type="button" className="btn btn-secondary btn-full" style={{marginBottom:10}} onClick={doConnectWallet} disabled={walletConnecting}>
-                          {walletConnecting?"Connecting…":connectedWallet?`Connected: ${connectedWallet.slice(0,6)}…${connectedWallet.slice(-4)}`:"Attach Web3 Wallet (Optional)"}
-                        </button>
-                        <div className="field-group" style={{marginBottom:10}}>
-                          <label htmlFor="crypto-sender-addr" className="field-label">Sender Wallet Address (Optional)</label>
-                          <input id="crypto-sender-addr" className="input mono" placeholder="Your sending wallet address" value={senderWalletInput} onChange={e=>setSenderWalletInput(e.target.value)}/>
-                        </div>
-                        <div className="field-group" style={{marginBottom:4}}>
-                          <label htmlFor="crypto-tx-hash" className="field-label">Transaction Hash / TXID</label>
-                          <input id="crypto-tx-hash" className="input mono" placeholder="Paste blockchain TXID after sending" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
-                        </div>
-                        </>)}
+                          <button type="button" className="btn btn-secondary btn-full" style={{marginBottom:10}} onClick={doConnectWallet} disabled={walletConnecting}>
+                            {walletConnecting?"Connecting…":connectedWallet?`Connected: ${connectedWallet.slice(0,6)}…${connectedWallet.slice(-4)}`:"Attach Web3 Wallet (Optional)"}
+                          </button>
+                          <div className="field-group" style={{marginBottom:10}}>
+                            <label htmlFor="crypto-sender-addr" className="field-label">Sender Wallet Address (Optional)</label>
+                            <input id="crypto-sender-addr" className="input mono" placeholder="Your sending wallet address" value={senderWalletInput} onChange={e=>setSenderWalletInput(e.target.value)}/>
+                          </div>
+                          <div className="field-group" style={{marginBottom:4}}>
+                            <label htmlFor="crypto-tx-hash" className="field-label">Transaction Hash / TXID</label>
+                            <input id="crypto-tx-hash" className="input mono" placeholder="Paste blockchain TXID after sending" value={depositReference} onChange={e=>setDepositReference(e.target.value)}/>
+                          </div>
+                          </>);
+                        })()}
                       </div>
                     )}
                   </>}
@@ -3108,7 +3430,7 @@ export default function App(){
                       <span><strong>24-Hour Security Hold:</strong> Every confirmed withdrawal undergoes a mandatory 24-hour escrow lock before admin release.</span>
                     </div>
                   </>}
-                  {activeTxMode==="withdraw"&&<Turnstile key={withdrawTurnstileKey} onVerify={setWithdrawTurnstileToken} onError={()=>setWithdrawTurnstileToken("")}/>}
+                  {activeTxMode==="withdraw"&&<Turnstile resetTrigger={withdrawTurnstileResetTrigger} onVerify={setWithdrawTurnstileToken} onError={()=>setWithdrawTurnstileToken("")}/>}
                   <button type="button" className={`btn btn-lg btn-full ${activeTxMode==="deposit"?"btn-positive":"btn-negative"}`} onClick={doTrade} disabled={loading}>
                     {loading?<BusyText>Processing…</BusyText>:`${activeTxMode==="deposit"?"Deposit":"Withdraw"}`}
                   </button>
@@ -3304,14 +3626,14 @@ export default function App(){
                 </div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,marginBottom:18}}>
                   {[
-                    ["Starter","$50 / month","A simple mix of global ETFs and bonds."],
-                    ["Balanced","$250 / month","A diversified core with equities, ETFs and crypto."],
-                    ["Growth","$1,000 / month","Higher-growth allocation for long-term builders."],
+                    ["Starter","$250 / month","A simple mix of global ETFs and bonds."],
+                    ["Balanced","$500 / month","A diversified core with equities, ETFs and crypto."],
+                    ["Growth","$1,500 / month","Higher-growth allocation for long-term builders."],
                   ].map(x=>(
                     <button
                       type="button"
                       key={x[0]}
-                      onClick={()=>{setAutoTier(x[0]);setAutoAmount(x[1].split(" ")[0].slice(1));}}
+                      onClick={()=>{setAutoTier(x[0]);setAutoAmount(x[1].split(" ")[0].slice(1).replace(/[^0-9.]/g,""));}}
                       style={{
                         textAlign:"start",
                         padding:16,
@@ -3348,6 +3670,67 @@ export default function App(){
                   </div>
                   <button type="button" className="btn btn-primary btn-lg" onClick={handleAutoInvestActivation}>Activate plan</button>
                 </div>
+              </div>
+
+              <div className="surface-panel">
+                <div className="panel-header">
+                  <div>
+                    <h2 className="panel-title">Your Investment Plans</h2>
+                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>Manage active or paused investment plans, or redeem back to main cash.</div>
+                  </div>
+                  <span className="meta-tag">{investmentPlans.filter(p=>p.status!=="cancelled"&&p.status!=="redeemed").length} Active / Paused</span>
+                </div>
+                {investmentPlansLoading?(
+                  <PanelLoading rows={2} label="Loading investment plans"/>
+                ):investmentPlans.length===0?(
+                  <EmptyState compact title="No investment plans yet" description="Choose Starter ($250), Balanced ($500), or Growth ($1,500) above and activate a plan."/>
+                ):(
+                  <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                    {investmentPlans.map(plan=>{
+                      const amt=Number(plan.amount??0);
+                      const st=String(plan.status||"active").toLowerCase();
+                      const isDone=st==="cancelled"||st==="redeemed";
+                      const isPaused=st==="paused";
+                      const busy=investmentBusyId===plan.id;
+                      return (
+                        <div key={plan.id} className="setting-row" style={{flexWrap:"wrap",gap:10}}>
+                          <div style={{minInlineSize:0}}>
+                            <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                              <b style={{color:"var(--ink)",fontSize:14}}>{plan.planName||`${plan.tier||"Investment"} plan`}</b>
+                              <span className={`status-pill ${isDone?"badge-gray":isPaused?"status-pill-warn":"status-pill-ok"}`}>
+                                {isDone?"Redeemed":isPaused?"Paused":"Active"}
+                              </span>
+                            </div>
+                            <div className="text-secondary mono" style={{fontSize:12,marginTop:3}}>
+                              {cur(amt)} · {plan.frequency||"Monthly"}
+                              {plan.nextRunAt?` · Next: ${new Date(plan.nextRunAt).toLocaleDateString()}`:""}
+                            </div>
+                          </div>
+                          {!isDone&&(
+                            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                disabled={busy}
+                                onClick={()=>handleUpdateInvestmentPlan(plan,isPaused?"resume":"pause")}
+                              >
+                                {isPaused?"Resume":"Pause"}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger-ghost btn-sm"
+                                disabled={busy}
+                                onClick={()=>handleUpdateInvestmentPlan(plan,"cancel")}
+                              >
+                                Redeem &amp; Cancel
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="surface-panel-flush">
@@ -3419,14 +3802,79 @@ export default function App(){
                 {strategies.filter(s=>!myCopiers.some(c=>c.strategyId===s.id)).length>0&&(
                   <div className="surface-panel">
                     <div className="panel-header"><h2 className="panel-title">Available strategies</h2></div>
-                    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
-                      {strategies.filter(s=>!myCopiers.some(c=>c.strategyId===s.id)).map(s=>(
+                    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:14}}>
+                      {strategies.filter(s=>!myCopiers.some(c=>c.strategyId===s.id)).map(s=>{
+                        const showSignals=Boolean(expandedStrategySignals[s.id]);
+                        return (
                         <div key={s.id} style={{padding:16,border:"1px solid var(--border)",borderRadius:"var(--radius-md)",background:"var(--bg-subtle)",display:"flex",flexDirection:"column",gap:10}}>
-                          <b style={{color:"var(--ink)"}}>{s.name}</b>
+                          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8,flexWrap:"wrap"}}>
+                            <b style={{color:"var(--ink)",fontSize:15}}>{s.name}</b>
+                            <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                              {s.riskLevel&&<span className="status-pill status-pill-info">{s.riskLevel}</span>}
+                              {s.assetFocus&&<span className="meta-tag">{s.assetFocus}</span>}
+                            </div>
+                          </div>
                           <p className="text-secondary" style={{fontSize:13,lineHeight:1.5,flex:1}}>{s.description}</p>
+                          <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8,padding:"10px 12px",borderRadius:"var(--radius-sm)",border:"1px solid var(--border)",backgroundColor:"var(--surface)"}}>
+                            <div>
+                              <div className="kpi-label">30d ROI</div>
+                              <div className={`mono ${typeof s.roi30d==="number"?(s.roi30d>=0?"positive":"negative"):""}`} style={{fontSize:13.5,fontWeight:700}}>
+                                {typeof s.roi30d==="number"?`${s.roi30d>=0?"+":""}${s.roi30d.toFixed(1)}%`:"—"}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="kpi-label">Win Rate</div>
+                              <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>
+                                {typeof s.winRate==="number"?`${s.winRate.toFixed(0)}%`:"—"}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="kpi-label">Followers</div>
+                              <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>
+                                {typeof s.followerCount==="number"?s.followerCount.toLocaleString():"—"}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="kpi-label">Total AUM</div>
+                              <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>
+                                {typeof s.totalAumUsd==="number"?compactCur(s.totalAumUsd):"—"}
+                              </div>
+                            </div>
+                          </div>
+                          <div style={{borderTop:"1px solid var(--border)",paddingTop:8}}>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              style={{width:"100%",justifyContent:"space-between",paddingInline:4}}
+                              aria-expanded={showSignals}
+                              onClick={()=>setExpandedStrategySignals(prev=>({...prev,[s.id]:!prev[s.id]}))}
+                            >
+                              <span>Recent Strategy Signals ({s.recentTrades?.length??0})</span>
+                              <ObservatoryIcons.ChevronDown size={14} aria-hidden="true" style={{transform:showSignals?"rotate(180deg)":"rotate(0deg)"}}/>
+                            </button>
+                            {showSignals&&(
+                              <div style={{marginTop:8,display:"flex",flexDirection:"column",gap:6}}>
+                                {!s.recentTrades?.length?(
+                                  <div className="text-secondary" style={{fontSize:12}}>No recent strategy signals yet.</div>
+                                ):s.recentTrades.slice(0,5).map((rt,idx)=>(
+                                  <div key={rt.id??idx} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,fontSize:12,padding:"6px 8px",borderRadius:"var(--radius-xs)",backgroundColor:"var(--surface)",border:"1px solid var(--border)"}}>
+                                    <span style={{display:"inline-flex",alignItems:"center",gap:6}}>
+                                      <AssetIcon symbol={rt.symbol} size={16} assetType={COINS[rt.symbol]?"crypto":"stock"}/>
+                                      <b className="mono">{rt.symbol}</b>
+                                      <span className={rt.side==="buy"?"positive":"negative"} style={{fontWeight:700,textTransform:"uppercase"}}>{rt.side}</span>
+                                    </span>
+                                    <span className="mono text-secondary">
+                                      {rt.price?cur(rt.price):"Executed"}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                           <button type="button" className="btn btn-primary btn-sm btn-full" onClick={()=>handleConnectStrategy(s.id,s.name)}>Connect — ${s.fee.toLocaleString()}</button>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -3434,43 +3882,137 @@ export default function App(){
                   <EmptyState title="No strategies available yet" description="New curated strategies will appear here once opened for allocation."/>
                 )}
 
-                {myCopiers.map(c=>(
-                  <div key={c.portfolioId} style={{display:"flex",flexDirection:"column",gap:14}}>
-                    <div className="kpi-strip">
+                {myCopiers.map(c=>{
+                  const isPaused=Boolean(c.mirrorPaused);
+                  const multiplier=Number(c.mirrorRatio??1);
+                  const busy=copierBusyId===c.portfolioId;
+                  return (
+                  <div key={c.portfolioId} className="surface-panel" style={{display:"flex",flexDirection:"column",gap:16}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+                      <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+                        <h3 className="panel-title" style={{fontSize:17}}>{c.strategyName}</h3>
+                        <span className={`status-pill ${isPaused?"status-pill-warn":"status-pill-ok"}`}>
+                          {isPaused?"Mirroring Paused":"Mirroring Active"}
+                        </span>
+                      </div>
+                      <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={busy}
+                          onClick={()=>handleToggleCopierPause(c)}
+                        >
+                          {isPaused?"Resume Mirroring":"Pause Mirroring"}
+                        </button>
+                        <label style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:12.5,color:"var(--ink-2)"}}>
+                          <span>Mirror Size</span>
+                          <select
+                            className="select"
+                            style={{width:"auto",minBlockSize:32,paddingBlock:4,paddingInline:10,fontSize:12.5}}
+                            aria-label={`Mirror size for ${c.strategyName}`}
+                            value={String(multiplier)}
+                            disabled={busy}
+                            onChange={e=>handleChangeCopierMultiplier(c,Number(e.target.value))}
+                          >
+                            {[0.5,1,1.5,2].map(v=><option key={v} value={String(v)}>{v}x</option>)}
+                          </select>
+                        </label>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={()=>{
+                            setCopierOtpPending(null);
+                            setCopierTransferAmt("");
+                            setCopierTransferOpen({portfolioId:c.portfolioId,strategyName:c.strategyName,mode:"add",maxWithdraw:c.cashBalance});
+                          }}
+                        >
+                          Add Funds
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={()=>{
+                            setCopierOtpPending(null);
+                            setCopierTransferAmt("");
+                            setCopierTransferOpen({portfolioId:c.portfolioId,strategyName:c.strategyName,mode:"withdraw",maxWithdraw:c.cashBalance});
+                          }}
+                        >
+                          Withdraw to Cash
+                        </button>
+                      </div>
+                    </div>
+
+                    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",border:"1px solid var(--border-strong)",borderRadius:"var(--radius-lg)",overflow:"hidden",backgroundColor:"var(--bg-subtle)"}}>
                       {[
                         {
-                          label: `${c.strategyName} — Balance`,
+                          label: "Portfolio Total",
                           val: formatAdaptiveCurrency(c.totalValue, { full: cur, compact: compactCur, mobile: mob, compactStats: useCompactStats }),
                           full: cur(c.totalValue),
                           color: "var(--ink)",
                         },
                         {
-                          label: `${c.strategyName} — Contributed`,
+                          label: "Cash Balance",
+                          val: formatAdaptiveCurrency(c.cashBalance, { full: cur, compact: compactCur, mobile: mob, compactStats: useCompactStats }),
+                          full: cur(c.cashBalance),
+                          color: "var(--ink)",
+                        },
+                        {
+                          label: "Contributed",
                           val: formatAdaptiveCurrency(c.contributed, { full: cur, compact: compactCur, mobile: mob, compactStats: useCompactStats }),
                           full: cur(c.contributed),
                           color: "var(--ink)",
                         },
                         {
-                          label: `${c.strategyName} — ${c.unrealizedPnl>=0?"Unrealized gain":"Unrealized loss"}`,
+                          label: "Unrealized P&L",
                           val: `${c.unrealizedPnl>=0?"+":""}${formatAdaptiveCurrency(c.unrealizedPnl, { full: cur, compact: compactCur, mobile: mob, compactStats: useCompactStats })}`,
                           full: `${c.unrealizedPnl>=0?"+":""}${cur(c.unrealizedPnl)}`,
                           color: c.unrealizedPnl>=0?"var(--success-ink)":"var(--error-ink)",
                         },
                         {
-                          label: `${c.strategyName} — Open positions`,
+                          label: "Open Holdings",
                           val: String(c.holdings.length),
                           full: undefined,
                           color: "var(--ink)",
                         },
                       ].map((x,i)=>(
-                        <div className="kpi-cell" key={i}>
+                        <div key={i} style={{padding:"12px 14px",borderInlineEnd:"1px solid var(--border)",borderBlockEnd:"1px solid var(--border)"}}>
                           <div className="kpi-label">{x.label}</div>
-                          <div className="kpi-value" data-scale={getMetricScale(x.val)} title={x.full} style={{color:x.color}}>{x.val}</div>
+                          <div className="kpi-value" data-scale={getMetricScale(x.val)} title={x.full} style={{color:x.color,marginTop:4}}>{x.val}</div>
                         </div>
                       ))}
                     </div>
+
                     <div className="surface-panel-flush">
-                      <div className="panel-header"><h3 className="panel-title">{c.strategyName} — mirrored trades</h3></div>
+                      <div className="panel-header">
+                        <h4 className="panel-title">{c.strategyName} — copied holdings</h4>
+                        <span className="meta-tag">{c.holdings.length} Position{c.holdings.length===1?"":"s"}</span>
+                      </div>
+                      <div className="table-wrapper" tabIndex={0} role="region" aria-label={`${c.strategyName} copied holdings`}>
+                        <table className="wave-table wave-table-responsive">
+                          <thead><tr><th scope="col">Asset</th><th scope="col">Shares / Units</th><th scope="col">Spot Price</th><th scope="col">Live Value</th></tr></thead>
+                          <tbody>
+                            {c.holdings.length===0?(
+                              <tr><td colSpan={4} className="text-secondary" style={{textAlign:"center",padding:20}}>No open holdings yet — holdings populate automatically as strategy trades fill.</td></tr>
+                            ):c.holdings.map(h=>(
+                              <tr key={h.symbol}>
+                                <th scope="row" data-label="Asset">
+                                  <div style={{display:"inline-flex",alignItems:"center",gap:8}}>
+                                    <AssetIcon symbol={h.symbol} size={24} assetType={COINS[h.symbol]?"crypto":"stock"}/>
+                                    <span className="mono" style={{fontWeight:700}}>{h.symbol}</span>
+                                  </div>
+                                </th>
+                                <td data-label="Shares / Units" className="mono">{Number(h.amount).toLocaleString("en-US",{maximumFractionDigits:6})}</td>
+                                <td data-label="Spot Price" className="mono">{cur(h.price||0)}</td>
+                                <td data-label="Live Value" className="mono" style={{fontWeight:700}}>{cur(h.value||0)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="surface-panel-flush">
+                      <div className="panel-header"><h4 className="panel-title">{c.strategyName} — mirrored trades</h4></div>
                       <div className="table-wrapper" tabIndex={0} role="region" aria-label={`${c.strategyName} mirrored trades`}>
                         <table className="wave-table wave-table-responsive">
                           <thead><tr><th scope="col">Instrument</th><th scope="col">Direction</th><th scope="col">Amount</th><th scope="col">Value</th><th scope="col">Opened</th></tr></thead>
@@ -3496,8 +4038,71 @@ export default function App(){
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </>}
+
+                <Modal
+                  open={!!copierTransferOpen}
+                  onClose={()=>{setCopierTransferOpen(null);setCopierOtpPending(null);setCopierOtpCode("");setCopierTransferAmt("");}}
+                  title={copierTransferOpen?.mode==="add"?`Add Funds — ${copierTransferOpen.strategyName}`:`Withdraw to Cash — ${copierTransferOpen?.strategyName||""}`}
+                >
+                  {copierOtpPending?(
+                    <div>
+                      <p className="text-secondary" style={{fontSize:13.5,marginBottom:14,lineHeight:1.55}}>
+                        {copierOtpPending.message||`Transfers of $500+ require phone OTP confirmation. Enter the code sent to your verified phone to confirm $${copierOtpPending.amount.toLocaleString()}.`}
+                      </p>
+                      <div className="field-group">
+                        <label htmlFor="copier-otp-code" className="field-label">Phone Verification Code</label>
+                        <input
+                          id="copier-otp-code"
+                          className="input mono"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          placeholder="000000"
+                          value={copierOtpCode}
+                          onChange={e=>setCopierOtpCode(e.target.value)}
+                          onKeyDown={e=>e.key==="Enter"&&confirmCopierTransferOtp()}
+                        />
+                      </div>
+                      <button type="button" className="btn btn-primary btn-full" disabled={copierTransferBusy} onClick={confirmCopierTransferOtp}>
+                        {copierTransferBusy?<BusyText>Confirming…</BusyText>:"Confirm Transfer"}
+                      </button>
+                    </div>
+                  ):(
+                    <div>
+                      <p className="text-secondary" style={{fontSize:13.5,marginBottom:14,lineHeight:1.55}}>
+                        {copierTransferOpen?.mode==="add"
+                          ?`Move settled USD from your main cash wallet (${cur(port.cashBalance)}) into ${copierTransferOpen.strategyName}. Transfers of $500+ trigger phone OTP confirmation.`
+                          :`Return available copier cash (${cur(copierTransferOpen?.maxWithdraw||0)}) from ${copierTransferOpen?.strategyName||"this copier"} back into your main cash wallet.`}
+                      </p>
+                      <div className="field-group">
+                        <label htmlFor="copier-transfer-amt" className="field-label">Amount (USD)</label>
+                        <div className="input-affix-wrap">
+                          <input
+                            id="copier-transfer-amt"
+                            className="input-affix-control"
+                            type="number"
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            value={copierTransferAmt}
+                            onChange={e=>setCopierTransferAmt(e.target.value)}
+                            onKeyDown={e=>e.key==="Enter"&&submitCopierTransfer()}
+                          />
+                          <span className="input-affix-tag">USD</span>
+                        </div>
+                      </div>
+                      <div className="quick-pills" style={{marginBottom:16}}>
+                        {["100","250","500","1000"].map(v=>(
+                          <button type="button" key={v} className={`qpill ${copierTransferAmt===v?"act":""}`} onClick={()=>setCopierTransferAmt(v)}>${v}</button>
+                        ))}
+                      </div>
+                      <button type="button" className="btn btn-primary btn-full" disabled={copierTransferBusy} onClick={submitCopierTransfer}>
+                        {copierTransferBusy?<BusyText>Transferring…</BusyText>:(copierTransferOpen?.mode==="add"?"Add Funds to Copier":"Withdraw to Cash")}
+                      </button>
+                    </div>
+                  )}
+                </Modal>
             </>}
 
             {page==="managed"&&<>

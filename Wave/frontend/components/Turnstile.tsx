@@ -34,12 +34,13 @@ function loadTurnstileScript(): Promise<void> {
     script.src = SCRIPT_SRC;
     script.async = true;
     script.defer = true;
+    script.crossOrigin = "anonymous";
     script.dataset.waveTurnstile = "true";
     script.onload = () => {
       if (window.turnstile?.render) resolve();
       else reject(new Error("Turnstile loaded without its render API"));
     };
-    script.onerror = () => reject(new Error("Failed to load Cloudflare Turnstile"));
+    script.onerror = () => reject(new Error("Failed to load verification script"));
     document.head.appendChild(script);
   }).catch((error: unknown) => {
     window.__turnstileScriptLoading = undefined;
@@ -50,22 +51,56 @@ function loadTurnstileScript(): Promise<void> {
   return window.__turnstileScriptLoading;
 }
 
+/**
+ * Warms the Turnstile script in the background on route transitions or hover
+ * so the widget renders without blocking initial paint.
+ */
+export function preloadTurnstileScript(): Promise<void> {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return Promise.resolve();
+  }
+  return loadTurnstileScript().catch(() => undefined);
+}
+
 type TurnstileProps = {
   onVerify: (token: string) => void;
   onError?: () => void;
   onLoad?: () => void;
+  resetTrigger?: number;
 };
 
-export function Turnstile({ onVerify, onError, onLoad }: TurnstileProps) {
+export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: TurnstileProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const callbacksRef = useRef({ onVerify, onError, onLoad });
+  const lastResetTriggerRef = useRef<number>(resetTrigger ?? 0);
   const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [ready, setReady] = useState(false);
 
   callbacksRef.current = { onVerify, onError, onLoad };
+
+  useEffect(() => {
+    if (resetTrigger === undefined || resetTrigger <= 0) {
+      lastResetTriggerRef.current = resetTrigger ?? 0;
+      return;
+    }
+    if (resetTrigger <= lastResetTriggerRef.current) return;
+    lastResetTriggerRef.current = resetTrigger;
+
+    if (widgetIdRef.current && window.turnstile?.reset) {
+      setLoadFailed(false);
+      setTimedOut(false);
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+        return;
+      } catch {
+        // Fall through to re-mount widget if in-place reset throws.
+      }
+    }
+    setAttempt((value) => value + 1);
+  }, [resetTrigger]);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,7 +118,7 @@ export function Turnstile({ onVerify, onError, onLoad }: TurnstileProps) {
 
     timeoutId = window.setTimeout(() => {
       if (!cancelled) setTimedOut(true);
-    }, 15000);
+    }, 8000);
 
     const mountWidget = async () => {
       try {
@@ -93,7 +128,7 @@ export function Turnstile({ onVerify, onError, onLoad }: TurnstileProps) {
         const container = containerRef.current;
         const turnstile = window.turnstile;
         if (!container || !turnstile?.render) {
-          throw new Error("Turnstile is not ready to render");
+          throw new Error("Verification widget is not ready to render");
         }
 
         const widgetId = turnstile.render(container, {
@@ -139,6 +174,15 @@ export function Turnstile({ onVerify, onError, onLoad }: TurnstileProps) {
   const retry = () => {
     setLoadFailed(false);
     setTimedOut(false);
+    if (widgetIdRef.current && window.turnstile?.reset) {
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+        setReady(true);
+        return;
+      } catch {
+        // Fall through to re-mount widget if in-place reset throws.
+      }
+    }
     setAttempt((value) => value + 1);
   };
 

@@ -5,7 +5,7 @@
 
 const crypto = require("crypto");
 const router = require("express").Router();
-const { queryOne, execute, withTransaction } = require("../db");
+const { queryOne, queryAll, execute, withTransaction } = require("../db");
 const { createAdminRequest } = require("../services/adminRequests");
 const { generateReferenceId } = require("../utils/referenceId");
 const { getLockedBonusTotal } = require("../services/promotions");
@@ -90,7 +90,124 @@ const SENSITIVE_CHANGE_COOLDOWN_HOURS = parseInt(process.env.SENSITIVE_CHANGE_CO
 // (Card and Crypto) along with configured wallet addresses & QR codes.
 router.get("/deposit-methods", async (req, res) => {
   try {
-    res.json(await getDepositMethods());
+    const rotate = req.query.rotate === "1" || req.query.rotate === "true";
+    res.json(await getDepositMethods({ userId: req.user.id, rotate }));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post("/deposit-methods/next", async (req, res) => {
+  try {
+    res.json(await getDepositMethods({ userId: req.user.id, rotate: true }));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get("/investments", async (req, res) => {
+  try {
+    const rows = await queryAll(
+      "SELECT id, user_id, plan_name, tier, amount, amount_cents, frequency, status, next_run_at, created_at, updated_at FROM investment_plans WHERE user_id = ? ORDER BY created_at DESC, id DESC",
+      [req.user.id]
+    );
+    res.json({
+      plans: rows.map(r => ({
+        id: r.id,
+        planName: r.plan_name,
+        tier: r.tier,
+        amount: dollarsFromCents(Number(r.amount_cents || 0)),
+        frequency: r.frequency,
+        status: r.status,
+        nextRunAt: r.next_run_at,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.patch("/investments/:id", requireKycVerified, async (req, res) => {
+  try {
+    const planId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(planId) || planId <= 0) {
+      return res.status(400).json({ error: "Invalid investment plan id" });
+    }
+    const rawAction = String(req.body?.action || req.body?.status || "").trim().toLowerCase();
+    const statusMap = {
+      pause: "paused",
+      paused: "paused",
+      resume: "active",
+      active: "active",
+      cancel: "cancelled",
+      cancelled: "cancelled",
+    };
+    const nextStatus = statusMap[rawAction];
+    if (!nextStatus) {
+      return res.status(400).json({ error: "action must be pause, resume, or cancel" });
+    }
+
+    const outcome = await withTransaction(async tx => {
+      const plan = await tx.queryOne(
+        "SELECT * FROM investment_plans WHERE id = ? AND user_id = ?",
+        [planId, req.user.id]
+      );
+      if (!plan) return { error: "Investment plan not found", status: 404 };
+      if (plan.status === "cancelled") {
+        return { error: "Cancelled investment plan cannot be modified", status: 409 };
+      }
+
+      if (nextStatus === "cancelled") {
+        const claim = await tx.execute(
+          "UPDATE investment_plans SET status = 'cancelled', updated_at = datetime('now') WHERE id = ? AND user_id = ? AND status <> 'cancelled'",
+          [planId, req.user.id]
+        );
+        if (claim.rowsAffected === 0) {
+          return { error: "Investment plan is already cancelled", status: 409 };
+        }
+        const refundCents = Number(plan.amount_cents || 0);
+        const refundAmount = dollarsFromCents(refundCents);
+        await tx.execute(
+          "UPDATE users SET cash_balance_cents = cash_balance_cents + ?, updated_at = datetime('now') WHERE id = ?",
+          [refundCents, req.user.id]
+        );
+        await tx.execute(
+          "INSERT INTO activity_log (user_id, type, label, amount, amount_cents) VALUES (?, 'investment_refund', ?, ?, ?)",
+          [req.user.id, `Cancelled ${plan.plan_name} — $${refundAmount.toLocaleString()} returned`, refundAmount, refundCents]
+        );
+      } else {
+        await tx.execute(
+          "UPDATE investment_plans SET status = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
+          [nextStatus, planId, req.user.id]
+        );
+      }
+
+      const updated = await tx.queryOne("SELECT * FROM investment_plans WHERE id = ?", [planId]);
+      const user = await tx.queryOne("SELECT cash_balance_cents FROM users WHERE id = ?", [req.user.id]);
+      return {
+        plan: {
+          id: updated.id,
+          planName: updated.plan_name,
+          tier: updated.tier,
+          amount: dollarsFromCents(Number(updated.amount_cents || 0)),
+          frequency: updated.frequency,
+          status: updated.status,
+          nextRunAt: updated.next_run_at,
+          createdAt: updated.created_at,
+          updatedAt: updated.updated_at,
+        },
+        cashBalance: dollarsFromCents(user.cash_balance_cents),
+      };
+    });
+
+    if (outcome.error) return res.status(outcome.status).json({ error: outcome.error });
+    res.json({
+      message: `Investment plan ${nextStatus}`,
+      plan: outcome.plan,
+      cashBalance: outcome.cashBalance,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -114,9 +231,22 @@ router.post("/", requireKycVerified, async (req, res) => {
       return res.status(400).json({ error: `Minimum deposit is $${dollarsFromCents(MIN_DEPOSIT_CENTS)}` });
 
     // A plan activation reduces available cash, but it is not a withdrawal.
-    // Keep it in a dedicated activity log so its notification is accurate.
+    // Keep it in a dedicated activity log AND persist the investment_plans row.
     if (type === "investment") {
-      const activityLabel = typeof label === "string" && label.trim() ? label.trim().slice(0, 120) : "Investment plan";
+      const activityLabel = typeof label === "string" && label.trim()
+        ? label.trim().slice(0, 120)
+        : (typeof req.body.planName === "string" && req.body.planName.trim()
+            ? req.body.planName.trim().slice(0, 120)
+            : "Investment plan");
+      const planName = typeof req.body.planName === "string" && req.body.planName.trim()
+        ? req.body.planName.trim().slice(0, 120)
+        : activityLabel;
+      const tier = typeof req.body.tier === "string" && req.body.tier.trim()
+        ? req.body.tier.trim().slice(0, 60)
+        : (moneyAmount >= 1500 ? "$1,500" : moneyAmount >= 500 ? "$500" : "$250");
+      const rawFreq = String(req.body.frequency || "monthly").toLowerCase();
+      const frequency = ["weekly", "biweekly", "monthly", "one-time"].includes(rawFreq) ? rawFreq : "monthly";
+
       const outcome = await withTransaction(async tx => {
         const result = await tx.execute(
           "UPDATE users SET cash_balance_cents = cash_balance_cents - ?, updated_at = datetime('now') WHERE id = ? AND cash_balance_cents >= ?",
@@ -127,10 +257,31 @@ router.post("/", requireKycVerified, async (req, res) => {
           "INSERT INTO activity_log (user_id, type, label, amount, amount_cents) VALUES (?, ?, ?, ?, ?)",
           [userId, "investment", activityLabel, moneyAmount, moneyCents]
         );
-        return tx.queryOne("SELECT cash_balance_cents FROM users WHERE id = ?", [userId]);
+        const insertedPlan = await tx.execute(
+          `INSERT INTO investment_plans (user_id, plan_name, tier, amount, amount_cents, frequency, status, next_run_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'active', datetime('now', '+30 days'))`,
+          [userId, planName, tier, moneyAmount, moneyCents, frequency]
+        );
+        const planRow = await tx.queryOne("SELECT * FROM investment_plans WHERE id = ?", [insertedPlan.lastInsertRowid]);
+        const userRow = await tx.queryOne("SELECT cash_balance_cents FROM users WHERE id = ?", [userId]);
+        return { cash_balance_cents: userRow.cash_balance_cents, planRow };
       });
       if (outcome.error) return res.status(400).json(outcome);
-      return res.status(201).json({ message: `${activityLabel} activated`, cashBalance: dollarsFromCents(outcome.cash_balance_cents) });
+      const p = outcome.planRow;
+      return res.status(201).json({
+        message: `${activityLabel} activated`,
+        cashBalance: dollarsFromCents(outcome.cash_balance_cents),
+        plan: {
+          id: p.id,
+          planName: p.plan_name,
+          tier: p.tier,
+          amount: dollarsFromCents(Number(p.amount_cents || 0)),
+          frequency: p.frequency,
+          status: p.status,
+          nextRunAt: p.next_run_at,
+          createdAt: p.created_at,
+        },
+      });
     }
 
     // ── DEPOSIT ────────────────────────────────────────────────────────────
@@ -139,7 +290,7 @@ router.post("/", requireKycVerified, async (req, res) => {
       if (!method || !VALID_METHODS.includes(method)) {
         return res.status(400).json({ error: `method must be one of: ${VALID_METHODS.join(", ")}` });
       }
-      const configuredMethods = await getDepositMethods();
+      const configuredMethods = await getDepositMethods({ userId });
       if (!configuredMethods[method]) {
         return res.status(400).json({ error: "This deposit method isn't available right now." });
       }

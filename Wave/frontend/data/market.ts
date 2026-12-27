@@ -48,16 +48,10 @@ export const COINS: Record<string, CoinMeta> = {
   },
 };
 
-export const COINGECKO_IDS: Record<string, string> = {
-  BTC: "bitcoin",
-  ETH: "ethereum",
-  SOL: "solana",
-  ADA: "cardano",
-  LINK: "chainlink",
-};
-
 export const RANGE_POINTS: Record<Range, number> = { "1H": 20, "1D": 40, "1W": 60, "1M": 80 };
 export const RANGE_HOURS: Record<Range, number> = { "1H": 1, "1D": 24, "1W": 168, "1M": 720 };
+
+const API_BASE = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
 
 function fmtCompactUsd(n?: number | null): string {
   if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return "—";
@@ -74,39 +68,57 @@ function fmtCompactSupply(n?: number | null): string {
   return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 }
 
+function normalizeMetricEntry(entry: Record<string, any>): LiveCoinMetrics {
+  if (typeof entry.cap === "string" || typeof entry.vol === "string") {
+    return {
+      cap: entry.cap || "—",
+      vol: entry.vol || "—",
+      supply: entry.supply || "—",
+      rank: entry.rank || "—",
+      ath: entry.ath || "—",
+    };
+  }
+  const athNum = typeof entry.ath === "number" ? entry.ath : null;
+  return {
+    cap: fmtCompactUsd(entry.market_cap ?? entry.marketCap),
+    vol: fmtCompactUsd(entry.total_volume ?? entry.volume24h),
+    supply: fmtCompactSupply(entry.circulating_supply ?? entry.circulatingSupply),
+    rank: entry.market_cap_rank ?? entry.rank ? `#${entry.market_cap_rank ?? entry.rank}` : "—",
+    ath:
+      athNum !== null && athNum > 0
+        ? `$${athNum.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
+        : "—",
+  };
+}
+
 /**
- * Fetches live CoinGecko market metrics (cap, volume, supply, rank, ATH).
- * Returns only live values — never fabricated historical figures.
+ * Fetches live market metrics (cap, volume, supply, rank, ATH) via Wave's
+ * anonymous backend endpoint so the client never calls third-party market APIs directly.
  */
 export async function fetchLiveCoinMetrics(signal?: AbortSignal): Promise<Record<string, LiveCoinMetrics>> {
   try {
-    const ids = Object.values(COINGECKO_IDS).join(",");
-    const url = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&sparkline=false`;
-    const res = await fetch(url, { headers: { Accept: "application/json" }, signal });
+    const res = await fetch(`${API_BASE}/prices/live-metrics`, {
+      headers: { Accept: "application/json" },
+      signal,
+    });
     if (!res.ok) return {};
-    const rows = (await res.json()) as Array<{
-      id: string;
-      market_cap?: number;
-      total_volume?: number;
-      circulating_supply?: number;
-      market_cap_rank?: number;
-      ath?: number;
-    }>;
-    const idToSym = Object.fromEntries(Object.entries(COINGECKO_IDS).map(([sym, id]) => [id, sym]));
+    const payload = (await res.json()) as Record<string, any> | Array<Record<string, any>>;
+    if (!payload) return {};
+
     const out: Record<string, LiveCoinMetrics> = {};
-    for (const row of rows) {
-      const sym = idToSym[row.id];
-      if (!sym) continue;
-      out[sym] = {
-        cap: fmtCompactUsd(row.market_cap),
-        vol: fmtCompactUsd(row.total_volume),
-        supply: fmtCompactSupply(row.circulating_supply),
-        rank: row.market_cap_rank ? `#${row.market_cap_rank}` : "—",
-        ath:
-          typeof row.ath === "number" && row.ath > 0
-            ? `$${row.ath.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
-            : "—",
-      };
+    if (Array.isArray(payload)) {
+      for (const row of payload) {
+        const sym = String(row?.symbol || "").toUpperCase();
+        if (sym) out[sym] = normalizeMetricEntry(row);
+      }
+      return out;
+    }
+
+    const source = (payload.metrics && typeof payload.metrics === "object" ? payload.metrics : payload) as Record<string, any>;
+    for (const [key, val] of Object.entries(source)) {
+      if (val && typeof val === "object") {
+        out[key.toUpperCase()] = normalizeMetricEntry(val);
+      }
     }
     return out;
   } catch {
@@ -115,23 +127,25 @@ export async function fetchLiveCoinMetrics(signal?: AbortSignal): Promise<Record
 }
 
 /**
- * Fetches live USD FX reference rates without hardcoded static multipliers.
+ * Fetches live USD FX reference rates through Wave's anonymous backend endpoint.
  */
 export async function fetchLiveFxRates(signal?: AbortSignal): Promise<Record<string, number>> {
   try {
-    const res = await fetch("https://open.er-api.com/v6/latest/USD", {
+    const res = await fetch(`${API_BASE}/prices/fx`, {
       headers: { Accept: "application/json" },
       signal,
     });
     if (!res.ok) return {};
-    const data = (await res.json()) as { rates?: Record<string, number> };
-    const r = data?.rates;
-    if (!r) return {};
+    const data = (await res.json()) as { rates?: Record<string, number> } & Record<string, unknown>;
+    const rawRates = (data?.rates && typeof data.rates === "object" ? data.rates : data) as Record<string, unknown>;
+    if (!rawRates) return {};
     const next: Record<string, number> = { USD: 1 };
-    if (typeof r.EUR === "number" && r.EUR > 0) next.EUR = r.EUR;
-    if (typeof r.GBP === "number" && r.GBP > 0) next.GBP = r.GBP;
-    if (typeof r.NGN === "number" && r.NGN > 0) next.NGN = r.NGN;
-    return next;
+    for (const [code, val] of Object.entries(rawRates)) {
+      if (typeof val === "number" && Number.isFinite(val) && val > 0) {
+        next[code.toUpperCase()] = val;
+      }
+    }
+    return Object.keys(next).length > 1 ? next : {};
   } catch {
     return {};
   }

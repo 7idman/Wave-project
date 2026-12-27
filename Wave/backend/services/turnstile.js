@@ -31,11 +31,11 @@ async function verifyTurnstileToken(token, remoteIp) {
     const body = new URLSearchParams({ secret, response: token });
     if (remoteIp) body.set("remoteip", remoteIp);
 
-    const res = await fetchWithTimeout(TURNSTILE_VERIFY_URL, { method: "POST", body });
+    const res = await fetchWithTimeout(TURNSTILE_VERIFY_URL, { method: "POST", body }, 3500);
 
     if (!res.ok) {
       console.error(`Turnstile verify HTTP error: ${res.status}`);
-      return { success: false, reason: "cloudflare_error" };
+      return { success: false, reason: "verification_http_error" };
     }
     const data = await res.json();
     if (!data.success) {

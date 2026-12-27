@@ -22,7 +22,18 @@ const {
   triggerStockRefreshProcessing,
 }=require("../services/stockRefreshJobs");
 const { decryptBuffer, decryptText }=require("../services/vaultCrypto");
-const { CRYPTO_CHANNELS, getAllCryptoWalletConfigs }=require("../services/depositMethods");
+const {
+  CRYPTO_CHANNELS,
+  CHANNEL_BY_KEY,
+  MAX_POOL_SLOTS,
+  POOL_SETTING_KEY,
+  CURSOR_SETTING_KEY,
+  parseAddressList,
+  normalizePoolEntries,
+  getPoolAddresses,
+  getCycleCursor,
+  getAllCryptoWalletConfigs,
+}=require("../services/depositMethods");
 const { logSecurityEvent }=require("../middleware/security");
 const slug=s=>String(s||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,40)||"role";
 const parse=v=>{try{return JSON.parse(v||"{}");}catch{return {};}};
@@ -145,7 +156,36 @@ async function applyRequest(r,admin,action,note){
         const credited=await tx.execute("UPDATE users SET cash_balance_cents=cash_balance_cents+?,updated_at=datetime('now') WHERE id=?",[amountCents,r.user_id]);
         if(credited.rowsAffected===0)throw requestError("Deposit user no longer exists",404);
         const payload=parse(r.payload);
-        const inserted=await tx.execute("INSERT INTO transactions (user_id,type,symbol,amount,amount_cents,price,fee,fee_cents,total,total_cents,status,reference_id,source) VALUES (?,?,?,?,?,1,0,0,?,?,'completed',?,?)",[r.user_id,"deposit","USD",amount,amountCents,amount,amountCents,payload.referenceId||generateReferenceId("DEP"),payload.method||null]);
+        const txMetadata=JSON.stringify({
+          method:payload.method||null,
+          ...(payload.coinKey?{
+            coin:payload.coin||null,
+            coinKey:payload.coinKey,
+            network:payload.network||null,
+            destinationAddress:payload.destinationAddress||null,
+            senderAddress:payload.senderAddress||null,
+            txReference:payload.reference||null,
+          }:{}),
+          ...(payload.cardLast4?{cardBrand:payload.cardBrand||null,cardLast4:payload.cardLast4}:{}),
+        });
+        const inserted=await tx.execute(
+          "INSERT INTO transactions (user_id,type,symbol,amount,amount_cents,price,fee,fee_cents,total,total_cents,status,reference_id,source,coin_key,network,destination_address,metadata) VALUES (?,?,?,?,?,1,0,0,?,?,'completed',?,?,?,?,?,?)",
+          [
+            r.user_id,
+            "deposit",
+            "USD",
+            amount,
+            amountCents,
+            amount,
+            amountCents,
+            payload.referenceId||generateReferenceId("DEP"),
+            payload.method||null,
+            payload.coinKey||null,
+            payload.network||null,
+            payload.destinationAddress||null,
+            txMetadata,
+          ]
+        );
         if(r.card_deposit_id){
           await tx.execute("UPDATE card_deposits SET status='approved',updated_at=datetime('now') WHERE id=?",[r.card_deposit_id]);
         }
@@ -231,7 +271,63 @@ async function applyRequest(r,admin,action,note){
 // The strategy trade writes durable subscriber jobs in the same database
 // transaction. services/strategyMirroring.js applies each job atomically and
 // resumes pending or stale work after a restart.
-router.post("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const name=String(req.body.name||"").trim();const description=String(req.body.description||"").trim();const feeCents=parseMoneyToCents(req.body.fee,{allowZero:true});const fee=dollarsFromCents(feeCents);if(!name)return res.status(400).json({error:"Name and a valid non-negative fee are required"});const created=await withTransaction(async tx=>{const portfolio=await tx.execute("INSERT INTO portfolios (user_id,type,cash_balance,cash_balance_cents) VALUES (NULL,'strategy',0,0)");const strategy=await tx.execute("INSERT INTO strategies (name,description,fee,fee_cents,portfolio_id,status) VALUES (?,?,?,?,?,'active')",[name,description,fee,feeCents,portfolio.lastInsertRowid]);await tx.execute("INSERT INTO admin_actions (admin_id,admin_email,action,target_user_id,reason) VALUES (?,?,?,?,?)",[req.user.id,req.user.email,"create_strategy",req.user.id,name]);return {strategyId:strategy.lastInsertRowid,portfolioId:portfolio.lastInsertRowid};});res.status(201).json({message:"Strategy created",...created});}catch(err){res.status(err instanceof TypeError||err instanceof RangeError?400:500).json({error:err.message});}});
+router.post("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const name=String(req.body.name||"").trim();const description=String(req.body.description||"").trim();const riskLevel=String(req.body.riskLevel||"Balanced").trim().slice(0,60)||"Balanced";const assetFocus=String(req.body.assetFocus||"Crypto & U.S. Equities").trim().slice(0,120)||"Crypto & U.S. Equities";const feeCents=parseMoneyToCents(req.body.fee,{allowZero:true});const fee=dollarsFromCents(feeCents);if(!name)return res.status(400).json({error:"Name and a valid non-negative fee are required"});const created=await withTransaction(async tx=>{const portfolio=await tx.execute("INSERT INTO portfolios (user_id,type,cash_balance,cash_balance_cents) VALUES (NULL,'strategy',0,0)");const strategy=await tx.execute("INSERT INTO strategies (name,description,fee,fee_cents,portfolio_id,status,risk_level,asset_focus) VALUES (?,?,?,?,?,'active',?,?)",[name,description,fee,feeCents,portfolio.lastInsertRowid,riskLevel,assetFocus]);await tx.execute("INSERT INTO admin_actions (admin_id,admin_email,action,target_user_id,reason) VALUES (?,?,?,?,?)",[req.user.id,req.user.email,"create_strategy",req.user.id,name]);return {strategyId:strategy.lastInsertRowid,portfolioId:portfolio.lastInsertRowid};});res.status(201).json({message:"Strategy created",...created});}catch(err){res.status(err instanceof TypeError||err instanceof RangeError?400:500).json({error:err.message});}});
+
+router.patch("/strategies/:id",requirePermission("access_admin"),async(req,res)=>{try{
+  const strategyId=parseInt(req.params.id,10);
+  if(!Number.isInteger(strategyId)||strategyId<=0)return res.status(400).json({error:"Invalid strategy id"});
+  const existing=await queryOne("SELECT * FROM strategies WHERE id=?",[strategyId]);
+  if(!existing)return res.status(404).json({error:"Strategy not found"});
+
+  const {name,description,fee,status,riskLevel,assetFocus}=req.body||{};
+  const sets=[];
+  const vals=[];
+  if(name!==undefined){
+    const cleanName=String(name).trim().slice(0,120);
+    if(!cleanName)return res.status(400).json({error:"name cannot be empty"});
+    sets.push("name=?");vals.push(cleanName);
+  }
+  if(description!==undefined){
+    sets.push("description=?");vals.push(String(description||"").trim().slice(0,500));
+  }
+  if(fee!==undefined){
+    const feeCents=parseMoneyToCents(fee,{allowZero:true});
+    sets.push("fee=?","fee_cents=?");vals.push(dollarsFromCents(feeCents),feeCents);
+  }
+  if(status!==undefined){
+    const cleanStatus=String(status).trim().toLowerCase();
+    if(!["active","paused","inactive"].includes(cleanStatus))return res.status(400).json({error:"status must be active, paused, or inactive"});
+    sets.push("status=?");vals.push(cleanStatus);
+  }
+  if(riskLevel!==undefined){
+    const cleanRisk=String(riskLevel).trim().slice(0,60);
+    if(!cleanRisk)return res.status(400).json({error:"riskLevel cannot be empty"});
+    sets.push("risk_level=?");vals.push(cleanRisk);
+  }
+  if(assetFocus!==undefined){
+    const cleanFocus=String(assetFocus).trim().slice(0,120);
+    if(!cleanFocus)return res.status(400).json({error:"assetFocus cannot be empty"});
+    sets.push("asset_focus=?");vals.push(cleanFocus);
+  }
+  if(!sets.length)return res.status(400).json({error:"No strategy fields provided to update"});
+
+  vals.push(strategyId);
+  await execute(`UPDATE strategies SET ${sets.join(",")} WHERE id=?`,vals);
+  await logAdminAction(req.user,"update_strategy",req.user.id,`strategy ${strategyId}`);
+  const updated=await queryOne("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus FROM strategies WHERE id=?",[strategyId]);
+  res.json({
+    message:"Strategy updated",
+    strategy:{
+      id:updated.id,
+      name:updated.name,
+      description:updated.description,
+      fee:updated.fee,
+      status:updated.status,
+      riskLevel:updated.risk_level,
+      assetFocus:updated.asset_focus,
+    },
+  });
+}catch(err){res.status(err instanceof TypeError||err instanceof RangeError?400:500).json({error:err.message});}});
 
 // Fund the strategy's own trading account so it can actually hold a real
 // position (separate from a user's transfer — this is the platform seeding
@@ -300,7 +396,7 @@ router.post("/strategies/:id/trades",requirePermission("access_admin"),async(req
   }catch(err){res.status(500).json({error:err.message});}
 });
 
-router.get("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const strategies=await queryAll("SELECT id,name,description,fee,portfolio_id,status FROM strategies ORDER BY id DESC");const enriched=[];for(const s of strategies){const value=await valuePortfolio(s.portfolio_id);const subCountRow=await queryOne("SELECT COUNT(*) as c FROM portfolios WHERE type='copier' AND strategy_id=?",[s.id]);enriched.push({id:s.id,name:s.name,description:s.description,fee:s.fee,status:s.status,cashBalance:value?.cashBalance??0,holdingsValue:value?.holdingsValue??0,totalValue:value?.totalValue??0,subscribers:subCountRow.c});}res.json({strategies:enriched});}catch(err){res.status(500).json({error:err.message});}});
+router.get("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const strategies=await queryAll("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus FROM strategies ORDER BY id DESC");const enriched=[];for(const s of strategies){const value=await valuePortfolio(s.portfolio_id);const subCountRow=await queryOne("SELECT COUNT(*) as c FROM portfolios WHERE type='copier' AND strategy_id=?",[s.id]);enriched.push({id:s.id,name:s.name,description:s.description,fee:s.fee,status:s.status,riskLevel:s.risk_level||"Balanced",assetFocus:s.asset_focus||"Crypto & U.S. Equities",cashBalance:value?.cashBalance??0,holdingsValue:value?.holdingsValue??0,totalValue:value?.totalValue??0,subscribers:subCountRow.c});}res.json({strategies:enriched});}catch(err){res.status(500).json({error:err.message});}});
 
 router.get("/strategies/mirror-jobs",requirePermission("access_admin"),async(req,res)=>{try{
   const status=req.query.status?String(req.query.status):null;
@@ -427,7 +523,7 @@ router.delete("/promotions/:id",requirePermission("access_admin"),async(req,res)
 }catch(err){res.status(500).json({error:err.message});}});
 
 router.post("/stocks/refresh",requirePermission("access_admin"),async(req,res)=>{try{
-  if(!process.env.FINNHUB_API_KEY)return res.status(400).json({error:"FINNHUB_API_KEY is not set on the server"});
+  if(!process.env.FINNHUB_API_KEY)return res.status(400).json({error:"Equity market data feed is not configured on the server"});
   const {job,created}=await enqueueStockRefresh({requestedBy:req.user.id,source:"admin"});
   triggerStockRefreshProcessing();
   res.status(202).json({
@@ -719,29 +815,159 @@ router.get("/card-deposits/:id",requirePermission("access_admin"),async(req,res)
   res.json({cardDeposit:row});
 }catch(err){res.status(500).json({error:err.message});}});
 
+function parseBulkWalletLines(bulkText, mode = "both") {
+  const rawLines = String(bulkText || "")
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(l => l && !l.startsWith("#") && !l.startsWith("//"))
+    .slice(0, MAX_POOL_SLOTS);
+
+  const channelMap = new Map();
+  const poolEntries = [];
+  let bareIdx = 0;
+
+  for (const line of rawLines) {
+    const match = line.match(/^([A-Za-z0-9_-]{2,24})\s*(?:\||:|=)\s*(.+)$/);
+    const maybeKey = match ? match[1].toUpperCase().replace(/-/g, "_") : "";
+    let coinKey = null;
+    let address = line.slice(0, 200);
+
+    if (match && CHANNEL_BY_KEY.has(maybeKey)) {
+      coinKey = maybeKey;
+      address = match[2].trim().slice(0, 200);
+    }
+
+    if (!address) continue;
+
+    let assignedKey = coinKey;
+    if (!assignedKey && mode !== "pool") {
+      assignedKey = CRYPTO_CHANNELS[bareIdx % CRYPTO_CHANNELS.length].key;
+      bareIdx += 1;
+    }
+
+    if (assignedKey && mode !== "pool") {
+      if (!channelMap.has(assignedKey)) channelMap.set(assignedKey, []);
+      channelMap.get(assignedKey).push(address);
+    }
+
+    if (mode !== "channels") {
+      poolEntries.push({
+        index: poolEntries.length,
+        address,
+        ...(assignedKey ? { coinKey: assignedKey } : {}),
+      });
+    }
+  }
+
+  return { channelMap, poolEntries, importedCount: rawLines.length };
+}
+
+async function cryptoWalletsSnapshot() {
+  const [wallets, poolAddresses, cycleCursor] = await Promise.all([
+    getAllCryptoWalletConfigs(),
+    getPoolAddresses(),
+    getCycleCursor(),
+  ]);
+  return {
+    wallets,
+    poolAddresses,
+    cycleCursor,
+    channelCount: CRYPTO_CHANNELS.length,
+  };
+}
+
 router.get("/crypto-wallets",requirePermission("access_admin"),async(req,res)=>{try{
-  res.json({wallets:await getAllCryptoWalletConfigs()});
+  res.json(await cryptoWalletsSnapshot());
 }catch(err){res.status(500).json({error:err.message});}});
 
 router.put("/crypto-wallets",requirePermission("manage_requests"),async(req,res)=>{try{
-  const incoming=req.body?.wallets;
-  if(!incoming||typeof incoming!=="object")return res.status(400).json({error:"wallets object is required"});
-  const validKeys=new Set(CRYPTO_CHANNELS.map(c=>c.key));
-  for(const[key,rawAddr]of Object.entries(incoming)){
-    if(!validKeys.has(key))continue;
-    const addr=String(rawAddr||"").trim().slice(0,200);
-    const dbKey=`deposit_wallet_${key.toLowerCase()}`;
-    if(addr){
-      await execute(
-        "INSERT INTO platform_settings (key,value,updated_by,updated_at) VALUES (?,?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=datetime('now')",
-        [dbKey,addr,req.user.id]
-      );
-    }else{
-      await execute("DELETE FROM platform_settings WHERE key=?",[dbKey]);
-    }
+  const { wallets: incoming, poolAddresses, resetCycle } = req.body || {};
+  const hasWallets = incoming && typeof incoming === "object" && !Array.isArray(incoming);
+  const hasPool = Array.isArray(poolAddresses);
+  const hasReset = resetCycle === true;
+  if (!hasWallets && !hasPool && !hasReset) {
+    return res.status(400).json({ error: "Provide wallets, poolAddresses, or resetCycle" });
   }
+
+  await withTransaction(async tx => {
+    if (hasWallets) {
+      for (const [key, rawAddr] of Object.entries(incoming)) {
+        if (!CHANNEL_BY_KEY.has(key)) continue;
+        const parsedList = parseAddressList(rawAddr);
+        const dbKey = `deposit_wallet_${key.toLowerCase()}`;
+        if (parsedList.length > 0) {
+          await tx.execute(
+            "INSERT INTO platform_settings (key,value,updated_by,updated_at) VALUES (?,?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=datetime('now')",
+            [dbKey, parsedList.join("\n"), req.user.id]
+          );
+        } else {
+          await tx.execute("DELETE FROM platform_settings WHERE key=?", [dbKey]);
+        }
+      }
+    }
+
+    if (hasPool) {
+      const normalized = normalizePoolEntries(poolAddresses);
+      if (normalized.length > 0) {
+        await tx.execute(
+          "INSERT INTO platform_settings (key,value,updated_by,updated_at) VALUES (?,?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=datetime('now')",
+          [POOL_SETTING_KEY, JSON.stringify(normalized), req.user.id]
+        );
+      } else {
+        await tx.execute("DELETE FROM platform_settings WHERE key=?", [POOL_SETTING_KEY]);
+      }
+    }
+
+    if (hasReset) {
+      await tx.execute(
+        "INSERT INTO platform_settings (key,value,updated_by,updated_at) VALUES (?,?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=datetime('now')",
+        [CURSOR_SETTING_KEY, "0", req.user.id]
+      );
+    }
+  });
+
   await logAdminAction(req.user,"update_crypto_wallets",req.user.id,"Updated platform crypto deposit wallet addresses");
-  res.json({message:"Crypto deposit wallets saved",wallets:await getAllCryptoWalletConfigs()});
+  res.json({ message: "Crypto deposit wallets saved", ...(await cryptoWalletsSnapshot()) });
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.post("/crypto-wallets/bulk",requirePermission("manage_requests"),async(req,res)=>{try{
+  const bulkText = typeof req.body?.bulkText === "string" ? req.body.bulkText : "";
+  const mode = String(req.body?.mode || "both").trim().toLowerCase();
+  if (!["pool", "channels", "both"].includes(mode)) {
+    return res.status(400).json({ error: "mode must be pool, channels, or both" });
+  }
+
+  const { channelMap, poolEntries, importedCount } = parseBulkWalletLines(bulkText, mode);
+  if (importedCount === 0 || (channelMap.size === 0 && poolEntries.length === 0)) {
+    return res.status(400).json({ error: "Provide at least one valid wallet address line" });
+  }
+
+  await withTransaction(async tx => {
+    if (mode !== "pool") {
+      for (const [key, list] of channelMap.entries()) {
+        const cleaned = parseAddressList(list);
+        if (!cleaned.length) continue;
+        const dbKey = `deposit_wallet_${key.toLowerCase()}`;
+        await tx.execute(
+          "INSERT INTO platform_settings (key,value,updated_by,updated_at) VALUES (?,?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=datetime('now')",
+          [dbKey, cleaned.join("\n"), req.user.id]
+        );
+      }
+    }
+    if (mode !== "channels") {
+      await tx.execute(
+        "INSERT INTO platform_settings (key,value,updated_by,updated_at) VALUES (?,?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=datetime('now')",
+        [POOL_SETTING_KEY, JSON.stringify(poolEntries), req.user.id]
+      );
+    }
+  });
+
+  await logAdminAction(req.user,"bulk_import_crypto_wallets",req.user.id,`Bulk imported ${importedCount} entries (${mode})`);
+  res.json({
+    message: `Imported ${importedCount} crypto wallet entries`,
+    importedCount,
+    ...(await cryptoWalletsSnapshot()),
+  });
 }catch(err){res.status(500).json({error:err.message});}});
 
 // ── Live Customer Support Inbox (Escalated AI Chats) ──────────────────────

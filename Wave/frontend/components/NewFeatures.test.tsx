@@ -57,10 +57,12 @@ import { SupportChatWidget } from "./SupportChatWidget";
 import { KycVerificationModal } from "./KycVerificationModal";
 import { AuthViews, type AuthViewsProps } from "./AuthViews";
 import AdminPanel from "../admin/AdminPanel";
+import PlatformApp from "../PlatformApp";
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  window.history.replaceState(null, "", "/");
 });
 
 beforeEach(() => {
@@ -440,4 +442,235 @@ describe("Wave KYC, AI Support, Telegram Auth & Admin UI", () => {
     expect(await screen.findByText(/123 Market St/i)).toBeTruthy();
     expect(screen.getByText(/CRD-77/i)).toBeTruthy();
   });
+
+  it("raises investment tiers ($250/$500/$1,500), fixes the comma bug, and manages real investment plans", async () => {
+    localStorage.setItem("wave_tour_seen", "1");
+    apiMock.hasAccessToken.mockReturnValue(true);
+
+    let activePlans = [
+      {
+        id: 11,
+        planName: "Balanced auto-invest plan",
+        tier: "Balanced",
+        amount: 500,
+        frequency: "monthly",
+        status: "active",
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+    ];
+
+    apiMock.get.mockImplementation(async (path: string) => {
+      if (path === "/auth/me") return { user: { id: 1, name: "Jane Doe", email: "jane@wave.test", role: "user", kycStatus: "verified" } };
+      if (path === "/kyc/status") return { kycStatus: "verified" };
+      if (path === "/portfolio") return { cashBalance: 5000, totalPortfolioValue: 1000, totalValue: 6000, holdings: [] };
+      if (path === "/transactions") return { transactions: [] };
+      if (path === "/prices") return { BTC: { price: 95000, change24h: 2.5, assetType: "crypto" } };
+      if (path === "/trades/investments") return { plans: activePlans };
+      if (path === "/trades/deposit-methods") return { card: { enabled: true }, crypto: { enabled: true, coins: [] } };
+      if (path.includes("/history")) return { points: [] };
+      return {};
+    });
+    apiMock.post.mockResolvedValue({ message: "Growth auto-invest plan activated", cashBalance: 3500 });
+    apiMock.patch.mockImplementation(async (_path: string, body: any) => {
+      if (body?.action === "pause") activePlans = [{ ...activePlans[0], status: "paused" }];
+      if (body?.action === "cancel") activePlans = [{ ...activePlans[0], status: "cancelled" }];
+      return { message: "Updated", plan: activePlans[0] };
+    });
+
+    render(<PlatformApp />);
+    const investNav = await screen.findByRole("button", { name: /Investment Plans/i });
+    fireEvent.click(investNav);
+
+    expect(await screen.findByText("$250 / month")).toBeTruthy();
+    expect(screen.getByText("$500 / month")).toBeTruthy();
+    expect(screen.getByText("$1,500 / month")).toBeTruthy();
+
+    const amtInput = screen.getByLabelText(/Contribution/i) as HTMLInputElement;
+    expect(amtInput.value).toBe("500");
+
+    fireEvent.click(screen.getByRole("button", { name: /Growth.*\$1,500 \/ month/i }));
+    expect(amtInput.value).toBe("1500");
+
+    fireEvent.click(screen.getByRole("button", { name: /Activate plan/i }));
+    await waitFor(() => {
+      expect(apiMock.post).toHaveBeenCalledWith(
+        "/trades",
+        expect.objectContaining({ type: "investment", amount: 1500, tier: "Growth" })
+      );
+    });
+
+    expect(await screen.findByText("Balanced auto-invest plan")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Pause$/i }));
+    await waitFor(() => {
+      expect(apiMock.patch).toHaveBeenCalledWith("/trades/investments/11", { action: "pause" });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Redeem & Cancel/i }));
+    await waitFor(() => {
+      expect(apiMock.patch).toHaveBeenCalledWith("/trades/investments/11", { action: "cancel" });
+    });
+  }, 20000);
+
+  it("renders Signal Copier controls, 40-coin rotating crypto deposit UI, and email verification code flow", async () => {
+    localStorage.setItem("wave_tour_seen", "1");
+    apiMock.hasAccessToken.mockReturnValue(true);
+
+    let depositSlot = 0;
+    const makeDepositMethods = (slot: number) => ({
+      card: { enabled: true },
+      crypto: {
+        enabled: true,
+        poolCount: 40,
+        activeSlotIndex: slot,
+        cycleCursor: slot,
+        coins: [
+          { key: "BTC", symbol: "BTC", name: "Bitcoin", network: "Bitcoin", address: `bc1qslot${slot + 1}` },
+          { key: "SOL", symbol: "SOL", name: "Solana", network: "Solana", address: `So111slot${slot + 1}` },
+        ],
+      },
+    });
+
+    apiMock.get.mockImplementation(async (path: string) => {
+      if (path === "/auth/me") return { user: { id: 1, name: "Jane Doe", email: "jane@wave.test", role: "user", kycStatus: "verified" } };
+      if (path === "/kyc/status") return { kycStatus: "verified" };
+      if (path === "/portfolio") return { cashBalance: 5000, totalPortfolioValue: 1400, totalValue: 6400, holdings: [] };
+      if (path === "/transactions") return { transactions: [] };
+      if (path === "/prices") return { BTC: { price: 95000, change24h: 2.5, assetType: "crypto" } };
+      if (path === "/strategies") {
+        return {
+          strategies: [
+            {
+              id: 88,
+              name: "Momentum Alpha",
+              description: "Tactical multi-asset momentum",
+              fee: 500,
+              status: "active",
+              riskLevel: "High Growth",
+              assetFocus: "BTC / NVDA",
+              roi30d: 18.4,
+              winRate: 74,
+              followerCount: 128,
+              totalAumUsd: 420000,
+              recentTrades: [{ id: 1, symbol: "BTC", side: "buy", amount: 0.2, price: 95000, created_at: "2026-04-01T10:00:00Z" }],
+            },
+          ],
+        };
+      }
+      if (path === "/strategies/my") {
+        return {
+          portfolios: [
+            {
+              portfolioId: 5,
+              strategyId: 99,
+              strategyName: "Core Mirror",
+              fee: 250,
+              cashBalance: 600,
+              holdingsValue: 1400,
+              totalValue: 2000,
+              contributed: 1500,
+              unrealizedPnl: 500,
+              mirrorPaused: false,
+              mirrorRatio: 1,
+              holdings: [{ symbol: "NVDA", amount: 10, price: 140, value: 1400 }],
+              trades: [],
+            },
+          ],
+        };
+      }
+      if (path === "/trades/deposit-methods") return makeDepositMethods(depositSlot);
+      if (path.includes("/history")) return { points: [] };
+      return {};
+    });
+
+    apiMock.patch.mockResolvedValue({ message: "Mirror settings updated" });
+    apiMock.post.mockImplementation(async (path: string) => {
+      if (path === "/transfers/to-portfolio") {
+        return { requiresVerification: true, transferId: 77, message: "Verification required — check your phone for a code." };
+      }
+      if (path === "/transfers/77/confirm") {
+        return { message: "Transferred $500", cashBalance: 4500 };
+      }
+      if (path === "/trades/deposit-methods/next") {
+        depositSlot += 1;
+        return makeDepositMethods(depositSlot);
+      }
+      return {};
+    });
+
+    const { unmount } = render(<PlatformApp />);
+    fireEvent.click(await screen.findByRole("button", { name: /Signal Copier/i }));
+
+    expect(await screen.findByText("Momentum Alpha")).toBeTruthy();
+    expect(screen.getByText("High Growth")).toBeTruthy();
+    expect(screen.getByText("BTC / NVDA")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Recent Strategy Signals \(1\)/i }));
+    expect(await screen.findByText("95,000.00", { exact: false })).toBeTruthy();
+
+    expect(screen.getByText("Portfolio Total")).toBeTruthy();
+    expect(screen.getByText("Cash Balance")).toBeTruthy();
+    expect(screen.getByText("Contributed")).toBeTruthy();
+    expect(screen.getByText("Unrealized P&L")).toBeTruthy();
+    expect(screen.getByText("Open Holdings")).toBeTruthy();
+    expect(screen.getAllByText("NVDA").length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /Pause Mirroring/i }));
+    await waitFor(() => {
+      expect(apiMock.patch).toHaveBeenCalledWith("/strategies/copiers/5", { mirrorPaused: true });
+    });
+
+    fireEvent.change(screen.getByLabelText(/Mirror size for Core Mirror/i), { target: { value: "2" } });
+    await waitFor(() => {
+      expect(apiMock.patch).toHaveBeenCalledWith("/strategies/copiers/5", { mirrorRatio: 2 });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Add Funds$/i }));
+    fireEvent.change(await screen.findByLabelText(/Amount \(USD\)/i), { target: { value: "500" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add Funds to Copier/i }));
+    const otpInput = await screen.findByLabelText(/Phone Verification Code/i);
+    fireEvent.change(otpInput, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /Confirm Transfer/i }));
+    await waitFor(() => {
+      expect(apiMock.post).toHaveBeenCalledWith("/transfers/77/confirm", { code: "123456" });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Transactions$/i }));
+    fireEvent.click(await screen.findByRole("tab", { name: /Deposit with Crypto/i }));
+    const cryptoSearch = await screen.findByPlaceholderText(/Search across coins & chains/i);
+    fireEvent.change(cryptoSearch, { target: { value: "SOL" } });
+    expect(screen.getByText(/Rotating Address Slot #1 of 40/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Rotate Next Address/i }));
+    await waitFor(() => {
+      expect(apiMock.post).toHaveBeenCalledWith("/trades/deposit-methods/next", expect.any(Object));
+    });
+    expect(await screen.findByText(/Rotating Address Slot #2 of 40/i)).toBeTruthy();
+
+    unmount();
+
+    // Unauthenticated Sign-In email verification code + Resend flow
+    apiMock.hasAccessToken.mockReturnValue(false);
+    window.history.replaceState(null, "", "/signin");
+    apiMock.post.mockImplementation(async (path: string) => {
+      if (path === "/auth/login") {
+        const err: any = new Error("Please verify your email before signing in.");
+        err.code = "EMAIL_VERIFICATION_REQUIRED";
+        throw err;
+      }
+      if (path === "/auth/verify-email-code") return { verified: true, message: "Email verified. You can now sign in." };
+      if (path === "/auth/resend-verification") return { message: "Verification email sent." };
+      return {};
+    });
+
+    render(<PlatformApp />);
+    fireEvent.change(await screen.findByLabelText(/Email Address/i), { target: { value: "verify@wave.test" } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "Secret123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Sign In$/i }));
+
+    const emailCodeInput = await screen.findByLabelText(/6-Digit Email Code/i);
+    fireEvent.change(emailCodeInput, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /Verify Email Code/i }));
+    await waitFor(() => {
+      expect(apiMock.post).toHaveBeenCalledWith("/auth/verify-email-code", { email: "verify@wave.test", code: "123456" });
+    });
+  }, 25000);
 });

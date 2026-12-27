@@ -15,6 +15,6 @@ Wave is a multi-asset investing web application for managing cryptocurrency and 
 - Overlay-style `6px` WebKit scrollbars transition smoothly via CSS `@property --wave-sb-thumb` on hover and scroll, with Firefox fallback scoped via `@supports not selector(::-webkit-scrollbar)`.
 
 ### Authentic Asset Imagery & Live Data Integrity (`PlatformPrimitives.tsx`, `StockLogo.tsx`, `LiveTickerStrip.tsx`, `data/market.ts`, `utils/charts.ts`)
-- Custom per-instance SVG vectors (`CoinIcon`, `AssetIcon`) cover crypto assets (`BTC`, `ETH`, `SOL`, `ADA`, `LINK`, `USDT`, `USDC`, etc.) and fiat/cash ledgers (`USD`, `EUR`, `GBP`, `NGN`, `CASH`), paired with contrast-backed `StockLogo` badges across 46 U.S. equities.
-- Native frosted-glass `LiveTickerStrip` replaces the third-party TradingView iframe widget, eliminating dark-mode white flashes and watermark overlap.
+- Custom per-instance SVG vectors (`CoinIcon`, `AssetIcon`) cover crypto assets (`BTC`, `ETH`, `SOL`, `ADA`, `LINK`, `USDT`, `USDC`, etc.) and fiat/cash ledgers (`USD`, `EUR`, `GBP`, `NGN`, `CASH`), paired with self-rendered zero-network SVG monogram `StockLogo` emblems across 46 U.S. equities.
+- Native frosted-glass `LiveTickerStrip` renders real-time market pills directly from Wave's backend price feed with zero third-party embed scripts or iframes, eliminating dark-mode white flashes and watermark overlap.
 - Live market metrics, dynamic FX/BTC conversion rates (`fetchLiveFxRates`, live `1 / prices.BTC.price`), and real `/api/prices/:symbol/history` snapshots replace static frontend market caps, stale prices, and `Math.random()` simulated charts.

@@ -1,8 +1,8 @@
 /**
  * routes/transfers.js
- * POST /api/transfers/to-portfolio — Move cash from the user's main balance
- * into one of their portfolios (copier or managed).
- * POST /api/transfers/:id/confirm  — Confirm a phone-verified transfer.
+ * POST /api/transfers/to-portfolio   — Move cash from the user's main balance into a portfolio
+ * POST /api/transfers/from-portfolio — Move cash from a copier/managed portfolio back to main balance
+ * POST /api/transfers/:id/confirm    — Confirm a phone-verified transfer
  */
 
 const router = require("express").Router();
@@ -105,7 +105,69 @@ router.post("/to-portfolio", requireKycVerified, async (req, res) => {
       portfolioId,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err instanceof TypeError || err instanceof RangeError ? 400 : 500).json({ error: err.message });
+  }
+});
+
+router.post("/from-portfolio", requireKycVerified, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { portfolioId, amount } = req.body || {};
+    if (!portfolioId) return res.status(400).json({ error: "portfolioId and a positive amount are required" });
+    const amountCents = parseMoneyToCents(amount);
+    const amt = dollarsFromCents(amountCents);
+    const referenceId = generateReferenceId();
+
+    const outcome = await withTransaction(async tx => {
+      const portfolio = await tx.queryOne(
+        "SELECT id, user_id, type FROM portfolios WHERE id = ?",
+        [portfolioId]
+      );
+      if (!portfolio || portfolio.user_id !== userId) {
+        return { error: "Portfolio not found", status: 404 };
+      }
+
+      const debited = await tx.execute(
+        "UPDATE portfolios SET cash_balance_cents = cash_balance_cents - ?, updated_at = datetime('now') WHERE id = ? AND user_id = ? AND cash_balance_cents >= ?",
+        [amountCents, portfolioId, userId, amountCents]
+      );
+      if (debited.rowsAffected === 0) {
+        return { error: "Insufficient portfolio cash balance", status: 400 };
+      }
+
+      await tx.execute(
+        "UPDATE users SET cash_balance_cents = cash_balance_cents + ?, updated_at = datetime('now') WHERE id = ?",
+        [amountCents, userId]
+      );
+      await tx.execute(
+        `INSERT INTO internal_transfers
+           (user_id, direction, portfolio_id, amount, amount_cents, reference_id, verification_status, status)
+         VALUES (?, 'from_portfolio', ?, ?, ?, ?, 'not_required', 'completed')`,
+        [userId, portfolioId, amt, amountCents, referenceId]
+      );
+      await tx.execute(
+        "INSERT INTO activity_log (user_id, type, label, amount, amount_cents) VALUES (?, 'transfer', ?, ?, ?)",
+        [userId, `Transfer from ${portfolio.type} account (${referenceId})`, amt, amountCents]
+      );
+
+      const user = await tx.queryOne("SELECT cash_balance_cents FROM users WHERE id = ?", [userId]);
+      const updatedPortfolio = await tx.queryOne("SELECT cash_balance_cents FROM portfolios WHERE id = ?", [portfolioId]);
+      return {
+        cashBalance: dollarsFromCents(user.cash_balance_cents),
+        portfolioCashBalance: dollarsFromCents(updatedPortfolio.cash_balance_cents),
+      };
+    });
+
+    if (outcome.error) return res.status(outcome.status).json({ error: outcome.error });
+    res.status(201).json({
+      message: `Transferred $${amt.toLocaleString()} back to main balance`,
+      referenceId,
+      portfolioId,
+      cashBalance: outcome.cashBalance,
+      portfolioCashBalance: outcome.portfolioCashBalance,
+    });
+  } catch (err) {
+    res.status(err instanceof TypeError || err instanceof RangeError ? 400 : 500).json({ error: err.message });
   }
 });
 
