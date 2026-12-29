@@ -12,7 +12,7 @@ process.env.JWT_SECRET = "http-test-jwt-secret-not-for-production";
 process.env.SESSION_SECRET = "http-test-session-secret-not-for-production";
 
 const db = require("../db");
-const { app } = require("../server");
+const { app, buildAllowedOrigins } = require("../server");
 const { signAccessToken } = require("../middleware/auth");
 
 let server;
@@ -89,4 +89,38 @@ test("HTTP money inputs reject sub-cent fiat values", async () => {
   });
   assert.equal(response.status, 400);
   assert.match((await response.json()).error, /two decimal places/);
+});
+
+test("CORS normalizes CLIENT_URL, pairs apex/www, supports ALLOWED_ORIGINS, and blocks unknown origins", async () => {
+  const allowed = buildAllowedOrigins({
+    CLIENT_URL: " https://wavefinance.example/ ",
+    ALLOWED_ORIGINS: "https://wave-preview.vercel.app/, https://admin.wavefinance.example",
+  });
+  assert.equal(allowed.has("https://wavefinance.example"), true);
+  assert.equal(allowed.has("https://www.wavefinance.example"), true);
+  assert.equal(allowed.has("https://wave-preview.vercel.app"), true);
+  assert.equal(allowed.has("https://www.wave-preview.vercel.app"), false);
+  assert.equal(allowed.has("https://admin.wavefinance.example"), true);
+
+  const preflight = await api("/api/auth/login", {
+    method: "OPTIONS",
+    headers: {
+      origin: "http://localhost:5173",
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "content-type",
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), "http://localhost:5173");
+  assert.equal(preflight.headers.get("access-control-allow-credentials"), "true");
+
+  const blocked = await api("/api/auth/login", {
+    method: "OPTIONS",
+    headers: {
+      origin: "https://untrusted.example",
+      "access-control-request-method": "POST",
+    },
+  });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.headers.get("access-control-allow-origin"), null);
 });

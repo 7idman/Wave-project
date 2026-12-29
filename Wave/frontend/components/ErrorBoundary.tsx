@@ -22,7 +22,8 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error(`[ErrorBoundary${this.props.boundaryName ? `:${this.props.boundaryName}` : ""}]`, error, info.componentStack);
 
     try {
-      fetch(`${(import.meta as any).env?.VITE_API_URL || "/api"}/client-errors`, {
+      const apiBase = ((import.meta as any).env?.VITE_API_URL || "").trim().replace(/\/+$/, "") || "/api";
+      fetch(`${apiBase}/client-errors`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

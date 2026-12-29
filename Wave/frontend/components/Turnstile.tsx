@@ -125,7 +125,9 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
   const [theme, setTheme] = useState<"dark" | "light">(getCurrentTheme);
   const [missingKey, setMissingKey] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailReason, setLoadFailReason] = useState<"offline" | "script" | "render">("script");
   const [challengeError, setChallengeError] = useState(false);
+  const [challengeErrorCode, setChallengeErrorCode] = useState<string>("");
   const [timedOut, setTimedOut] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -152,6 +154,7 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
 
     setLoadFailed(false);
     setChallengeError(false);
+    setChallengeErrorCode("");
     setTimedOut(false);
     if (widgetIdRef.current && window.turnstile?.reset) {
       try {
@@ -173,6 +176,7 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
     setMissingKey(false);
     setLoadFailed(false);
     setChallengeError(false);
+    setChallengeErrorCode("");
     setTimedOut(false);
 
     if (!siteKey) {
@@ -185,8 +189,10 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
     }, 10000);
 
     const mountWidget = async () => {
+      let scriptLoaded = false;
       try {
         await loadTurnstileScript();
+        scriptLoaded = true;
         if (cancelled) return;
 
         const container = containerRef.current;
@@ -207,11 +213,15 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
             if (cancelled) return;
             setTimedOut(false);
             setChallengeError(false);
+            setChallengeErrorCode("");
             setLoadFailed(false);
             callbacksRef.current.onVerify(token);
           },
-          "error-callback": () => {
+          "error-callback": (errorCode) => {
             if (cancelled) return;
+            const code = typeof errorCode === "string" || typeof errorCode === "number" ? String(errorCode) : "";
+            console.warn("[Turnstile] Challenge error-callback:", code || "unknown");
+            setChallengeErrorCode(code);
             setChallengeError(true);
             callbacksRef.current.onError?.();
             return true;
@@ -241,11 +251,15 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
         setTimedOut(false);
         setLoadFailed(false);
         setChallengeError(false);
+        setChallengeErrorCode("");
         setReady(true);
         callbacksRef.current.onLoad?.();
-      } catch {
+      } catch (error) {
+        console.error("[Turnstile] Widget initialization failed:", error);
         if (!cancelled) {
           if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+          const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+          setLoadFailReason(isOffline ? "offline" : scriptLoaded ? "render" : "script");
           setLoadFailed(true);
           callbacksRef.current.onError?.();
         }
@@ -271,6 +285,7 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
   const retry = () => {
     setLoadFailed(false);
     setChallengeError(false);
+    setChallengeErrorCode("");
     setTimedOut(false);
     callbacksRef.current.onError?.();
     if (widgetIdRef.current && window.turnstile?.reset) {
@@ -301,9 +316,13 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
             {missingKey
               ? "Security verification is not configured on this environment yet (VITE_TURNSTILE_SITE_KEY)."
               : loadFailed
-                ? "Security check could not load. Check your connection or ad blocker and try again."
+                ? loadFailReason === "offline"
+                  ? "You appear to be offline. Reconnect and retry the security check."
+                  : loadFailReason === "render"
+                    ? "Security check failed to initialize. Please retry."
+                    : "Security check script could not load. An ad blocker, firewall, or browser extension may be blocking Cloudflare Turnstile."
                 : challengeError
-                  ? "Security check encountered an error. Please retry verification."
+                  ? `Security check encountered an error${challengeErrorCode ? ` (code ${challengeErrorCode})` : ""}. Please retry verification.`
                   : "Security check is taking longer than expected."}
           </span>
           {!missingKey && (

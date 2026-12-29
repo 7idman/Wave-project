@@ -76,15 +76,56 @@ app.set("trust proxy", 1);
 const authLimiter = databaseRateLimit({ scope: "auth_ip", max: 10, windowMinutes: 15 });
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
-const ALLOWED_ORIGINS = [
-  process.env.CLIENT_URL || "http://localhost:5173",
-  "http://localhost:5173",
-  "http://localhost:4173",
-  "http://localhost:3000",
-];
+function normalizeOrigin(raw) {
+  const value = String(raw || "").trim().replace(/\/+$/, "");
+  if (!value) return null;
+  try {
+    return new URL(value).origin;
+  } catch {
+    return value;
+  }
+}
+
+function buildAllowedOrigins(env = process.env) {
+  const origins = new Set([
+    "http://localhost:5173",
+    "http://localhost:4173",
+    "http://localhost:3000",
+  ]);
+  const configured = [
+    env.CLIENT_URL,
+    env.FRONTEND_URL,
+    ...(env.ALLOWED_ORIGINS || "").split(","),
+  ];
+  for (const entry of configured) {
+    const normalized = normalizeOrigin(entry);
+    if (!normalized) continue;
+    origins.add(normalized);
+    // Automatically pair apex <-> www. domains (e.g. wave.com <-> www.wave.com),
+    // leaving localhost, IP literals, and multi-label hosting subdomains untouched.
+    try {
+      const parsed = new URL(normalized);
+      const parts = parsed.hostname.split(".");
+      const port = parsed.port ? `:${parsed.port}` : "";
+      if (parts.length === 2 && !/^\d+$/.test(parts[1])) {
+        origins.add(`${parsed.protocol}//www.${parsed.hostname}${port}`);
+      } else if (parts.length === 3 && parts[0] === "www") {
+        origins.add(`${parsed.protocol}//${parts.slice(1).join(".")}${port}`);
+      }
+    } catch {
+      // ignore non-URL entries
+    }
+  }
+  return origins;
+}
+
+const ALLOWED_ORIGINS = buildAllowedOrigins();
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    if (!origin) return cb(null, true);
+    const normalized = normalizeOrigin(origin);
+    if (normalized && ALLOWED_ORIGINS.has(normalized)) return cb(null, true);
+    console.warn(`[cors] Blocked origin: ${origin} (allowed: ${[...ALLOWED_ORIGINS].join(", ")})`);
     const error = new Error(`CORS blocked: ${origin}`);
     error.status = 403;
     cb(error);
@@ -319,4 +360,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, start, stop, installCrashGuards };
+module.exports = { app, start, stop, installCrashGuards, buildAllowedOrigins, normalizeOrigin };

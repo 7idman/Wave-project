@@ -51,7 +51,7 @@ export const COINS: Record<string, CoinMeta> = {
 export const RANGE_POINTS: Record<Range, number> = { "1H": 20, "1D": 40, "1W": 60, "1M": 80 };
 export const RANGE_HOURS: Record<Range, number> = { "1H": 1, "1D": 24, "1W": 168, "1M": 720 };
 
-const API_BASE = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "") || "/api";
 
 function fmtCompactUsd(n?: number | null): string {
   if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return "—";

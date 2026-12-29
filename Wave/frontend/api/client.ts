@@ -1,4 +1,5 @@
-const API_BASE = import.meta.env.VITE_API_URL || "/api";
+const API_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "") || "/api";
+const apiUrl = (path: string) => `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
 let accessToken: string | null = localStorage.getItem("wave_access");
 let refreshToken: string | null = localStorage.getItem("wave_refresh");
 let refreshInFlight: Promise<boolean> | null = null;
@@ -18,6 +19,22 @@ const makeError=(message:string,code?:string,status?:number):ApiError=>{
   error.code=code;
   error.status=status;
   return error;
+};
+
+const buildNetworkError=(path:string,error:unknown):ApiError=>{
+  const targetUrl=apiUrl(path);
+  if(typeof navigator!=="undefined"&&navigator.onLine===false){
+    return makeError("You appear to be offline. Reconnect to the internet and try again.","NETWORK_ERROR");
+  }
+  const isMixedContent=
+    typeof window!=="undefined"&&
+    window.location.protocol==="https:"&&
+    /^http:\/\//i.test(targetUrl);
+  console.error(`[Wave API] Request failed for ${targetUrl}`,error);
+  if(isMixedContent){
+    return makeError("Unable to reach Wave securely because VITE_API_URL uses http:// on an HTTPS site.","NETWORK_ERROR");
+  }
+  return makeError("Unable to reach the Wave API server. The server may be restarting, unreachable, or blocking this domain (CORS).","NETWORK_ERROR");
 };
 
 const fetchWithDeadline=async(url:string,opts:RequestInit={}):Promise<Response>=>{
@@ -69,7 +86,7 @@ const refreshAccessToken=():Promise<boolean>=>{
 
   refreshInFlight=(async()=>{
     try{
-      const response=await fetchWithDeadline(`${API_BASE}/auth/refresh`,{
+      const response=await fetchWithDeadline(apiUrl("/auth/refresh"),{
         method:"POST",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({refreshToken:token}),
@@ -103,10 +120,10 @@ const request = async (path: string, opts: RequestInit = {}): Promise<any> => {
 
   let response:Response;
   try{
-    response=await fetchWithDeadline(`${API_BASE}${path}`,{...opts,headers,credentials:"include"});
+    response=await fetchWithDeadline(apiUrl(path),{...opts,headers,credentials:"include"});
   }catch(error){
     if((error as ApiError)?.code==="REQUEST_TIMEOUT") throw error;
-    throw makeError("Unable to reach Wave. Check your connection and try again.","NETWORK_ERROR");
+    throw buildNetworkError(path,error);
   }
 
   if(response.status===401&&refreshToken){
@@ -114,10 +131,10 @@ const request = async (path: string, opts: RequestInit = {}): Promise<any> => {
     if(refreshed&&accessToken){
       headers.Authorization=`Bearer ${accessToken}`;
       try{
-        response=await fetchWithDeadline(`${API_BASE}${path}`,{...opts,headers,credentials:"include"});
+        response=await fetchWithDeadline(apiUrl(path),{...opts,headers,credentials:"include"});
       }catch(error){
         if((error as ApiError)?.code==="REQUEST_TIMEOUT") throw error;
-        throw makeError("Unable to reach Wave. Check your connection and try again.","NETWORK_ERROR");
+        throw buildNetworkError(path,error);
       }
     }
   }
@@ -134,12 +151,23 @@ const request = async (path: string, opts: RequestInit = {}): Promise<any> => {
 const requestBlob = async (path: string, opts: RequestInit = {}): Promise<Blob> => {
   const headers: Record<string, string> = { ...(opts.headers as Record<string, string> || {}) };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  let response = await fetchWithDeadline(`${API_BASE}${path}`, { ...opts, headers, credentials: "include" });
+  let response: Response;
+  try {
+    response = await fetchWithDeadline(apiUrl(path), { ...opts, headers, credentials: "include" });
+  } catch (error) {
+    if ((error as ApiError)?.code === "REQUEST_TIMEOUT") throw error;
+    throw buildNetworkError(path, error);
+  }
   if (response.status === 401 && refreshToken) {
     const refreshed = await refreshAccessToken();
     if (refreshed && accessToken) {
       headers.Authorization = `Bearer ${accessToken}`;
-      response = await fetchWithDeadline(`${API_BASE}${path}`, { ...opts, headers, credentials: "include" });
+      try {
+        response = await fetchWithDeadline(apiUrl(path), { ...opts, headers, credentials: "include" });
+      } catch (error) {
+        if ((error as ApiError)?.code === "REQUEST_TIMEOUT") throw error;
+        throw buildNetworkError(path, error);
+      }
     }
   }
   if (!response.ok) {
