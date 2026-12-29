@@ -20,7 +20,7 @@ const VALID_DOC_TYPES = new Set([
   "national_id",
   "ssn_card",
 ]);
-const VALID_DOC_ROLES = new Set(["id_front", "id_back", "selfie", "address_proof", "ssn_document"]);
+const VALID_DOC_ROLES = new Set(["id_front", "id_back", "selfie", "address_proof", "ssn_document", "liveness_proof"]);
 const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
 const MAX_DOC_BYTES = 8 * 1024 * 1024; // 8 MB per uploaded/captured file
 
@@ -44,6 +44,36 @@ function isUnitedStates(country = "") {
   return norm === "us" || norm === "usa" || norm === "united states" || norm === "united states of america";
 }
 
+function hasValidMagicBytes(mime, buffer) {
+  if (!buffer || buffer.length < 4) return false;
+  if (mime === "image/jpeg") return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (mime === "image/png") return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  if (mime === "image/webp") return buffer.length >= 12 && buffer.slice(0, 4).toString("ascii") === "RIFF" && buffer.slice(8, 12).toString("ascii") === "WEBP";
+  if (mime === "application/pdf") return buffer.slice(0, 4).toString("ascii") === "%PDF";
+  return true;
+}
+
+function sanitizeLivenessMetadata(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const method = raw.method === "live_gesture_v1" ? "live_gesture_v1" : "manual_camera_fallback";
+  const challenges = Array.isArray(raw.challenges)
+    ? raw.challenges.slice(0, 8).map(c => ({
+        id: cleanStr(c?.id, 30),
+        label: cleanStr(c?.label, 60),
+        passedAt: cleanStr(c?.passedAt, 40),
+      })).filter(c => c.id)
+    : [];
+  return JSON.stringify({
+    method,
+    challenges,
+    startedAt: cleanStr(raw.startedAt, 40) || null,
+    completedAt: cleanStr(raw.completedAt, 40) || null,
+    durationMs: Number.isFinite(Number(raw.durationMs)) ? Math.max(0, Math.round(Number(raw.durationMs))) : 0,
+    lightingAvg: Number.isFinite(Number(raw.lightingAvg)) ? Math.max(0, Math.min(255, Math.round(Number(raw.lightingAvg)))) : null,
+    faceDetectorUsed: Boolean(raw.faceDetectorUsed),
+  });
+}
+
 function parseDataUrl(dataUrl) {
   if (!dataUrl || typeof dataUrl !== "string") return null;
   const match = dataUrl.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
@@ -54,6 +84,7 @@ function parseDataUrl(dataUrl) {
   const buffer = Buffer.from(match[2].replace(/\s+/g, ""), "base64");
   if (!buffer.length) return { error: "Uploaded file is empty." };
   if (buffer.length > MAX_DOC_BYTES) return { error: "Each KYC document must be under 8MB." };
+  if (!hasValidMagicBytes(mime, buffer)) return { error: `Uploaded file content does not match declared ${mime} format.` };
   return { mime, buffer };
 }
 
@@ -124,7 +155,7 @@ router.get("/status", async (req, res) => {
         : null,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -156,6 +187,7 @@ router.post("/submit", async (req, res) => {
     const rawTaxId = cleanStr(req.body?.taxId, 40);
     const providedTaxType = cleanStr(req.body?.taxIdType, 40);
     const livenessConfirmed = Boolean(req.body?.livenessConfirmed);
+    const livenessMetadataJson = sanitizeLivenessMetadata(req.body?.livenessMetadata);
     const rawDocs = Array.isArray(req.body?.documents) ? req.body.documents : [];
 
     if (!fullLegalName || !dateOfBirth || !nationality || !countryOfResidence || !residentialAddress || !city || !postalCode) {
@@ -187,6 +219,7 @@ router.post("/submit", async (req, res) => {
     }
 
     const parsedDocs = [];
+    let livenessProofEnc = null;
     const rolesSeen = new Set();
     for (const item of rawDocs) {
       const role = String(item?.role || "").trim().toLowerCase();
@@ -200,15 +233,20 @@ router.post("/submit", async (req, res) => {
       if (!parsed || parsed.error) {
         return res.status(400).json({ error: parsed?.error || `Invalid file for ${role}` });
       }
-      if (role === "selfie" && !parsed.mime.startsWith("image/")) {
+      if ((role === "selfie" || role === "liveness_proof") && !parsed.mime.startsWith("image/")) {
         return res.status(400).json({ error: "Live selfie verification must be an image file." });
       }
       rolesSeen.add(role);
+      const encryptedData = encryptBuffer(parsed.buffer);
+      if (role === "liveness_proof") {
+        // Stored on kyc_submissions directly to remain compatible with legacy CHECK constraints on kyc_documents.
+        livenessProofEnc = encryptedData;
+        continue;
+      }
       const ext = parsed.mime === "application/pdf" ? "pdf" : parsed.mime.split("/")[1] || "jpg";
       const safeName = cleanStr(item?.filename || `${role}.${ext}`, 100).replace(/[^a-zA-Z0-9._-]/g, "_");
       const capturedVia = item?.capturedVia === "camera" ? "camera" : "upload";
       const sha256Hash = crypto.createHash("sha256").update(parsed.buffer).digest("hex");
-      const encryptedData = encryptBuffer(parsed.buffer);
       parsedDocs.push({
         role,
         originalFilename: safeName,
@@ -241,6 +279,12 @@ router.post("/submit", async (req, res) => {
     const docLabel = DOC_LABELS[documentType] || documentType;
 
     const outcome = await withTransaction(async tx => {
+      const freshUser = await tx.queryOne("SELECT kyc_status FROM users WHERE id = ?", [userId]);
+      if (freshUser?.kyc_status === "verified") {
+        const err = new Error("Your account is already KYC verified.");
+        err.status = 409;
+        throw err;
+      }
       // Mark any older pending KYC admin requests as superseded so the admin queue stays clean
       await tx.execute(
         "UPDATE admin_requests SET status = 'rejected', admin_note = 'Superseded by newer KYC submission', reviewed_at = datetime('now') WHERE user_id = ? AND type = 'kyc' AND status = 'pending'",
@@ -276,8 +320,8 @@ router.post("/submit", async (req, res) => {
            (user_id, status, full_legal_name, date_of_birth, nationality, country_of_residence,
             residential_address, city, postal_code, occupation, source_of_funds,
             document_type, document_number_enc, document_number_last4, document_issuing_country, document_expiry_date,
-            tax_id_type, tax_id_enc, tax_id_last4, liveness_confirmed, admin_request_id)
-         VALUES (?, 'pending_review', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            tax_id_type, tax_id_enc, tax_id_last4, liveness_confirmed, liveness_metadata, liveness_proof_enc, admin_request_id)
+         VALUES (?, 'pending_review', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           userId,
           fullLegalName,
@@ -298,6 +342,8 @@ router.post("/submit", async (req, res) => {
           taxEnc,
           taxLast4,
           livenessConfirmed ? 1 : 0,
+          livenessMetadataJson,
+          livenessProofEnc,
           adminRequestId,
         ]
       );
@@ -378,7 +424,7 @@ router.post("/submit", async (req, res) => {
       requestId: outcome.adminRequestId,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 

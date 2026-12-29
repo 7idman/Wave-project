@@ -196,9 +196,9 @@ export function PortfolioPage({
           {pieData.length === 0 ? (
             <EmptyState compact title="No allocation weights" description="Acquire an asset to inspect portfolio weight distribution." />
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div style={{ inlineSize: "100%", blockSize: mob ? 200 : 230 }}>
-                <ResponsiveContainer width="100%" height="100%">
+            <div style={{ display: "flex", flexDirection: "column", gap: 16, minInlineSize: 0 }}>
+              <div className="chart-responsive-box" style={{ blockSize: mob ? 196 : 230 }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
                     <Pie
                       data={pieData}
@@ -206,8 +206,8 @@ export function PortfolioPage({
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={52}
-                      outerRadius={84}
+                      innerRadius={mob ? 44 : 52}
+                      outerRadius={mob ? 72 : 84}
                       paddingAngle={2}
                       stroke="var(--surface)"
                       strokeWidth={2}
@@ -218,7 +218,7 @@ export function PortfolioPage({
                     </Pie>
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "var(--surface)",
+                        backgroundColor: "var(--surface-solid, var(--surface))",
                         border: "1px solid var(--border-strong)",
                         borderRadius: "var(--radius-sm)",
                         color: "var(--ink)",
@@ -231,7 +231,7 @@ export function PortfolioPage({
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, minInlineSize: 0 }}>
                 {pieData.map((p) => {
                   const pct = port.totalPortfolioValue > 0 ? (p.value / port.totalPortfolioValue) * 100 : 0;
                   return (
@@ -239,8 +239,10 @@ export function PortfolioPage({
                       key={p.name}
                       style={{
                         display: "flex",
+                        flexWrap: "wrap",
                         alignItems: "center",
                         justifyContent: "space-between",
+                        gap: 8,
                         fontSize: 13,
                         paddingBottom: 6,
                         borderBottom: "1px solid var(--border)",

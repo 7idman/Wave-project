@@ -122,9 +122,8 @@ export function LandingPage({
   onCycleTheme,
   onNavigateAuth,
 }: LandingPageProps) {
-  const [calcMode, setCalcMode] = useState<"crypto" | "stocks">("crypto");
-  const [calcAsset, setCalcAsset] = useState("BTC");
-  const [calcAmount, setCalcAmount] = useState("1000.00");
+  const [heroMarketTab, setHeroMarketTab] = useState<"crypto" | "stocks">("crypto");
+  const [heroFocusSymbol, setHeroFocusSymbol] = useState("BTC");
   const [marketTab, setMarketTab] = useState<"all" | "crypto" | "stocks">("all");
   const [marketSearch, setMarketSearch] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -136,20 +135,29 @@ export function LandingPage({
   useLandingMotion(landingRef, true);
 
   const coinList = Object.values(COINS);
-  const modeAssets = calcMode === "crypto" ? coinList : FEATURED_STOCKS;
-  const activeCalcSymbol = modeAssets.some((a) => a.symbol === calcAsset)
-    ? calcAsset
-    : modeAssets[0]?.symbol || "BTC";
+  const heroMarkets = useMemo(() => {
+    if (heroMarketTab === "crypto") {
+      return coinList.slice(0, 5).map((c) => ({
+        symbol: c.symbol,
+        name: c.name,
+        assetType: "crypto" as const,
+        priceUsd: prices[c.symbol]?.price ?? 0,
+        change24h: prices[c.symbol]?.change24h ?? 0,
+      }));
+    }
+    return FEATURED_STOCKS.slice(0, 5).map((s) => ({
+      symbol: s.symbol,
+      name: s.name,
+      assetType: "stocks" as const,
+      priceUsd: prices[s.symbol]?.price ?? 0,
+      change24h: prices[s.symbol]?.change24h ?? 0,
+    }));
+  }, [coinList, heroMarketTab, prices]);
 
-  const activeAssetPriceUsd = prices[activeCalcSymbol]?.price ?? 0;
-  const rateMultiplier = currencyRates[currencyCode] || 1;
-  const curSymbol = currencySymbols[currencyCode] || "$";
-  const parsedInput = parseFloat(calcAmount.replace(/,/g, "")) || 0;
-  const inputUsd = rateMultiplier > 0 ? parsedInput / rateMultiplier : parsedInput;
-  const convertedQty = activeAssetPriceUsd > 0 ? inputUsd / activeAssetPriceUsd : 0;
-
-  const primaryHeroSymbol = calcMode === "crypto" ? activeCalcSymbol : "BTC";
-  const secondaryHeroSymbol = calcMode === "stocks" ? activeCalcSymbol : "NVDA";
+  const primaryHeroSymbol = COINS[heroFocusSymbol] ? heroFocusSymbol : "BTC";
+  const secondaryHeroSymbol = !COINS[heroFocusSymbol] && FEATURED_STOCKS.some((s) => s.symbol === heroFocusSymbol)
+    ? heroFocusSymbol
+    : "NVDA";
   const primaryHeroPrice = prices[primaryHeroSymbol] || { price: 0, change24h: 0 };
   const secondaryHeroPrice = prices[secondaryHeroSymbol] || { price: 0, change24h: 0 };
 
@@ -202,6 +210,7 @@ export function LandingPage({
       ? ObservatoryIcons.Moon
       : ObservatoryIcons.Monitor;
 
+  const rateMultiplier = currencyRates[currencyCode] || 1;
   const currentPreset = SIMULATOR_PRESETS[simPreset];
   const annualContributionUsd = weeklyAmount * 52;
 
@@ -232,7 +241,7 @@ export function LandingPage({
             <a href="#markets" className="landing-nav-link">
               Markets
             </a>
-            <a href="#capabilities" className="landing-nav-link">
+            <a href="#security" className="landing-nav-link">
               Security
             </a>
             <a href="#faq" className="landing-nav-link">
@@ -326,7 +335,7 @@ export function LandingPage({
               <a href="#markets" className="mobile-drawer-link" onClick={() => setMobileMenuOpen(false)}>
                 Live Markets
               </a>
-              <a href="#capabilities" className="mobile-drawer-link" onClick={() => setMobileMenuOpen(false)}>
+              <a href="#security" className="mobile-drawer-link" onClick={() => setMobileMenuOpen(false)}>
                 Security
               </a>
               <a href="#faq" className="mobile-drawer-link" onClick={() => setMobileMenuOpen(false)}>
@@ -472,105 +481,95 @@ export function LandingPage({
                   }}
                   onSelectSymbol={(sym) => {
                     const isCrypto = Boolean(COINS[sym]);
-                    setCalcMode(isCrypto ? "crypto" : "stocks");
-                    setCalcAsset(sym);
+                    setHeroMarketTab(isCrypto ? "crypto" : "stocks");
+                    setHeroFocusSymbol(sym);
                   }}
                 />
               </div>
 
-              <div className="hero-preview-panel">
-                <div>
-                  <h2 className="calc-heading">Estimate a trade</h2>
-
-                  <div className="calc-mode-tabs" role="tablist" aria-label="Market class">
+              <div className="hero-preview-panel hero-markets-card" aria-label="Live top markets">
+                <div className="hero-markets-head">
+                  <div className="hero-markets-tabs" role="tablist" aria-label="Top market class">
                     <button
                       type="button"
                       role="tab"
-                      className="calc-mode-tab"
-                      aria-selected={calcMode === "crypto"}
-                      onClick={() => {
-                        setCalcMode("crypto");
-                        setCalcAsset(coinList[0]?.symbol || "BTC");
-                      }}
+                      className="hero-markets-tab"
+                      aria-selected={heroMarketTab === "crypto"}
+                      onClick={() => setHeroMarketTab("crypto")}
                     >
-                      Buy Crypto
+                      Crypto
                     </button>
                     <button
                       type="button"
                       role="tab"
-                      className="calc-mode-tab"
-                      aria-selected={calcMode === "stocks"}
-                      onClick={() => {
-                        setCalcMode("stocks");
-                        setCalcAsset(FEATURED_STOCKS[0]?.symbol || "NVDA");
-                      }}
+                      className="hero-markets-tab"
+                      aria-selected={heroMarketTab === "stocks"}
+                      onClick={() => setHeroMarketTab("stocks")}
                     >
                       U.S. Stocks
                     </button>
                   </div>
-
-                  <div className="calc-field-row">
-                    <label htmlFor="calc-fiat-amount" className="visually-hidden">
-                      Order amount in {currencyCode}
-                    </label>
-                    <input
-                      id="calc-fiat-amount"
-                      type="text"
-                      inputMode="decimal"
-                      className="calc-amount-input"
-                      value={calcAmount}
-                      onChange={(e) => setCalcAmount(e.target.value)}
-                      aria-label={`Amount in ${currencyCode}`}
-                    />
-                    <span className="calc-currency-tag">{currencyCode}</span>
-                  </div>
-
-                  <div className="calc-field-row">
-                    <label htmlFor="calc-asset-picker" className="visually-hidden">
-                      Select Asset
-                    </label>
-                    <select
-                      id="calc-asset-picker"
-                      className="calc-asset-select"
-                      value={activeCalcSymbol}
-                      onChange={(e) => setCalcAsset(e.target.value)}
-                    >
-                      {modeAssets.map((a) => {
-                        const price = prices[a.symbol]?.price ?? 0;
-                        return (
-                          <option key={a.symbol} value={a.symbol}>
-                            {a.symbol} · {formatCurrency(price)} ({a.name})
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
+                  <a href="#markets" className="hero-markets-more">
+                    View all
+                    <ObservatoryIcons.ArrowRight size={13} aria-hidden="true" />
+                  </a>
                 </div>
 
-                <div>
-                  <div className="calc-conversion-readout" aria-live="polite">
-                    = {convertedQty.toFixed(calcMode === "crypto" ? 6 : 4)} {activeCalcSymbol}
-                  </div>
+                <ul className="hero-markets-list">
+                  {heroMarkets.map((item) => {
+                    const up = item.change24h >= 0;
+                    return (
+                      <li key={item.symbol}>
+                        <button
+                          type="button"
+                          className="hero-market-row"
+                          onMouseEnter={() => setHeroFocusSymbol(item.symbol)}
+                          onFocus={() => setHeroFocusSymbol(item.symbol)}
+                          onClick={() =>
+                            onNavigateAuth("signup", {
+                              symbol: item.symbol,
+                              mode: item.assetType,
+                            })
+                          }
+                        >
+                          <span className="hero-market-asset">
+                            {item.assetType === "crypto" ? (
+                              <CoinIcon symbol={item.symbol} size={28} />
+                            ) : (
+                              <StockLogo symbol={item.symbol} size={28} />
+                            )}
+                            <span className="hero-market-names">
+                              <span className="hero-market-sym mono">{item.symbol}</span>
+                              <span className="hero-market-full">{item.name}</span>
+                            </span>
+                          </span>
+                          <span className="hero-market-price mono">
+                            {item.priceUsd > 0 ? formatCurrency(item.priceUsd) : "—"}
+                          </span>
+                          <span className={`hero-market-chg mono ${up ? "positive" : "negative"}`}>
+                            {up ? "+" : ""}
+                            {item.change24h.toFixed(2)}%
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
 
+                <div className="hero-markets-foot">
                   <button
                     type="button"
-                    className="btn btn-dark btn-full"
+                    className="btn btn-primary btn-full"
                     onClick={() =>
                       onNavigateAuth("signup", {
-                        symbol: activeCalcSymbol,
-                        amountUsd: calcAmount,
-                        mode: calcMode,
+                        symbol: heroMarkets[0]?.symbol || "BTC",
+                        mode: heroMarketTab,
                       })
                     }
                   >
-                    <span>Continue with this trade</span>
+                    <span>Start trading {heroMarketTab === "crypto" ? "crypto" : "U.S. stocks"}</span>
                     <ObservatoryIcons.ArrowRight size={15} aria-hidden="true" />
                   </button>
-
-                  <p className="calc-footnote">
-                    Settled cash execution · Quote scales in {curSymbol}
-                    {currencyCode}
-                  </p>
                 </div>
               </div>
             </div>
@@ -633,8 +632,8 @@ export function LandingPage({
                       type="button"
                       className="ticker-pill-btn"
                       onClick={() => {
-                        setCalcMode(item.assetType);
-                        setCalcAsset(item.symbol);
+                        setHeroMarketTab(item.assetType);
+                        setHeroFocusSymbol(item.symbol);
                         onNavigateAuth("signin", { symbol: item.symbol, mode: item.assetType });
                       }}
                     >
@@ -732,7 +731,7 @@ export function LandingPage({
                 </div>
               </div>
 
-              <div className="capabilities-pane">
+              <div id="security" className="capabilities-pane">
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
                   <h3 className="capabilities-title">Anonymity, KYC &amp; 24h Custody Lock</h3>
                   <ObservatoryIcons.ShieldCheck size={18} className="positive" aria-hidden="true" />

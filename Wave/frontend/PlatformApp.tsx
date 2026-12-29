@@ -1553,7 +1553,7 @@ export default function App(){
     if(fullPhone.replace(/\D/g,"").length<7) return setLoginErr("Enter a valid phone number.");
     setLoginErr("");setTgPhoneBusy(true);
     try{
-      await api.post("/phone/send-signup-code",{phone:fullPhone,channel:tgPhoneChannel});
+      await api.post("/auth/signup-phone/send-code",{phone:fullPhone,channel:tgPhoneChannel});
       setTgPhoneCodeSent(true);
       toast2(`Verification code sent via ${tgPhoneChannel==="voice"?"call":"SMS"}`);
     }catch(err:any){
@@ -1950,7 +1950,9 @@ export default function App(){
   const tci=prices[tcoin];
   const tsub=tamt&&tci?(parseFloat(tamt)*tci.price).toFixed(2):"0.00";
   const tfee=tamt&&tci?(parseFloat(tamt)*tci.price*.001).toFixed(2):"0.00";
-  const ttot=(parseFloat(tsub)+parseFloat(tfee)).toFixed(2);
+  const ttot=ttype==="sell"
+    ?Math.max(0,parseFloat(tsub)-parseFloat(tfee)).toFixed(2)
+    :(parseFloat(tsub)+parseFloat(tfee)).toFixed(2);
   const NAV=[
     {id:"dashboard",icon:"dashboard" as const,label:"Dashboard",short:"Home"},
     {id:"trade",icon:"trade" as const,label:"Trade",short:"Trade"},
@@ -2402,8 +2404,8 @@ export default function App(){
             <option value="below">Drops below</option>
           </select>
         </div>
-        <div style={{display:"flex",gap:8,marginBottom:20}}>
-          <input className="input" type="number" placeholder="Target price" inputMode="decimal" value={paTarget} onChange={e=>setPaTarget(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doCreatePriceAlert()}/>
+        <div style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap"}}>
+          <input className="input" style={{flex:"1 1 160px",minInlineSize:0}} type="number" placeholder="Target price" inputMode="decimal" value={paTarget} onChange={e=>setPaTarget(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doCreatePriceAlert()}/>
           <button type="button" className="btn btn-primary" onClick={doCreatePriceAlert} disabled={paLoading}>{paLoading?<BusyText>Adding…</BusyText>:"Add"}</button>
         </div>
         {priceAlerts.filter(a=>a.status==="active").length===0
@@ -2682,18 +2684,20 @@ export default function App(){
                     ))}
                   </div>
                 </div>
-                <ResponsiveContainer width="100%" height={mob?210:280}>
-                  <AreaChart data={lcd}>
-                    <defs>
-                      <linearGradient id={`coin-detail-${selCoin}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={COINS[selCoin]?.color||"var(--chart-primary)"} stopOpacity={0.28}/>
-                        <stop offset="100%" stopColor={COINS[selCoin]?.color||"var(--chart-primary)"} stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <XAxis dataKey="t" hide/><YAxis hide domain={["auto","auto"]}/><Tooltip content={CT}/>
-                    <Area type="monotone" dataKey="v" stroke={COINS[selCoin]?.color||"var(--chart-primary)"} strokeWidth={2.4} fill={`url(#coin-detail-${selCoin})`} dot={false}/>
-                  </AreaChart>
-                </ResponsiveContainer>
+                <div className="chart-responsive-box" style={{blockSize:mob?210:280}}>
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                    <AreaChart data={lcd} margin={{top:8,right:8,left:0,bottom:0}}>
+                      <defs>
+                        <linearGradient id={`coin-detail-${selCoin}`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={COINS[selCoin]?.color||"var(--chart-primary)"} stopOpacity={0.28}/>
+                          <stop offset="100%" stopColor={COINS[selCoin]?.color||"var(--chart-primary)"} stopOpacity={0}/>
+                        </linearGradient>
+                      </defs>
+                      <XAxis dataKey="t" hide/><YAxis hide domain={["auto","auto"]}/><Tooltip content={CT}/>
+                      <Area type="monotone" dataKey="v" stroke={COINS[selCoin]?.color||"var(--chart-primary)"} strokeWidth={2.4} fill={`url(#coin-detail-${selCoin})`} dot={false} isAnimationActive={false}/>
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
 
               <div className="surface-panel">
@@ -2820,18 +2824,20 @@ export default function App(){
                     ))}
                   </div>
                 </div>
-                <ResponsiveContainer width="100%" height={mob?170:240}>
-                  <AreaChart data={tcd}>
-                    <defs>
-                      <linearGradient id={`tg-${tcoin}-${priceDir[tcoin]?1:0}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%"  stopColor={priceDir[tcoin]?"var(--success)":"var(--error)"} stopOpacity={0.28}/>
-                        <stop offset="95%" stopColor={priceDir[tcoin]?"var(--success)":"var(--error)"} stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <XAxis dataKey="t" hide/><YAxis hide domain={["auto","auto"]}/><Tooltip content={CT}/>
-                    <Area type="monotone" dataKey="v" stroke={priceDir[tcoin]?"var(--success)":"var(--error)"} strokeWidth={2.4} fill={`url(#tg-${tcoin}-${priceDir[tcoin]?1:0})`} dot={false}/>
-                  </AreaChart>
-                </ResponsiveContainer>
+                <div className="chart-responsive-box" style={{blockSize:mob?170:240}}>
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                    <AreaChart data={tcd} margin={{top:8,right:8,left:0,bottom:0}}>
+                      <defs>
+                        <linearGradient id={`tg-${tcoin}-${priceDir[tcoin]?1:0}`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%"  stopColor={priceDir[tcoin]?"var(--success)":"var(--error)"} stopOpacity={0.28}/>
+                          <stop offset="95%" stopColor={priceDir[tcoin]?"var(--success)":"var(--error)"} stopOpacity={0}/>
+                        </linearGradient>
+                      </defs>
+                      <XAxis dataKey="t" hide/><YAxis hide domain={["auto","auto"]}/><Tooltip content={CT}/>
+                      <Area type="monotone" dataKey="v" stroke={priceDir[tcoin]?"var(--success)":"var(--error)"} strokeWidth={2.4} fill={`url(#tg-${tcoin}-${priceDir[tcoin]?1:0})`} dot={false} isAnimationActive={false}/>
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:12,marginTop:20,paddingTop:16,borderTop:"1px solid var(--border)"}}>
                   {([
                     ["Market Cap",coinMetrics[tcoin]?.cap||"—"],
@@ -3450,34 +3456,32 @@ export default function App(){
                 <div className="panel-header">
                   <h2 className="panel-title">Deposits &amp; Withdrawals</h2>
                 </div>
-                <div
-                  style={{
-                    padding:mob?"12px 14px":"12px 20px",
-                    borderBottom:"1px solid var(--border)",
-                    backgroundColor:"var(--bg-subtle)",
-                    display:"flex",
-                    flexWrap:"wrap",
-                    gap:8,
-                    alignItems:"center",
-                  }}
-                >
-                  <div style={{flex:"1 1 170px",minInlineSize:150}}>
+                <div className="responsive-filter-bar" style={{padding:mob?"12px 14px":"12px 20px"}}>
+                  <div className="responsive-filter-search">
                     <label htmlFor="tx-search-input" className="visually-hidden">Search deposits and withdrawals</label>
                     <input id="tx-search-input" type="search" className="input" placeholder="Search reference or amount…" value={txSearch} onChange={e=>{setTxSearch(e.target.value);setTxPage(1);}}/>
                   </div>
-                  <select className="select" style={{width:"auto"}} aria-label="Filter transfer type" value={txTypeFilter} onChange={e=>{setTxTypeFilter(e.target.value as any);setTxPage(1);}}>
-                    <option value="all">All types</option>
-                    <option value="deposit">Deposits</option>
-                    <option value="withdraw">Withdrawals</option>
-                  </select>
-                  <input type="date" className="input" style={{width:"auto"}} aria-label="From date" value={txDateFrom} onChange={e=>{setTxDateFrom(e.target.value);setTxPage(1);}}/>
-                  <input type="date" className="input" style={{width:"auto"}} aria-label="To date" value={txDateTo} onChange={e=>{setTxDateTo(e.target.value);setTxPage(1);}}/>
-                  <select className="select" style={{width:"auto"}} aria-label="Sort transactions" value={txSort} onChange={e=>setTxSort(e.target.value as any)}>
-                    <option value="date_desc">Newest first</option>
-                    <option value="date_asc">Oldest first</option>
-                    <option value="amount_desc">Amount: high to low</option>
-                    <option value="amount_asc">Amount: low to high</option>
-                  </select>
+                  <div className="responsive-filter-field">
+                    <select className="select" aria-label="Filter transfer type" value={txTypeFilter} onChange={e=>{setTxTypeFilter(e.target.value as any);setTxPage(1);}}>
+                      <option value="all">All types</option>
+                      <option value="deposit">Deposits</option>
+                      <option value="withdraw">Withdrawals</option>
+                    </select>
+                  </div>
+                  <div className="responsive-filter-field">
+                    <input type="date" className="input" aria-label="From date" value={txDateFrom} onChange={e=>{setTxDateFrom(e.target.value);setTxPage(1);}}/>
+                  </div>
+                  <div className="responsive-filter-field">
+                    <input type="date" className="input" aria-label="To date" value={txDateTo} onChange={e=>{setTxDateTo(e.target.value);setTxPage(1);}}/>
+                  </div>
+                  <div className="responsive-filter-field">
+                    <select className="select" aria-label="Sort transactions" value={txSort} onChange={e=>setTxSort(e.target.value as any)}>
+                      <option value="date_desc">Newest first</option>
+                      <option value="date_asc">Oldest first</option>
+                      <option value="amount_desc">Amount: high to low</option>
+                      <option value="amount_asc">Amount: low to high</option>
+                    </select>
+                  </div>
                   {(txSearch||txTypeFilter!=="all"||txDateFrom||txDateTo)&&(
                     <button type="button" className="btn btn-ghost btn-sm" onClick={()=>{setTxSearch("");setTxTypeFilter("all");setTxDateFrom("");setTxDateTo("");setTxPage(1);}}>
                       Clear

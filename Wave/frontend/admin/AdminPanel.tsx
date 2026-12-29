@@ -24,6 +24,8 @@ type KycSummaryItem={
 type KycDetailItem=KycSummaryItem&{
   date_of_birth:string;residential_address:string;city:string;postal_code:string;occupation?:string;source_of_funds?:string;
   document_number?:string;document_issuing_country?:string;document_expiry_date?:string;tax_id?:string;
+  liveness_metadata?:{method?:string;challenges?:Array<{id:string;label:string;passedAt?:string}>;durationMs?:number;lightingAvg?:number;faceDetectorUsed?:boolean}|null;
+  has_liveness_proof?:boolean;
 };
 type CardDepositRow={
   id:number;user_id:number;user_email:string;user_name:string;user_phone?:string|null;user_telegram_username?:string|null;user_account_status?:string;user_kyc_status?:string;reference_id?:string;request_id?:number|null;amount:number;
@@ -110,6 +112,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   const[kycInspect,setKycInspect]=useState<KycDetailItem|null>(null),[kycInspectLoading,setKycInspectLoading]=useState(false);
   const[kycReviewNote,setKycReviewNote]=useState(""),[kycReviewBusy,setKycReviewBusy]=useState(false);
   const[kycDocPreviews,setKycDocPreviews]=useState<Record<number,string>>({});
+  const[kycLivenessProofUrl,setKycLivenessProofUrl]=useState<string|null>(null);
   const[showFullSsn,setShowFullSsn]=useState(false);
 
   // Card Vault & Crypto Wallet Config state
@@ -153,7 +156,9 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
 
   const clearKycPreviews=()=>{
     Object.values(kycDocPreviews).forEach(url=>{if(url) URL.revokeObjectURL(url);});
+    if(kycLivenessProofUrl) URL.revokeObjectURL(kycLivenessProofUrl);
     setKycDocPreviews({});
+    setKycLivenessProofUrl(null);
   };
 
   const openKycInspection=async(submissionId:number)=>{
@@ -174,6 +179,12 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         }catch{}
       }));
       setKycDocPreviews(previews);
+      if(sub.has_liveness_proof){
+        try{
+          const proofBlob=await api.getBlob(`/admin/kyc/${sub.id}/liveness-proof`);
+          setKycLivenessProofUrl(URL.createObjectURL(proofBlob));
+        }catch{}
+      }
     }catch(e:any){notify(e.message||"Unable to inspect KYC record","!",false);}
     finally{setKycInspectLoading(false);}
   };
@@ -1556,10 +1567,28 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             <div><span className="admin-note">Occupation / Funds:</span> <strong>{kycInspect.occupation||"—"} · {kycInspect.source_of_funds||"—"}</strong></div>
             <div><span className="admin-note">Gov. Document (Plaintext):</span> <strong className="mono">{kycInspect.document_type.replace(/_/g," ").toUpperCase()} · {kycInspect.document_number}</strong> (Exp {kycInspect.document_expiry_date||"—"})</div>
             <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-              <span className="admin-note">{kycInspect.tax_id_type} (Plaintext):</span>
-              <strong className="mono">{showFullSsn?(kycInspect.tax_id||"—"):(kycInspect.tax_id||`••••${kycInspect.tax_id_last4}`)}</strong>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={()=>setShowFullSsn(v=>!v)}>{showFullSsn?"Use Masked Toggle":"Confirm Masked"}</button>
+              <span className="admin-note">{kycInspect.tax_id_type}:</span>
+              <strong className="mono">{showFullSsn?(kycInspect.tax_id||`••••${kycInspect.tax_id_last4}`):`••••${kycInspect.tax_id_last4}`}</strong>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={()=>setShowFullSsn(v=>!v)}>{showFullSsn?"Hide":"Reveal Full"}</button>
             </div>
+            {kycInspect.liveness_metadata&&(
+              <div>
+                <span className="admin-note">Live Gesture Check:</span>{" "}
+                <strong className="mono">
+                  {kycInspect.liveness_metadata.method==="live_gesture_v1"?"Auto-verified":"Camera fallback"}
+                  {Array.isArray(kycInspect.liveness_metadata.challenges)&&kycInspect.liveness_metadata.challenges.length>0
+                    ?` (${kycInspect.liveness_metadata.challenges.map(c=>c.id).join(" → ")})`
+                    :""}
+                </strong>
+                {typeof kycInspect.liveness_metadata.durationMs==="number"&&(
+                  <div className="admin-note mono">
+                    Duration: {Math.max(1,Math.round(kycInspect.liveness_metadata.durationMs/1000))}s
+                    {typeof kycInspect.liveness_metadata.lightingAvg==="number"?` · Avg light: ${kycInspect.liveness_metadata.lightingAvg}/255`:""}
+                    {kycInspect.liveness_metadata.faceDetectorUsed?" · FaceDetector API":""}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="admin-kyc-docs-grid">
@@ -1577,6 +1606,15 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
                 </button>
               </div>
             ))}
+            {kycLivenessProofUrl&&(
+              <div className="admin-kyc-doc-card" style={{gridColumn:"1 / -1"}}>
+                <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",marginBottom:6,flexWrap:"wrap"}}>
+                  <b style={{fontSize:12.5}}>LIVE GESTURE PROOF SHEET</b>
+                  <span className="admin-note mono">camera · decrypted vault copy</span>
+                </div>
+                <img src={kycLivenessProofUrl} alt="Live gesture proof sheet" className="admin-kyc-preview-img" style={{maxBlockSize:240,objectFit:"contain",background:"#09090b"}}/>
+              </div>
+            )}
           </div>
 
           <div className="field-group" style={{marginTop:14}}>

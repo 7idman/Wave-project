@@ -708,6 +708,8 @@ async function initSchema() {
       tax_id_enc               TEXT,
       tax_id_last4             TEXT,
       liveness_confirmed       INTEGER NOT NULL DEFAULT 0,
+      liveness_metadata        TEXT,
+      liveness_proof_enc       TEXT,
       admin_request_id         INTEGER REFERENCES admin_requests(id) ON DELETE SET NULL,
       reviewed_by              INTEGER REFERENCES users(id) ON DELETE SET NULL,
       reviewed_by_email        TEXT,
@@ -786,6 +788,15 @@ async function initSchema() {
       address     TEXT    NOT NULL,
       slot_index  INTEGER NOT NULL,
       created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE TABLE IF NOT EXISTS mfa_challenges (
+      id             TEXT PRIMARY KEY,
+      user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      email_otp_hash TEXT NOT NULL,
+      factors        TEXT NOT NULL,
+      expires_at     TEXT NOT NULL,
+      used_at        TEXT,
+      created_at     TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
     `CREATE TABLE IF NOT EXISTS investment_plans (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -867,6 +878,8 @@ async function initSchema() {
     ["transactions", "network", "ALTER TABLE transactions ADD COLUMN network TEXT"],
     ["transactions", "destination_address", "ALTER TABLE transactions ADD COLUMN destination_address TEXT"],
     ["transactions", "metadata", "ALTER TABLE transactions ADD COLUMN metadata TEXT"],
+    ["kyc_submissions", "liveness_metadata", "ALTER TABLE kyc_submissions ADD COLUMN liveness_metadata TEXT"],
+    ["kyc_submissions", "liveness_proof_enc", "ALTER TABLE kyc_submissions ADD COLUMN liveness_proof_enc TEXT"],
   ];
 
   const indexMigrations = [
@@ -897,6 +910,7 @@ async function initSchema() {
     "CREATE INDEX IF NOT EXISTS idx_strategy_mirror_jobs_trade ON strategy_mirror_jobs(strategy_trade_id, id)",
     "CREATE INDEX IF NOT EXISTS idx_crypto_deposit_assignments_user ON crypto_deposit_assignments(user_id, id DESC)",
     "CREATE INDEX IF NOT EXISTS idx_investment_plans_user ON investment_plans(user_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_mfa_challenges_user_expires ON mfa_challenges(user_id, expires_at)",
   ];
 
   // Fiat values are persisted as integer cents. The legacy REAL columns stay
@@ -1124,7 +1138,7 @@ async function initSchema() {
   }
   const ownerEmail = (process.env.OWNER_EMAIL || "").trim().toLowerCase();
   if (ownerEmail) {
-    const result = await execute("UPDATE users SET role='owner' WHERE lower(email)=?", [ownerEmail]);
+    const result = await execute("UPDATE users SET role='owner' WHERE lower(email)=? AND email_verified = 1", [ownerEmail]);
     console.log(`[info] Owner role sync: ${result.rowsAffected} account(s) updated`);
   } else {
     console.warn("[warn] OWNER_EMAIL is not set; no account will be assigned the owner role.");

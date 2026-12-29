@@ -49,14 +49,14 @@ export function ReferralsPage({
           {referralLoading ? (
             <PanelLoading rows={2} label="Loading referral code" />
           ) : referralData?.code ? (
-            <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "stretch", flexWrap: "wrap" }}>
+            <div style={{ inlineSize: "100%", display: "flex", flexDirection: "column", gap: 12, minInlineSize: 0 }}>
+              <div className="referral-code-row">
                 <div className="referral-code-box" aria-label="Referral code">
                   {referralData.code}
                 </div>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary referral-copy-btn"
                   onClick={() => {
                     navigator.clipboard?.writeText(referralData.code!);
                     notify("Referral code copied");
@@ -79,29 +79,20 @@ export function ReferralsPage({
                 <span>Copy Invitation Link</span>
               </button>
 
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: 16,
-                  paddingTop: 16,
-                  marginTop: 4,
-                  borderTop: "1px solid var(--border)",
-                }}
-              >
+              <div className="referral-stats-row">
                 <div>
                   <div className="text-secondary" style={{ fontSize: 12 }}>
                     Members Referred
                   </div>
-                  <div className="mono" style={{ fontSize: 22, fontWeight: 700, color: "var(--ink)" }}>
+                  <div className="mono" style={{ fontSize: "clamp(1.15rem, 4vw, 1.375rem)", fontWeight: 700, color: "var(--ink)" }}>
                     {referralData.referrals.length}
                   </div>
                 </div>
-                <div style={{ textAlign: "end" }}>
+                <div className="referral-stat-end">
                   <div className="text-secondary" style={{ fontSize: 12 }}>
                     Total Credited
                   </div>
-                  <div className="mono positive" style={{ fontSize: 22, fontWeight: 700 }}>
+                  <div className="mono positive" style={{ fontSize: "clamp(1.15rem, 4vw, 1.375rem)", fontWeight: 700 }}>
                     ${Number(referralData.totalEarned || 0).toLocaleString()}
                   </div>
                 </div>

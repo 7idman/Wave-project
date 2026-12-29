@@ -606,7 +606,7 @@ export function AuthViews(p: AuthViewsProps) {
                     <label htmlFor="tg-phone-country" className="field-label">
                       Country Dial Code &amp; Phone Number
                     </label>
-                    <div style={{ display: "grid", gridTemplateColumns: "minmax(115px, 135px) 1fr", gap: 8 }}>
+                    <div className="auth-phone-row">
                       <select
                         id="tg-phone-country"
                         className="select"
@@ -901,7 +901,7 @@ export function AuthViews(p: AuthViewsProps) {
                       </div>
                     </div>
 
-                    {(p.loginTurnstileRequired || p.routeView === "signin") && (
+                    {p.loginTurnstileRequired && (
                       <div className="field-group auth-turnstile-field">
                         <Turnstile
                           key="signin-turnstile"
@@ -1215,7 +1215,7 @@ export function AuthViews(p: AuthViewsProps) {
                     />
                   </div>
 
-                  <div className="field-group">
+                  <div className="field-group auth-turnstile-field">
                     <Turnstile
                       key="signup-turnstile"
                       resetTrigger={p.regTurnstileKey}

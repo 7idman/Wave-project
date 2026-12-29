@@ -10,23 +10,20 @@ const { queryOne, queryAll } = require("../db");
 router.get("/", async (req, res) => {
   try {
     const userId = req.user.id;
-    const limit  = Math.min(parseInt(req.query.limit)  || 50, 200);
-    const offset = parseInt(req.query.offset) || 0;
-    const symbol = req.query.symbol?.toUpperCase();
-    const type   = req.query.type;
+    const rawLimit  = parseInt(req.query.limit, 10);
+    const rawOffset = parseInt(req.query.offset, 10);
+    const limit  = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 50, 1), 200);
+    const offset = Math.max(Number.isFinite(rawOffset) ? rawOffset : 0, 0);
+    const symbol = typeof req.query.symbol === "string" ? req.query.symbol.trim().toUpperCase() : "";
+    const type   = typeof req.query.type === "string" ? req.query.type.trim().toLowerCase() : "";
 
-    let sql    = "SELECT * FROM transactions WHERE user_id = ?";
-    const args = [userId];
-    if (symbol) { sql += " AND symbol = ?"; args.push(symbol); }
-    if (type)   { sql += " AND type = ?";   args.push(type);   }
-    sql += " ORDER BY created_at DESC LIMIT ? OFFSET ?";
-    args.push(limit, offset);
+    let where = "WHERE user_id = ?";
+    const filterArgs = [userId];
+    if (symbol) { where += " AND symbol = ?"; filterArgs.push(symbol); }
+    if (type)   { where += " AND type = ?";   filterArgs.push(type);   }
 
-    const txs      = await queryAll(sql, args);
-    const countRow = await queryOne(
-      "SELECT COUNT(*) as c FROM transactions WHERE user_id = ?",
-      [userId]
-    );
+    const txs      = await queryAll(`SELECT * FROM transactions ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`, [...filterArgs, limit, offset]);
+    const countRow = await queryOne(`SELECT COUNT(*) as c FROM transactions ${where}`, filterArgs);
 
     res.json({ transactions: txs, total: Number(countRow.c), limit, offset });
   } catch (err) {

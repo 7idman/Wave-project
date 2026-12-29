@@ -117,18 +117,8 @@ export function HistoryPage({
           </div>
         </div>
 
-        <div
-          style={{
-            padding: mob ? "12px 14px" : "12px 20px",
-            borderBottom: "1px solid var(--border)",
-            backgroundColor: "var(--bg-subtle)",
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 8,
-            alignItems: "center",
-          }}
-        >
-          <div style={{ flex: "1 1 180px", minInlineSize: 160 }}>
+        <div className="responsive-filter-bar" style={{ padding: mob ? "12px 14px" : "12px 20px" }}>
+          <div className="responsive-filter-search">
             <label htmlFor="history-search" className="visually-hidden">
               Search ledger
             </label>
@@ -141,14 +131,13 @@ export function HistoryPage({
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div>
+          <div className="responsive-filter-field">
             <label htmlFor="history-type" className="visually-hidden">
               Filter by transaction type
             </label>
             <select
               id="history-type"
               className="select"
-              style={{ width: "auto" }}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
             >
@@ -160,7 +149,7 @@ export function HistoryPage({
               <option value="investment">Investment</option>
             </select>
           </div>
-          <div>
+          <div className="responsive-filter-field">
             <label htmlFor="history-date-from" className="visually-hidden">
               From date
             </label>
@@ -168,13 +157,12 @@ export function HistoryPage({
               id="history-date-from"
               type="date"
               className="input"
-              style={{ width: "auto" }}
               value={dateFrom}
               aria-label="From date"
               onChange={(e) => setDateFrom(e.target.value)}
             />
           </div>
-          <div>
+          <div className="responsive-filter-field">
             <label htmlFor="history-date-to" className="visually-hidden">
               To date
             </label>
@@ -182,7 +170,6 @@ export function HistoryPage({
               id="history-date-to"
               type="date"
               className="input"
-              style={{ width: "auto" }}
               value={dateTo}
               aria-label="To date"
               onChange={(e) => setDateTo(e.target.value)}

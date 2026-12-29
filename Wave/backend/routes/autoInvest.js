@@ -59,6 +59,9 @@ router.patch("/plans/:id", async (req, res) => {
 
     const plan = await queryOne("SELECT * FROM auto_invest_plans WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
     if (!plan) return res.status(404).json({ error: "Plan not found" });
+    if (plan.status === "cancelled" && status !== "cancelled") {
+      return res.status(409).json({ error: "Cancelled auto-invest plans cannot be resumed. Create a new plan instead." });
+    }
 
     // Resuming a paused plan schedules its next purchase for right away,
     // same as a brand-new plan — otherwise a plan paused for months would

@@ -93,7 +93,10 @@ app.use(cors({
 }));
 
 // ── Body parser ───────────────────────────────────────────────────────────────
-app.use(express.json({ limit: "35mb" }));
+// Keep a tighter global JSON limit while giving encrypted multi-doc KYC uploads
+// headroom for 5 high-res camera photos/PDFs after base64 expansion.
+app.use("/api/kyc", express.json({ limit: "60mb" }));
+app.use(express.json({ limit: "10mb" }));
 app.use(require("cookie-parser")());
 
 // ── Session ───────────────────────────────────────────────────────────────────
@@ -120,7 +123,12 @@ app.use(passport.session());
 // triggers the lockout.
 app.use("/api/auth/login",    authLimiter);
 app.use("/api/auth/register", authLimiter);
+app.use("/api/auth/reset-password", authLimiter);
+app.use("/api/auth/telegram", authLimiter);
+app.use("/api/auth/telegram/complete-phone", authLimiter);
 app.use("/api/auth/2fa/verify", authLimiter);
+app.use("/api/auth/mfa/verify", authLimiter);
+app.use("/api/auth/mfa/resend-code", authLimiter);
 app.use("/api/phone/send-code", authLimiter);
 app.use("/api/phone/verify-code", authLimiter);
 app.use("/api/auth/risk-otp/verify", authLimiter);

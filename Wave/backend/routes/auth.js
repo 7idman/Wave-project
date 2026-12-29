@@ -167,6 +167,24 @@ async function createSession(userId, req, deviceId) {
   return r.lastInsertRowid;
 }
 
+function safeParseJsonArray(raw) {
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function timingSafeHexEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  } catch {
+    return false;
+  }
+}
+
 // ── Google OAuth Strategy ────────────────────────────────────────────────────
 passport.use(new GoogleStrategy(
   {
@@ -176,8 +194,11 @@ passport.use(new GoogleStrategy(
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
-      const email = profile.emails?.[0]?.value;
-      const name  = profile.displayName;
+      const emailObj = profile.emails?.[0];
+      const email = String(emailObj?.value || "").trim().toLowerCase();
+      if (!email) return done(new Error("Google account did not provide an email address"));
+      if (emailObj?.verified === false) return done(new Error("Google email address is not verified"));
+      const name  = cleanNamePart(profile.displayName || email.split("@")[0]) || "Trader";
 
       let user = await queryOne("SELECT * FROM users WHERE google_id = ?", [profile.id]);
       if (!user) {
@@ -192,7 +213,7 @@ passport.use(new GoogleStrategy(
             [profile.id, email, name, firstName || null, lastName || null]
           );
           const ownerEmail = (process.env.OWNER_EMAIL || "").trim().toLowerCase();
-          if (ownerEmail && email?.trim().toLowerCase() === ownerEmail) {
+          if (ownerEmail && email === ownerEmail) {
             await execute("UPDATE users SET role = 'owner' WHERE id = ?", [r.lastInsertRowid]);
           }
           try { await generateReferralCode(r.lastInsertRowid); } catch (e) { console.error("Referral code generation failed:", e.message); }
@@ -397,7 +418,10 @@ router.post("/forgot-password", async (req, res) => {
     // the token before the person ever clicks it. The token is only
     // consumed when the frontend POSTs it below.
     const resetUrl = `${clientBaseUrl()}/?resetToken=${encodeURIComponent(token)}`;
-    await sendPasswordResetEmail({ to: user.email, name: user.name, resetUrl });
+    const resetMail = await sendPasswordResetEmail({ to: user.email, name: user.name, resetUrl });
+    if (resetMail?.error) {
+      console.error("forgot-password email delivery failed:", resetMail.error.message || resetMail.error);
+    }
     await logSecurityEvent("PASSWORD_RESET_REQUESTED", { userId: user.id, ip: req.ip });
 
     res.json({ message: GENERIC_MESSAGE });
@@ -491,6 +515,8 @@ router.post("/register", async (req, res) => {
     name = makeDisplayName(firstName, lastName, name);
     if (!email || !firstName || !lastName || !password)
       return res.status(400).json({ error: "email, first name, last name and password are required" });
+    if (typeof password !== "string" || password.length < 8)
+      return res.status(400).json({ error: "Password must be at least 8 characters." });
     if (!phone || !phoneVerificationToken)
       return res.status(400).json({ error: "Please verify your phone number before creating your account." });
 
@@ -543,7 +569,9 @@ router.post("/register", async (req, res) => {
 
     // Age check — must be 18+
     if (date_of_birth) {
-      const age = (Date.now() - new Date(date_of_birth).getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+      const dobMs = new Date(date_of_birth).getTime();
+      if (!Number.isFinite(dobMs)) return res.status(400).json({ error: "Please enter a valid date of birth." });
+      const age = (Date.now() - dobMs) / (1000 * 60 * 60 * 24 * 365.25);
       if (age < 18) return res.status(400).json({ error: "You must be 18 or older to register" });
     }
 
@@ -769,26 +797,29 @@ router.get("/google",
   passport.authenticate("google", { scope: ["profile", "email"] })
 );
 router.get("/google/callback",
-  passport.authenticate("google", { failureRedirect: "/login" }),
+  passport.authenticate("google", { failureRedirect: `${(process.env.CLIENT_URL || "http://localhost:5173").replace(/\/$/, "")}/signin?error=oauth_failed` }),
   async (req, res) => {
+    const clientURL = (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/$/, "");
     try {
-      if (req.user.account_status === "banned") return res.status(403).json({ error: req.user.ban_reason || TERMINATED_MESSAGE, code: "ACCOUNT_TERMINATED" });
+      if (req.user.account_status === "banned") {
+        return res.redirect(`${clientURL}/signin?error=account_terminated`);
+      }
       const { deviceId } = getOrSetDeviceId(req, res);
       await trustDevice(req.user.id, deviceId, parseDevice(req.headers["user-agent"]));
       const sessionId     = await createSession(req.user.id, req, deviceId);
       const accessToken   = signAccessToken(req.user.id, sessionId);
       const refreshToken  = await signRefreshToken(req.user.id, sessionId);
-      const clientURL     = process.env.CLIENT_URL || "http://localhost:5173";
-      res.redirect(`${clientURL}/auth/callback?access=${accessToken}&refresh=${refreshToken}`);
+      res.redirect(`${clientURL}/auth/callback?access=${encodeURIComponent(accessToken)}&refresh=${encodeURIComponent(refreshToken)}`);
     } catch (err) {
       console.error("Google OAuth callback failed:", err.message);
-      const clientURL = process.env.CLIENT_URL || "http://localhost:5173";
-      res.redirect(`${clientURL}/login?error=oauth_failed`);
+      res.redirect(`${clientURL}/signin?error=oauth_failed`);
     }
   }
 );
 
 // ── Telegram Login ───────────────────────────────────────────────────────────
+const TELEGRAM_ALLOWED_AUTH_KEYS = new Set(["id", "first_name", "last_name", "username", "photo_url", "auth_date"]);
+
 function verifyTelegramAuthPayload(payload = {}, botToken = process.env.TELEGRAM_BOT_TOKEN) {
   if (!botToken) return { ok: false, reason: "telegram_not_configured" };
   const hash = String(payload?.hash || "").trim().toLowerCase();
@@ -803,7 +834,7 @@ function verifyTelegramAuthPayload(payload = {}, botToken = process.env.TELEGRAM
   if (!/^\d{3,24}$/.test(tgId)) return { ok: false, reason: "invalid_id" };
 
   const dataCheckString = Object.keys(payload)
-    .filter((k) => k !== "hash" && payload[k] !== undefined && payload[k] !== null && payload[k] !== "")
+    .filter((k) => TELEGRAM_ALLOWED_AUTH_KEYS.has(k) && payload[k] !== undefined && payload[k] !== null && payload[k] !== "")
     .sort()
     .map((k) => `${k}=${payload[k]}`)
     .join("\n");
@@ -976,6 +1007,9 @@ router.post("/telegram/complete-phone", async (req, res) => {
 
     const cleanEmail = typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
     if (cleanEmail) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ error: "Please enter a valid email address." });
+      }
       if (await isDisposableEmail(cleanEmail)) {
         return res.status(400).json({ error: "Please use a permanent email address." });
       }
@@ -986,23 +1020,36 @@ router.post("/telegram/complete-phone", async (req, res) => {
     }
 
     if (date_of_birth) {
-      const age = (Date.now() - new Date(date_of_birth).getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+      const dobMs = new Date(date_of_birth).getTime();
+      if (!Number.isFinite(dobMs)) return res.status(400).json({ error: "Please enter a valid date of birth." });
+      const age = (Date.now() - dobMs) / (1000 * 60 * 60 * 24 * 365.25);
       if (age < 18) return res.status(400).json({ error: "You must be 18 or older to register." });
     }
 
+    const emailChanged = Boolean(cleanEmail && cleanEmail !== String(user.email || "").toLowerCase());
     await execute(
       `UPDATE users
        SET phone = ?,
            phone_verified = 1,
            email = COALESCE(?, email),
+           email_verified = CASE WHEN ? = 1 THEN 0 ELSE email_verified END,
+           email_verified_at = CASE WHEN ? = 1 THEN NULL ELSE email_verified_at END,
            country = COALESCE(?, country),
            date_of_birth = COALESCE(?, date_of_birth),
            updated_at = datetime('now')
        WHERE id = ?`,
-      [normalizedPhone, cleanEmail, country || null, date_of_birth || null, user.id]
+      [normalizedPhone, cleanEmail, emailChanged ? 1 : 0, emailChanged ? 1 : 0, country || null, date_of_birth || null, user.id]
     );
 
     const updated = await queryOne("SELECT * FROM users WHERE id = ?", [user.id]);
+    if (emailChanged) {
+      try {
+        const emailResult = await issueEmailVerification(updated, req);
+        if (emailResult?.error) console.error("Telegram email verification send failed:", emailResult.error.message || emailResult.error);
+      } catch (e) {
+        console.error("Telegram email verification failed:", e.message);
+      }
+    }
     const deviceId = payload.deviceId || getOrSetDeviceId(req, res).deviceId;
     await trustDevice(updated.id, deviceId, parseDevice(req.headers["user-agent"]));
     const sessionId = await createSession(updated.id, req, deviceId);
@@ -1134,6 +1181,13 @@ router.patch("/password", authenticate, async (req, res) => {
       "UPDATE users SET password_hash = ?, last_sensitive_change_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
       [hash, req.user.id]
     );
+    if (req.sessionId != null) {
+      await execute("DELETE FROM refresh_tokens WHERE user_id = ? AND (session_id IS NULL OR session_id <> ?)", [req.user.id, req.sessionId]);
+      await execute("UPDATE sessions SET logout_at = datetime('now') WHERE user_id = ? AND id <> ? AND logout_at IS NULL", [req.user.id, req.sessionId]);
+    } else {
+      await execute("DELETE FROM refresh_tokens WHERE user_id = ?", [req.user.id]);
+      await execute("UPDATE sessions SET logout_at = datetime('now') WHERE user_id = ? AND logout_at IS NULL", [req.user.id]);
+    }
     await logSecurityEvent("PASSWORD_CHANGED", { userId: req.user.id, ip: req.ip });
     res.json({ message: "Password updated successfully" });
   } catch (err) {
@@ -1220,6 +1274,13 @@ router.post("/2fa/disable", authenticate, async (req, res) => {
       "UPDATE users SET totp_secret = NULL, totp_secret_pending = NULL, totp_enabled = 0, totp_backup_codes = NULL, last_sensitive_change_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
       [req.user.id]
     );
+    if (req.sessionId != null) {
+      await execute("DELETE FROM refresh_tokens WHERE user_id = ? AND (session_id IS NULL OR session_id <> ?)", [req.user.id, req.sessionId]);
+      await execute("UPDATE sessions SET logout_at = datetime('now') WHERE user_id = ? AND id <> ? AND logout_at IS NULL", [req.user.id, req.sessionId]);
+    } else {
+      await execute("DELETE FROM refresh_tokens WHERE user_id = ?", [req.user.id]);
+      await execute("UPDATE sessions SET logout_at = datetime('now') WHERE user_id = ? AND logout_at IS NULL", [req.user.id]);
+    }
     await logSecurityEvent("TWOFA_DISABLED", { userId: req.user.id, ip: req.ip });
     res.json({ message: "Two-factor authentication disabled" });
   } catch (err) {
@@ -1243,7 +1304,11 @@ async function beginSecondFactorStage(user, req, res, { deviceTrusted, deviceId,
   const emailCode = String(crypto.randomInt(100000, 1000000));
   const emailCodeHash = hashToken(emailCode);
   try {
-    await sendLoginEmailCode({ to: user.email, name: user.name, code: emailCode });
+    const emailRes = await sendLoginEmailCode({ to: user.email, name: user.name, code: emailCode });
+    if (emailRes?.error) {
+      console.error("Login email code send failed:", emailRes.error.message || emailRes.error);
+      return res.status(503).json({ error: "Couldn't send email verification code. Please try again." });
+    }
   } catch (err) {
     console.error("Login email code send failed:", err.message);
     return res.status(503).json({ error: "Couldn't send email verification code. Please try again." });
@@ -1259,8 +1324,14 @@ async function beginSecondFactorStage(user, req, res, { deviceTrusted, deviceId,
   }
 
   const factors = smsSent ? ["sms", "email"] : ["email"];
+  const challengeId = crypto.randomUUID();
+  await execute(
+    "INSERT INTO mfa_challenges (id, user_id, email_otp_hash, factors, expires_at) VALUES (?, ?, ?, ?, datetime('now', '+10 minutes'))",
+    [challengeId, user.id, emailCodeHash, JSON.stringify(factors)]
+  );
+  // Only store an opaque server-side challenge ID inside the JWT — never the OTP hash itself.
   const tempToken = jwt.sign(
-    { sub: user.id, type: "mfa_pending", factors, emailCodeHash, deviceTrusted, deviceId, usedBackupCode: Boolean(usedBackupCode) },
+    { sub: user.id, type: "mfa_pending", jti: challengeId, factors, deviceTrusted, deviceId, usedBackupCode: Boolean(usedBackupCode) },
     JWT_SECRET,
     { expiresIn: "10m" }
   );
@@ -1304,7 +1375,7 @@ router.post("/2fa/verify", async (req, res) => {
     let ok = authenticator.check(trimmedCode, user.totp_secret);
     if (!ok) {
       // Fall back to backup codes — each one works exactly once.
-      const backupCodes = JSON.parse(user.totp_backup_codes || "[]");
+      const backupCodes = safeParseJsonArray(user.totp_backup_codes);
       for (let i = 0; i < backupCodes.length; i++) {
         if (await bcrypt.compare(trimmedCode.toUpperCase(), backupCodes[i])) {
           ok = true;
@@ -1349,16 +1420,24 @@ router.post("/mfa/verify", async (req, res) => {
     const verifyLimit = await recordRate("login_mfa_verify", `user:${user.id}`, { max: 5, windowMinutes: 15 });
     if (!verifyLimit.allowed) return res.status(429).json({ error: "Too many attempts. Please try again later." });
 
-    // Email code checked first — cheap local comparison against the hash
-    // carried in the signed tempToken, so a wrong email code fails fast
-    // without spending a Twilio Verify call (billed) on the SMS side for a
-    // request that's going to fail anyway.
-    if (hashToken(String(emailCode).trim()) !== payload.emailCodeHash) {
+    const challenge = payload.jti
+      ? await queryOne(
+          "SELECT id, email_otp_hash, factors FROM mfa_challenges WHERE id = ? AND user_id = ? AND used_at IS NULL AND expires_at > datetime('now')",
+          [payload.jti, user.id]
+        )
+      : null;
+    if (!challenge) {
+      return res.status(401).json({ error: "Login verification session expired or already used — please sign in again." });
+    }
+    const factors = safeParseJsonArray(challenge.factors);
+
+    // Email code checked first with constant-time comparison against server-side hash.
+    if (!timingSafeHexEqual(hashToken(String(emailCode).trim()), challenge.email_otp_hash)) {
       await logSecurityEvent("MFA_VERIFICATION_FAILED", { userId: user.id, ip: req.ip, metadata: { factor: "email" } });
       return res.status(401).json({ error: "Invalid or expired email code." });
     }
 
-    if (payload.factors.includes("sms")) {
+    if (factors.includes("sms")) {
       if (!code) return res.status(400).json({ error: "SMS code is required." });
       const check = await checkVerificationCode(user.phone, code);
       if (!check.approved) {
@@ -1367,9 +1446,17 @@ router.post("/mfa/verify", async (req, res) => {
       }
     }
 
+    const consumed = await execute(
+      "UPDATE mfa_challenges SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL AND expires_at > datetime('now')",
+      [challenge.id]
+    );
+    if (consumed.rowsAffected !== 1) {
+      return res.status(401).json({ error: "Login verification session already used — please sign in again." });
+    }
+
     const deviceId = payload.deviceId || getOrSetDeviceId(req, res).deviceId;
     await trustDevice(user.id, deviceId, parseDevice(req.headers["user-agent"]));
-    await logSecurityEvent("MFA_VERIFIED", { userId: user.id, ip: req.ip, metadata: { factors: payload.factors, usedBackupCode: payload.usedBackupCode } });
+    await logSecurityEvent("MFA_VERIFIED", { userId: user.id, ip: req.ip, metadata: { factors, usedBackupCode: payload.usedBackupCode } });
 
     const sessionId    = await createSession(user.id, req, deviceId);
     const accessToken  = signAccessToken(user.id, sessionId);
@@ -1400,7 +1487,8 @@ router.post("/mfa/resend-code", async (req, res) => {
     if (!payload.factors.includes("sms")) return res.status(400).json({ error: "No phone code to resend for this login." });
 
     const user = await queryOne("SELECT * FROM users WHERE id = ?", [payload.sub]);
-    if (!user) return res.status(401).json({ error: "Invalid token" });
+    if (!user || !user.totp_enabled) return res.status(401).json({ error: "Invalid token" });
+    if (user.account_status === "banned") return res.status(403).json({ error: user.ban_reason || TERMINATED_MESSAGE, code: "ACCOUNT_TERMINATED" });
 
     const resendLimit = await recordRate("login_mfa_otp_resend", `user:${user.id}`, { max: 5, windowMinutes: 30 });
     if (!resendLimit.allowed) return res.status(429).json({ error: "Too many resend attempts. Please try again later." });

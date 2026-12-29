@@ -76,7 +76,7 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
   const isUp = delta >= 0;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="surface-panel" style={{ display: "flex", flexDirection: "column", gap: 14, minInlineSize: 0 }}>
       <div
         style={{
           display: "flex",
@@ -86,11 +86,11 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
           gap: 10,
         }}
       >
-        <div>
+        <div style={{ minInlineSize: 0 }}>
           <div className="kpi-value">
             ${Number(activePoint?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4, fontSize: 12 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 4, fontSize: 12 }}>
             <span className={`mono ${isUp ? "positive" : "negative"}`} style={{ fontWeight: 600 }}>
               {isUp ? "+" : ""}
               ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 2 })} ({deltaPct >= 0 ? "+" : ""}
@@ -118,11 +118,11 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
         </div>
       </div>
 
-      <div style={{ inlineSize: "100%", blockSize: mobile ? 200 : 250 }}>
-        <ResponsiveContainer width="100%" height="100%">
+      <div className="chart-responsive-box" style={{ blockSize: mobile ? 200 : 250 }}>
+        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <AreaChart
             data={visiblePoints}
-            margin={{ top: 8, right: 6, left: -12, bottom: 0 }}
+            margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
             onMouseMove={(state: any) => {
               const p = state?.activePayload?.[0]?.payload as BalancePoint | undefined;
               if (p) setHoveredPoint(p);
@@ -138,17 +138,22 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
             <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="date"
-              tick={{ fill: "var(--chart-axis)", fontSize: 11, fontFamily: "var(--font-mono)" }}
+              tick={{ fill: "var(--chart-axis)", fontSize: 10.5, fontFamily: "var(--font-mono)" }}
               axisLine={{ stroke: "var(--border)" }}
               tickLine={false}
-              minTickGap={24}
+              minTickGap={28}
             />
             <YAxis
-              tick={{ fill: "var(--chart-axis)", fontSize: 11, fontFamily: "var(--font-mono)" }}
+              tick={{ fill: "var(--chart-axis)", fontSize: 10.5, fontFamily: "var(--font-mono)" }}
               axisLine={false}
               tickLine={false}
-              width={64}
-              tickFormatter={(v) => `$${Number(v).toLocaleString()}`}
+              width={mobile ? 56 : 70}
+              tickFormatter={(v) => {
+                const n = Number(v);
+                if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+                if (Math.abs(n) >= 10_000) return `$${(n / 1_000).toFixed(0)}k`;
+                return `$${n.toLocaleString()}`;
+              }}
             />
             <Tooltip
               content={({ active, payload }) => {
@@ -157,7 +162,7 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
                 return (
                   <div
                     style={{
-                      background: "var(--surface)",
+                      background: "var(--surface-solid, var(--surface))",
                       border: "1px solid var(--border-strong)",
                       borderRadius: "var(--radius-sm)",
                       boxShadow: "var(--shadow-sm)",
@@ -191,15 +196,45 @@ export function WalletBalanceHistoryChart({ points, mobile }: { points: BalanceP
   );
 }
 
-export function TerminalChart({ data, symbol }: { data: ChartPt[]; symbol: string }) {
+export function TerminalChart({
+  data,
+  symbol,
+  mobile = false,
+}: {
+  data: ChartPt[];
+  symbol: string;
+  mobile?: boolean;
+}) {
   const chartId = useId().replace(/:/g, "");
   const isPositive = data.length < 2 || data[data.length - 1].v >= data[0].v;
   const strokeColor = isPositive ? "var(--success)" : "var(--error)";
 
+  if (!data?.length) {
+    return (
+      <div
+        className="chart-responsive-box"
+        style={{
+          blockSize: mobile ? 200 : 270,
+          display: "grid",
+          placeItems: "center",
+          color: "var(--ink-3)",
+          fontSize: 13,
+        }}
+        aria-label={`${symbol} chart loading`}
+      >
+        Syncing live {symbol} quotes…
+      </div>
+    );
+  }
+
   return (
-    <div style={{ inlineSize: "100%", blockSize: 270 }} aria-label={`${symbol} historical chart`}>
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+    <div
+      className="chart-responsive-box"
+      style={{ blockSize: mobile ? 210 : 270 }}
+      aria-label={`${symbol} historical chart`}
+    >
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <AreaChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id={`termGrad-${chartId}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={strokeColor} stopOpacity={0.16} />
@@ -210,13 +245,15 @@ export function TerminalChart({ data, symbol }: { data: ChartPt[]; symbol: strin
           <XAxis dataKey="t" hide />
           <YAxis
             domain={["auto", "auto"]}
-            width={68}
+            width={mobile ? 56 : 70}
             axisLine={false}
             tickLine={false}
-            tick={{ fill: "var(--chart-axis)", fontSize: 11, fontFamily: "var(--font-mono)" }}
-            tickFormatter={(v) =>
-              v >= 1000 ? `$${Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 })}` : `$${Number(v).toFixed(2)}`
-            }
+            tick={{ fill: "var(--chart-axis)", fontSize: 10.5, fontFamily: "var(--font-mono)" }}
+            tickFormatter={(v) => {
+              const n = Number(v);
+              if (n >= 1000) return `$${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+              return `$${n.toFixed(n < 1 ? 4 : 2)}`;
+            }}
           />
           <Tooltip content={<CT />} />
           <Area
@@ -236,8 +273,8 @@ export function TerminalChart({ data, symbol }: { data: ChartPt[]; symbol: strin
 export function MarketSparkline({ data, positive }: { data: ChartPt[]; positive: boolean }) {
   const strokeColor = positive ? "var(--success)" : "var(--error)";
   return (
-    <div style={{ inlineSize: 96, blockSize: 34 }}>
-      <ResponsiveContainer width="100%" height="100%">
+    <div style={{ inlineSize: 96, blockSize: 34, minInlineSize: 0, flexShrink: 0, overflow: "hidden" }}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <AreaChart data={data} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
           <Area
             type="monotone"

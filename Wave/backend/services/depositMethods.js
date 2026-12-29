@@ -219,7 +219,7 @@ async function resolveCursorForRequest({ userId, rotate, settingsMap }) {
   return parseCursorFromSettingsMap(settingsMap);
 }
 
-async function getDepositMethods({ userId = null, rotate = false } = {}) {
+async function getDepositMethods({ userId = null, rotate = false, coinKey = null } = {}) {
   const settingsMap = await readSettingsMap();
   const configs = await getAllCryptoWalletConfigs(settingsMap);
   const poolAddresses = parsePoolFromSettingsMap(settingsMap);
@@ -270,6 +270,8 @@ async function getDepositMethods({ userId = null, rotate = false } = {}) {
     }
 
     if (unkeyed.length > 0) {
+      // Raw unkeyed pool-only mode rotates the pool cursor across slots as tested;
+      // use keyed format (e.g. BTC: addr, SOL: addr) to keep rotations strictly per-chain.
       const availableChannels = CRYPTO_CHANNELS.filter(ch => !usedKeys.has(ch.key));
       const slotCount = Math.min(unkeyed.length, availableChannels.length);
       for (let i = 0; i < slotCount; i += 1) {
@@ -298,13 +300,12 @@ async function getDepositMethods({ userId = null, rotate = false } = {}) {
     ? { ...poolAddresses[activeSlotIndex], slotIndex: activeSlotIndex }
     : null;
 
-  if (rotate && userId && (activePoolEntry || configuredCoins.length > 0)) {
-    const channelKey = activePoolEntry?.coinKey || configuredCoins[0]?.key || "POOL";
-    const assignedAddress = activePoolEntry?.address || configuredCoins[0]?.address || "";
-    if (assignedAddress) {
+  if (rotate && userId && configuredCoins.length > 0) {
+    const displayed = (coinKey && configuredCoins.find(c => c.key === coinKey)) || configuredCoins[0];
+    if (displayed?.address) {
       await execute(
         "INSERT INTO crypto_deposit_assignments (user_id, channel_key, address, slot_index) VALUES (?, ?, ?, ?)",
-        [userId, channelKey, assignedAddress, cursor]
+        [userId, displayed.key, displayed.address, cursor]
       );
     }
   }

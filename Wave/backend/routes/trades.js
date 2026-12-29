@@ -247,6 +247,7 @@ router.post("/", requireKycVerified, async (req, res) => {
       const rawFreq = String(req.body.frequency || "monthly").toLowerCase();
       const frequency = ["weekly", "biweekly", "monthly", "one-time"].includes(rawFreq) ? rawFreq : "monthly";
 
+      const nextRunModifier = frequency === "weekly" ? "+7 days" : frequency === "biweekly" ? "+14 days" : frequency === "one-time" ? null : "+30 days";
       const outcome = await withTransaction(async tx => {
         const result = await tx.execute(
           "UPDATE users SET cash_balance_cents = cash_balance_cents - ?, updated_at = datetime('now') WHERE id = ? AND cash_balance_cents >= ?",
@@ -258,9 +259,14 @@ router.post("/", requireKycVerified, async (req, res) => {
           [userId, "investment", activityLabel, moneyAmount, moneyCents]
         );
         const insertedPlan = await tx.execute(
-          `INSERT INTO investment_plans (user_id, plan_name, tier, amount, amount_cents, frequency, status, next_run_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'active', datetime('now', '+30 days'))`,
-          [userId, planName, tier, moneyAmount, moneyCents, frequency]
+          nextRunModifier
+            ? `INSERT INTO investment_plans (user_id, plan_name, tier, amount, amount_cents, frequency, status, next_run_at)
+               VALUES (?, ?, ?, ?, ?, ?, 'active', datetime('now', ?))`
+            : `INSERT INTO investment_plans (user_id, plan_name, tier, amount, amount_cents, frequency, status, next_run_at)
+               VALUES (?, ?, ?, ?, ?, ?, 'active', NULL)`,
+          nextRunModifier
+            ? [userId, planName, tier, moneyAmount, moneyCents, frequency, nextRunModifier]
+            : [userId, planName, tier, moneyAmount, moneyCents, frequency]
         );
         const planRow = await tx.queryOne("SELECT * FROM investment_plans WHERE id = ?", [insertedPlan.lastInsertRowid]);
         const userRow = await tx.queryOne("SELECT cash_balance_cents FROM users WHERE id = ?", [userId]);
@@ -495,7 +501,15 @@ router.post("/", requireKycVerified, async (req, res) => {
       // also draining funds immediately. Fails closed: an unparseable/
       // missing timestamp is NOT treated as "no recent change."
       if (req.user.last_sensitive_change_at) {
-        const hoursSince = (Date.now() - new Date(req.user.last_sensitive_change_at + "Z").getTime()) / (1000 * 60 * 60);
+        const normalizedChange = String(req.user.last_sensitive_change_at).replace(" ", "T");
+        const changeMs = new Date(normalizedChange + (normalizedChange.endsWith("Z") ? "" : "Z")).getTime();
+        if (!Number.isFinite(changeMs)) {
+          await logSecurityEvent("WITHDRAWAL_BLOCKED", { userId, ip: req.ip, metadata: { reason: "invalid_sensitive_change_timestamp" } });
+          return res.status(403).json({
+            error: "For your security, withdrawals are temporarily paused while we verify your recent security change timestamp.",
+          });
+        }
+        const hoursSince = (Date.now() - changeMs) / (1000 * 60 * 60);
         if (hoursSince < SENSITIVE_CHANGE_COOLDOWN_HOURS) {
           await logSecurityEvent("WITHDRAWAL_BLOCKED", { userId, ip: req.ip, metadata: { reason: "sensitive_change_cooldown", hoursRemaining: Math.ceil(SENSITIVE_CHANGE_COOLDOWN_HOURS - hoursSince) } });
           return res.status(403).json({
@@ -571,7 +585,11 @@ router.post("/", requireKycVerified, async (req, res) => {
       const emailCode = String(crypto.randomInt(100000, 1000000)); // 6 digits
       const emailCodeHash = hashCode(emailCode);
       try {
-        await sendWithdrawalEmailCode({ to: req.user.email, name: req.user.name, code: emailCode, amount: moneyAmount.toLocaleString() });
+        const mailRes = await sendWithdrawalEmailCode({ to: req.user.email, name: req.user.name, code: emailCode, amount: moneyAmount.toLocaleString() });
+        if (mailRes?.error) {
+          console.error("Withdrawal email code send failed:", mailRes.error.message || mailRes.error);
+          return res.status(503).json({ error: "Couldn't send email verification code. Please try again." });
+        }
       } catch (emailErr) {
         console.error("Withdrawal email code send failed:", emailErr.message);
         return res.status(503).json({ error: "Couldn't send email verification code. Please try again." });
@@ -714,33 +732,51 @@ router.post("/withdraw/:id/confirm", requireKycVerified, async (req, res) => {
       return res.status(401).json({ error: "Invalid or expired SMS code." });
     }
 
-    // Both factors checked out — consume the email code and start the
-    // mandatory 24-hour security hold before an admin can approve & release.
+    // Both factors checked out — atomically flip transaction status and enqueue the admin request.
     const releaseEligibleAt = new Date(Date.now() + WITHDRAWAL_HOLD_HOURS * 60 * 60 * 1000)
       .toISOString()
       .slice(0, 19)
       .replace("T", " ");
 
-    await execute(
-      "UPDATE transactions SET status = 'awaiting_review', release_eligible_at = ?, email_otp_hash = NULL, email_otp_expires_at = NULL WHERE id = ?",
-      [releaseEligibleAt, transactionId]
-    );
-    const r = await createAdminRequest({
-      userId,
-      type: "withdraw",
-      title: `Withdrawal request — $${pending.amount.toLocaleString()}`,
-      details: `$${pending.amount.toLocaleString()} withdrawal (fee $${pending.fee.toLocaleString()}) · 24h hold until ${releaseEligibleAt} UTC`,
+    const requestPayload = {
+      transactionId,
       amount: pending.amount,
-      availableAt: releaseEligibleAt,
-      payload: {
-        transactionId,
-        amount: pending.amount,
-        fee: pending.fee,
-        total: pending.total,
-        referenceId: pending.reference_id,
-        releaseEligibleAt,
-      },
+      fee: pending.fee,
+      total: pending.total,
+      referenceId: pending.reference_id,
+      releaseEligibleAt,
+    };
+    const requestTitle = `Withdrawal request — $${pending.amount.toLocaleString()}`;
+    const requestDetails = `$${pending.amount.toLocaleString()} withdrawal (fee $${pending.fee.toLocaleString()}) · 24h hold until ${releaseEligibleAt} UTC`;
+    const createdRequest = await withTransaction(async tx => {
+      await tx.execute(
+        "UPDATE transactions SET status = 'awaiting_review', release_eligible_at = ?, email_otp_hash = NULL, email_otp_expires_at = NULL WHERE id = ? AND status = 'processing'",
+        [releaseEligibleAt, transactionId]
+      );
+      const userRow = await tx.queryOne("SELECT id, email, name FROM users WHERE id = ?", [userId]);
+      const inserted = await tx.execute(
+        "INSERT INTO admin_requests (user_id,user_email,user_name,type,title,details,amount,amount_cents,payload,available_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        [
+          userId,
+          userRow?.email || req.user.email,
+          userRow?.name || req.user.name,
+          "withdraw",
+          requestTitle,
+          requestDetails,
+          pending.amount,
+          pending.amount_cents,
+          JSON.stringify(requestPayload),
+          releaseEligibleAt,
+        ]
+      );
+      return { id: inserted.lastInsertRowid };
     });
+    try {
+      const { notifyAdmins } = require("../services/push");
+      await notifyAdmins({ title: "New admin request", body: `${req.user.name} requested ${requestTitle}`, url: "/" });
+    } catch (pushErr) {
+      console.error("Withdrawal admin push failed:", pushErr.message);
+    }
     await logSecurityEvent("WITHDRAWAL_SENT_FOR_REVIEW", {
       userId,
       ip: req.ip,
@@ -749,11 +785,17 @@ router.post("/withdraw/:id/confirm", requireKycVerified, async (req, res) => {
 
     res.status(202).json({
       message: `Withdrawal verified — $${pending.amount.toLocaleString()} entered the mandatory 24-hour security hold before admin release.`,
-      requestId: r.id,
+      requestId: createdRequest.id,
       referenceId: pending.reference_id,
       releaseEligibleAt,
     });
   } catch (err) {
+    try {
+      const txId = parseInt(req.params.id, 10);
+      if (Number.isFinite(txId)) {
+        await execute("UPDATE transactions SET status = 'pending' WHERE id = ? AND user_id = ? AND status = 'processing'", [txId, req.user.id]);
+      }
+    } catch {}
     res.status(500).json({ error: err.message });
   }
 });

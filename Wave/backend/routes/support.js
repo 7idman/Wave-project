@@ -20,8 +20,13 @@ async function resolveOptionalUser(req) {
   if (!header?.startsWith("Bearer ")) return null;
   try {
     const payload = jwt.verify(header.slice(7), JWT_SECRET);
+    if (payload.type !== undefined && payload.type !== "access") return null;
     const user = await queryOne("SELECT * FROM users WHERE id = ?", [payload.sub]);
     if (!user || user.account_status === "banned") return null;
+    if (payload.sid != null) {
+      const active = await queryOne("SELECT id FROM sessions WHERE id = ? AND user_id = ? AND logout_at IS NULL", [payload.sid, user.id]);
+      if (!active) return null;
+    }
     return user;
   } catch {
     return null;
@@ -30,7 +35,7 @@ async function resolveOptionalUser(req) {
 
 function cleanVisitorToken(raw) {
   const token = String(raw || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
-  return token.length >= 8 ? token : "";
+  return token.length >= 16 ? token : "";
 }
 
 async function findConversation({ user, visitorToken }) {
@@ -47,9 +52,13 @@ async function findConversation({ user, visitorToken }) {
       [visitorToken]
     );
     if (byVisitor) {
+      // Never expose or reassign a thread owned by a different user account.
+      if (byVisitor.user_id && (!user || Number(byVisitor.user_id) !== Number(user.id))) {
+        return null;
+      }
       if (user && !byVisitor.user_id) {
         await execute(
-          "UPDATE support_conversations SET user_id = ?, user_email = ?, user_name = ?, updated_at = datetime('now') WHERE id = ?",
+          "UPDATE support_conversations SET user_id = ?, user_email = ?, user_name = ?, updated_at = datetime('now') WHERE id = ? AND user_id IS NULL",
           [user.id, user.email, user.name, byVisitor.id]
         );
         return queryOne("SELECT * FROM support_conversations WHERE id = ?", [byVisitor.id]);

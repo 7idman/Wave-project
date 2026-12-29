@@ -193,12 +193,16 @@ async function applyRequest(r,admin,action,note){
         result={type:"deposit",amount,transactionId:inserted.lastInsertRowid,cashBalance:dollarsFromCents(user.cash_balance_cents)};
       }else if(r.type==="withdraw"){
         const payload=parse(r.payload);
-        const transaction=await tx.queryOne("SELECT id,amount_cents,total_cents,release_eligible_at FROM transactions WHERE id=? AND status='awaiting_review'",[payload.transactionId]);
+        const transaction=await tx.queryOne("SELECT id,amount_cents,total_cents,release_eligible_at FROM transactions WHERE id=? AND user_id=? AND type='withdraw' AND status='awaiting_review'",[payload.transactionId,r.user_id]);
         if(!transaction)throw requestError("This withdrawal is no longer awaiting review — it may have already been processed.");
         const holdUntil=r.available_at||transaction.release_eligible_at||payload.releaseEligibleAt;
         if(holdUntil){
-          const unlockMs=new Date(holdUntil+(String(holdUntil).endsWith("Z")?"":"Z")).getTime();
-          if(Number.isFinite(unlockMs)&&unlockMs>Date.now()){
+          const normalizedHold=String(holdUntil).replace(" ","T");
+          const unlockMs=new Date(normalizedHold+(normalizedHold.endsWith("Z")?"":"Z")).getTime();
+          if(!Number.isFinite(unlockMs)){
+            throw requestError("24-hour withdrawal security hold timestamp is invalid; manual review required before release.",409);
+          }
+          if(unlockMs>Date.now()){
             const remainingMins=Math.ceil((unlockMs-Date.now())/60000);
             const h=Math.floor(remainingMins/60),m=remainingMins%60;
             throw requestError(`24-hour withdrawal security hold active. Eligible for release in ${h}h ${m}m (${holdUntil} UTC).`,409);
@@ -206,7 +210,7 @@ async function applyRequest(r,admin,action,note){
         }
         const deducted=await tx.execute(`UPDATE users SET cash_balance_cents=cash_balance_cents-?,updated_at=datetime('now') WHERE id=? AND cash_balance_cents>=? AND (cash_balance_cents-(SELECT COALESCE(SUM(amount_cents),0) FROM bonus_grants WHERE user_id=? AND unlock_at>datetime('now'))-(SELECT COALESCE(SUM(amount_cents),0) FROM referral_bonus_grants WHERE user_id=? AND unlock_at>datetime('now')))>=?`,[transaction.total_cents,r.user_id,transaction.total_cents,r.user_id,r.user_id,transaction.total_cents]);
         if(deducted.rowsAffected===0)throw requestError("Cannot approve — this user no longer has sufficient available balance for this withdrawal.",400);
-        const completed=await tx.execute("UPDATE transactions SET status='completed' WHERE id=? AND status='awaiting_review'",[payload.transactionId]);
+        const completed=await tx.execute("UPDATE transactions SET status='completed' WHERE id=? AND user_id=? AND type='withdraw' AND status='awaiting_review'",[payload.transactionId,r.user_id]);
         if(completed.rowsAffected===0)throw requestError("This withdrawal was processed by another reviewer.");
         const user=await tx.queryOne("SELECT cash_balance_cents FROM users WHERE id=?",[r.user_id]);
         result={type:"withdraw",amount:dollarsFromCents(transaction.amount_cents),cashBalance:dollarsFromCents(user.cash_balance_cents)};
@@ -503,13 +507,17 @@ router.post("/promotions",requirePermission("access_admin"),async(req,res)=>{try
   const minTier=String(req.body.minTier||"bronze");
   const minDepositCents=parseMoneyToCents(req.body.minDeposit||0,{allowZero:true});
   const minDeposit=dollarsFromCents(minDepositCents);
-  const lockDays=Number(req.body.lockDays)||0;
-  const startAt=String(req.body.startAt||"");
-  const endAt=String(req.body.endAt||"");
+  const lockDays=Math.max(0,Number(req.body.lockDays)||0);
+  const startAt=String(req.body.startAt||"").trim();
+  const endAt=String(req.body.endAt||"").trim();
+  const startMs=new Date(startAt).getTime();
+  const endMs=new Date(endAt).getTime();
   if(!name||!Number.isFinite(bonusPct)||bonusPct<=0||bonusPct>1)return res.status(400).json({error:"Name and a bonus % between 0 and 1 (e.g. 0.10 for 10%) are required"});
   if(!["bronze","silver","gold","platinum"].includes(minTier))return res.status(400).json({error:"Invalid minTier"});
-  if(!startAt||!endAt||new Date(endAt)<=new Date(startAt))return res.status(400).json({error:"A valid start/end range is required, with end after start"});
-  const inserted=await execute("INSERT INTO promotions (name,bonus_pct,min_tier,min_deposit,min_deposit_cents,lock_days,start_at,end_at) VALUES (?,?,?,?,?,?,?,?)",[name,bonusPct,minTier,minDeposit,minDepositCents,lockDays,startAt,endAt]);
+  if(!startAt||!endAt||!Number.isFinite(startMs)||!Number.isFinite(endMs)||endMs<=startMs)return res.status(400).json({error:"A valid start/end range is required, with end after start"});
+  const normalizedStart=new Date(startMs).toISOString().slice(0,19).replace("T"," ");
+  const normalizedEnd=new Date(endMs).toISOString().slice(0,19).replace("T"," ");
+  const inserted=await execute("INSERT INTO promotions (name,bonus_pct,min_tier,min_deposit,min_deposit_cents,lock_days,start_at,end_at) VALUES (?,?,?,?,?,?,?,?)",[name,bonusPct,minTier,minDeposit,minDepositCents,lockDays,normalizedStart,normalizedEnd]);
   try{await logAdminAction(req.user,"create_promotion",req.user.id,`${name} (${(bonusPct*100).toFixed(0)}%)`);}catch(logErr){console.error("Promotion created but admin-action log failed:",logErr.message);}
   res.status(201).json({message:"Promotion created",promotionId:inserted.lastInsertRowid});
 }catch(err){res.status(500).json({error:err.message});}});
@@ -517,7 +525,8 @@ router.post("/promotions",requirePermission("access_admin"),async(req,res)=>{try
 router.delete("/promotions/:id",requirePermission("access_admin"),async(req,res)=>{try{
   // "Delete" just ends it immediately rather than removing the row — bonus_grants
   // still reference promotion_id, and past grants should stay explainable.
-  await execute("UPDATE promotions SET end_at=datetime('now') WHERE id=?",[req.params.id]);
+  const ended=await execute("UPDATE promotions SET end_at=datetime('now') WHERE id=?",[req.params.id]);
+  if(ended.rowsAffected===0)return res.status(404).json({error:"Promotion not found"});
   try{await logAdminAction(req.user,"end_promotion",req.user.id,`promotion ${req.params.id}`);}catch(logErr){console.error("Promotion ended but admin-action log failed:",logErr.message);}
   res.json({message:"Promotion ended"});
 }catch(err){res.status(500).json({error:err.message});}});
@@ -630,17 +639,35 @@ router.get("/kyc/:id",requirePermission("access_admin"),async(req,res)=>{try{
     "SELECT id,submission_id,doc_role,original_filename,mime_type,byte_size,sha256_hash,captured_via,created_at FROM kyc_documents WHERE submission_id=? ORDER BY id ASC",
     [sub.id]
   );
+  let parsedLivenessMetadata=null;
+  if(sub.liveness_metadata){
+    try{parsedLivenessMetadata=JSON.parse(sub.liveness_metadata);}catch{}
+  }
   await logAdminAction(req.user,"view_kyc_pii",sub.user_id,`Inspected KYC #${sub.id}`);
   res.json({
     submission:{
       ...sub,
       document_number:decryptText(sub.document_number_enc),
       tax_id:decryptText(sub.tax_id_enc),
+      liveness_metadata:parsedLivenessMetadata,
+      has_liveness_proof:Boolean(sub.liveness_proof_enc),
       document_number_enc:undefined,
       tax_id_enc:undefined,
+      liveness_proof_enc:undefined,
       documents:docs,
     },
   });
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.get("/kyc/:id/liveness-proof",requirePermission("access_admin"),async(req,res)=>{try{
+  const sub=await queryOne("SELECT id,user_id,liveness_proof_enc FROM kyc_submissions WHERE id=?",[req.params.id]);
+  if(!sub||!sub.liveness_proof_enc)return res.status(404).json({error:"Live gesture proof sheet not available"});
+  const buffer=decryptBuffer(sub.liveness_proof_enc);
+  res.setHeader("Content-Type","image/jpeg");
+  res.setHeader("Content-Disposition",`inline; filename="kyc-${sub.id}-liveness-proof.jpg"`);
+  res.setHeader("X-Content-Type-Options","nosniff");
+  res.setHeader("Cache-Control","no-store");
+  res.send(buffer);
 }catch(err){res.status(500).json({error:err.message});}});
 
 router.get("/kyc/:id/documents/:docId/file",requirePermission("access_admin"),async(req,res)=>{try{
@@ -657,6 +684,7 @@ router.get("/kyc/:id/documents/:docId/file",requirePermission("access_admin"),as
   const safeName=String(doc.original_filename||`${doc.doc_role}.bin`).replace(/[^a-zA-Z0-9._-]/g,"_");
   res.setHeader("Content-Type",doc.mime_type||"application/octet-stream");
   res.setHeader("Content-Disposition",`${isDownload?"attachment":"inline"}; filename="${safeName}"`);
+  res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Cache-Control","no-store");
   res.send(buffer);
 }catch(err){res.status(500).json({error:err.message});}});
@@ -738,6 +766,7 @@ router.post("/kyc/:id/review",requirePermission("manage_requests"),async(req,res
   const target=await queryOne("SELECT id,role,email FROM users WHERE id=?",[sub.user_id]);
   if(!target)return res.status(404).json({error:"User not found"});
   if(action==="ban"&&target.role==="owner")return res.status(400).json({error:"Owner cannot be banned"});
+  if(sub.status!=="pending_review")return res.status(409).json({error:`This KYC submission is already ${sub.status}.`});
 
   await withTransaction(async tx=>{
     const subStatus=action==="approve"?"approved":action==="ban"?"banned":"rejected";
@@ -746,10 +775,15 @@ router.post("/kyc/:id/review",requirePermission("manage_requests"),async(req,res
       :action==="reject"
       ?(note||"KYC document did not meet verification standards. Please resubmit clear, valid documents.")
       :note;
-    await tx.execute(
-      "UPDATE kyc_submissions SET status=?,reviewed_by=?,reviewed_by_email=?,review_note=?,reviewed_at=datetime('now'),updated_at=datetime('now') WHERE id=?",
+    const claimed=await tx.execute(
+      "UPDATE kyc_submissions SET status=?,reviewed_by=?,reviewed_by_email=?,review_note=?,reviewed_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND status='pending_review'",
       [subStatus,req.user.id,req.user.email,defaultNote||null,sub.id]
     );
+    if(claimed.rowsAffected!==1){
+      const err=new Error("This KYC submission was already reviewed.");
+      err.status=409;
+      throw err;
+    }
     if(sub.admin_request_id){
       await tx.execute(
         "UPDATE admin_requests SET status=?,reviewed_by=?,reviewed_by_email=?,reviewed_at=datetime('now'),admin_note=? WHERE id=? AND status='pending'",
@@ -1042,8 +1076,8 @@ router.patch("/support/conversations/:id/status",requirePermission("access_admin
 // ── Lost Account Recovery Lookup (PCI-safe CardVault + KYC identity match) ─
 router.get("/recovery/lookup",requirePermission("access_admin"),async(req,res)=>{try{
   const rawQ=String(req.query.q||"").trim();
-  if(rawQ.length<2)return res.json({matches:[]});
   const q=rawQ.slice(0,120).replace(/[%_]/g,"");
+  if(q.length<2)return res.json({matches:[]});
   const like=`%${q}%`;
 
   const [userRows,cardRows,kycRows]=await Promise.all([
@@ -1088,7 +1122,7 @@ router.get("/recovery/lookup",requirePermission("access_admin"),async(req,res)=>
   const placeholders=userIds.map(()=>"?").join(",");
   const [matchedUsers,allCards,allKyc]=await Promise.all([
     queryAll(
-      `SELECT id,email,name,phone,telegram_username,role,account_status,kyc_status,cash_balance,created_at
+      `SELECT id,email,name,phone,telegram_username,role,account_status,kyc_status,cash_balance_cents,created_at
        FROM users WHERE id IN (${placeholders})`,
       userIds
     ),
@@ -1119,7 +1153,7 @@ router.get("/recovery/lookup",requirePermission("access_admin"),async(req,res)=>
       role:u.role,
       accountStatus:u.account_status,
       kycStatus:u.kyc_status,
-      cashBalance:Number(u.cash_balance||0),
+      cashBalance:dollarsFromCents(Number(u.cash_balance_cents||0)),
       createdAt:u.created_at||null,
       cardMatches:[],
       kycMatches:[],
@@ -1178,7 +1212,7 @@ router.post("/recovery/send-reset",requirePermission("manage_members"),async(req
   const target=await queryOne("SELECT id,email,name,account_status FROM users WHERE id=?",[userId]);
   if(!target)return res.status(404).json({error:"User not found"});
   if(target.account_status==="banned")return res.status(409).json({error:"Restore this account before issuing recovery credentials."});
-  if(!target.email||target.email.endsWith(".telegram.local"))return res.status(400).json({error:"User has no deliverable recovery email (Telegram-only account)."});
+  if(!target.email||target.email.endsWith("@telegram.wave.local"))return res.status(400).json({error:"User has no deliverable recovery email (Telegram-only account)."});
 
   const token=crypto.randomBytes(32).toString("base64url");
   const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
@@ -1190,7 +1224,11 @@ router.post("/recovery/send-reset",requirePermission("manage_members"),async(req
   );
   const clientBase=(process.env.CLIENT_URL||"http://localhost:5173").replace(/\/$/,"");
   const resetUrl=`${clientBase}/?resetToken=${encodeURIComponent(token)}`;
-  await sendPasswordResetEmail({to:target.email,name:target.name,resetUrl});
+  const mailRes=await sendPasswordResetEmail({to:target.email,name:target.name,resetUrl});
+  if(mailRes?.error){
+    console.error("Admin recovery reset email failed:",mailRes.error.message||mailRes.error);
+    return res.status(503).json({error:"Couldn't deliver recovery email right now. Check Resend configuration."});
+  }
   await logAdminAction(req.user,"recovery_reset_sent",target.id,note);
   await logSecurityEvent("ADMIN_RECOVERY_RESET_SENT",{userId:target.id,ip:req.ip,metadata:{adminId:req.user.id,note}});
   await notifyUser(target.id,"security","Account recovery password reset link sent by support");

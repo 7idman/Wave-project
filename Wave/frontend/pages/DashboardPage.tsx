@@ -125,7 +125,7 @@ export function DashboardPage({
           gap: 12,
         }}
       >
-        <div style={{ flex: 1, minInlineSize: 0, overflow: "hidden" }}>
+        <div style={{ flex: "1 1 220px", minInlineSize: 0, maxInlineSize: "100%", overflow: "hidden" }}>
           <ErrorBoundary boundaryName="live-ticker" fallback={null}>
             <LiveTickerStrip
               prices={prices}
@@ -268,7 +268,7 @@ export function DashboardPage({
           {accountLoading && !lcd.length ? (
             <PanelLoading rows={4} label="Loading chart" />
           ) : (
-            <TerminalChart data={lcd} symbol={selCoin} />
+            <TerminalChart data={lcd} symbol={selCoin} mobile={mob} />
           )}
 
           <div

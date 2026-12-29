@@ -49,7 +49,7 @@ const mockPrices = {
 };
 
 describe("Wave Observatory Redesigned Views", () => {
-  it("renders landing hero, calculator conversion, corrected copy, and verbatim stats", () => {
+  it("renders landing hero, Binance-style live markets panel (no calculator), corrected copy, and verbatim stats", () => {
     const onNavigateAuth = vi.fn();
     render(
       <LandingPage
@@ -69,6 +69,9 @@ describe("Wave Observatory Redesigned Views", () => {
     );
 
     expect(screen.getByRole("heading", { level: 1, name: /One account for crypto and U\.S\. stocks\./i })).toBeTruthy();
+    expect(screen.queryByText(/Estimate a trade/i)).toBeNull();
+    expect(screen.queryByLabelText(/Amount in USD/i)).toBeNull();
+    expect(screen.getByLabelText(/Live top markets/i)).toBeTruthy();
     expect(screen.getByText(/Live market prices/i)).toBeTruthy();
     expect(screen.queryByText(/Live market prize/i)).toBeNull();
     expect(screen.getByText("$2.4B+")).toBeTruthy();
@@ -92,10 +95,9 @@ describe("Wave Observatory Redesigned Views", () => {
     fireEvent.click(tickerBtn);
     expect(screen.getByRole("button", { name: /Play live ticker stream/i })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /Continue with this trade/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Start trading crypto/i }));
     expect(onNavigateAuth).toHaveBeenCalledWith("signup", {
       symbol: "BTC",
-      amountUsd: "1000.00",
       mode: "crypto",
     });
   }, 25000);

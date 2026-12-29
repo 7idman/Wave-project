@@ -84,6 +84,10 @@ router.get("/wallet-analytics", async (req, res) => {
       "SELECT COALESCE(SUM(amount_cents),0) AS total FROM bonus_grants WHERE user_id = ?",
       [userId]
     );
+    const referralBonusTotal = await queryOne(
+      "SELECT COALESCE(SUM(amount_cents),0) AS total FROM referral_bonus_grants WHERE user_id = ?",
+      [userId]
+    );
     res.json({
       totalDeposited: dollarsFromCents(Number(deposits.total)),
       depositCount: deposits.count,
@@ -92,7 +96,7 @@ router.get("/wallet-analytics", async (req, res) => {
       totalWithdrawn: dollarsFromCents(Number(withdrawals.total)),
       withdrawalCount: withdrawals.count,
       failedWithdrawalAttempts: failedWithdrawals.count,
-      totalBonusEarned: dollarsFromCents(Number(bonusTotal.total)),
+      totalBonusEarned: dollarsFromCents(Number(bonusTotal.total) + Number(referralBonusTotal.total)),
       netFlow: dollarsFromCents(Number(deposits.total) - Number(withdrawals.total)),
     });
   } catch (err) {

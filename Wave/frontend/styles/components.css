@@ -99,8 +99,6 @@
   body {
     min-block-size: 100dvh;
     background-color: var(--bg);
-    background-image: radial-gradient(ellipse 85% 65% at 50% -10%, rgba(57, 255, 20, 0.07) 0%, rgba(8, 12, 9, 0.55) 45%, #000000 100%);
-    background-attachment: fixed;
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: var(--text-base);
@@ -111,7 +109,16 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  :root[data-theme="light"] body {
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: radial-gradient(ellipse 85% 65% at 50% -10%, rgba(57, 255, 20, 0.07) 0%, rgba(8, 12, 9, 0.55) 45%, #000000 100%);
+  }
+
+  :root[data-theme="light"] body::before {
     background-image: none;
   }
 
@@ -973,7 +980,9 @@
     inline-size: 100%;
     max-inline-size: 100%;
     overflow-y: auto;
-    overflow-x: clip;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
     background-color: transparent;
     container: data-table / inline-size;
   }
@@ -1280,7 +1289,10 @@
 
   /* ── Turnstile & Spinner ─────────────────────────────────────────────── */
   .turnstile-frame {
-    min-block-size: 66px;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow-x: clip;
   }
 
   .turnstile-skeleton {
@@ -1313,7 +1325,18 @@
 
   .turnstile-mount {
     inline-size: 100%;
+    max-inline-size: 100%;
     min-inline-size: 0;
+    overflow: hidden;
+  }
+
+  .turnstile-mount[hidden] {
+    display: none;
+  }
+
+  .turnstile-mount > div,
+  .turnstile-mount iframe {
+    max-inline-size: 100% !important;
   }
 
   .btn-spinner,

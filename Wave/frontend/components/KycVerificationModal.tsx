@@ -3,8 +3,9 @@ import { api } from "../api/client";
 import { User } from "../types";
 import { ObservatoryIcons } from "./ObservatoryIcons";
 import { Modal } from "./PlatformPrimitives";
+import { LiveGestureLiveness, type LiveGestureCompletion, type LivenessMetadata } from "./LiveGestureLiveness";
 
-export type KycDocRole = "id_front" | "id_back" | "selfie" | "address_proof" | "ssn_document";
+export type KycDocRole = "id_front" | "id_back" | "selfie" | "address_proof" | "ssn_document" | "liveness_proof";
 export type KycDocType =
   | "drivers_license"
   | "voters_card"
@@ -147,6 +148,8 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
   const [documentExpiryDate, setDocumentExpiryDate] = useState("");
   const [taxId, setTaxId] = useState("");
   const [livenessConfirmed, setLivenessConfirmed] = useState(false);
+  const [livenessMetadata, setLivenessMetadata] = useState<LivenessMetadata | null>(null);
+  const [livenessActive, setLivenessActive] = useState(false);
 
   const [docs, setDocs] = useState<Partial<Record<KycDocRole, CapturedDoc>>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -172,6 +175,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
   useEffect(() => {
     if (!open) {
       stopCamera();
+      setLivenessActive(false);
       setFormErr("");
     }
   }, [open]);
@@ -187,14 +191,18 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
   const startCamera = async (role: KycDocRole) => {
     setCameraError("");
     stopCamera();
+    if (role === "selfie") {
+      setLivenessActive(true);
+      return;
+    }
+    setLivenessActive(false);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError("Live camera is unavailable in this browser. Use Upload Photo instead.");
+      setCameraError("Live camera is unavailable in this browser. Use Upload File instead.");
       return;
     }
     try {
-      const facingMode = role === "selfie" ? "user" : "environment";
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
       streamRef.current = stream;
@@ -208,6 +216,40 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
     } catch (err: any) {
       setCameraError(err?.message || "Camera permission denied. Upload an image file instead.");
     }
+  };
+
+  const handleLivenessComplete = (result: LiveGestureCompletion) => {
+    setDocs((prev) => ({
+      ...prev,
+      selfie: {
+        role: "selfie",
+        filename: "selfie_live_gesture.jpg",
+        mimeType: "image/jpeg",
+        dataUrl: result.selfieDataUrl,
+        capturedVia: "camera",
+      },
+      ...(result.proofSheetDataUrl
+        ? {
+            liveness_proof: {
+              role: "liveness_proof" as const,
+              filename: "liveness_gesture_proof.jpg",
+              mimeType: "image/jpeg",
+              dataUrl: result.proofSheetDataUrl,
+              capturedVia: "camera" as const,
+            },
+          }
+        : {}),
+    }));
+    setLivenessMetadata(result.metadata);
+    setLivenessConfirmed(true);
+    setLivenessActive(false);
+    setCameraError("");
+    notify(
+      result.metadata.method === "live_gesture_v1"
+        ? "Live gesture check passed — selfie and gesture proof captured."
+        : "Selfie captured cleanly from live camera.",
+      "ok"
+    );
   };
 
   const captureFromCamera = () => {
@@ -248,16 +290,23 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
     }
     try {
       const { dataUrl, mimeType } = await fileToNormalizedDataUrl(file);
-      setDocs((prev) => ({
-        ...prev,
-        [role]: {
-          role,
-          filename: file.name || `${role}.jpg`,
-          mimeType,
-          dataUrl,
-          capturedVia: "upload",
-        },
-      }));
+      setDocs((prev) => {
+        const next: Partial<Record<KycDocRole, CapturedDoc>> = {
+          ...prev,
+          [role]: {
+            role,
+            filename: file.name || `${role}.jpg`,
+            mimeType,
+            dataUrl,
+            capturedVia: "upload",
+          },
+        };
+        if (role === "selfie") delete next.liveness_proof;
+        return next;
+      });
+      if (role === "selfie") {
+        setLivenessMetadata(null);
+      }
     } catch (err: any) {
       setFormErr(err?.message || "Could not process selected file.");
     }
@@ -368,6 +417,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
         taxId: taxId.trim(),
         taxIdType: requiresUsSsn ? "SSN" : "National / Tax ID",
         livenessConfirmed,
+        livenessMetadata: livenessMetadata || undefined,
         documents: payloadDocs,
       });
 
@@ -429,7 +479,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
               onClick={() => startCamera(role)}
             >
               <ObservatoryIcons.UserCheck size={13} aria-hidden="true" />
-              <span>{role === "selfie" ? "Live Camera" : "Take Photo"}</span>
+              <span>{role === "selfie" ? "Start Live Gestures" : "Take Photo"}</span>
             </button>
           )}
         </div>
@@ -507,7 +557,18 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
               ))}
             </div>
 
-            {cameraTarget && (
+            {livenessActive && (
+              <LiveGestureLiveness
+                onComplete={handleLivenessComplete}
+                onCancel={() => setLivenessActive(false)}
+                onError={(msg) => {
+                  setLivenessActive(false);
+                  setCameraError(msg);
+                }}
+              />
+            )}
+
+            {cameraTarget && !livenessActive && (
               <div className="kyc-camera-box">
                 <div className="kyc-camera-head">
                   <span>
@@ -728,14 +789,47 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
                 <div className="kyc-selfie-instructions">
                   <ObservatoryIcons.ShieldCheck size={16} aria-hidden="true" />
                   <div>
-                    <strong>Biometric Selfie Check</strong>
+                    <strong>Biometric Live Gesture Check</strong>
                     <div className="kyc-vault-sub">
-                      Take a real-time selfie with your device camera so Wave Compliance can match your face against your {currentDocMeta.label}.
+                      Complete a quick 3-step live camera check (center, turn head, hold steady) so Wave Compliance receives your live selfie and encrypted gesture proof sheet.
                     </div>
                   </div>
                 </div>
 
+                {!livenessActive && !docs.selfie && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-full"
+                    onClick={() => void startCamera("selfie")}
+                  >
+                    <ObservatoryIcons.UserCheck size={15} aria-hidden="true" />
+                    <span>Start Live Gesture Camera Check</span>
+                  </button>
+                )}
+
                 {renderDocSlot("selfie", "Live Selfie Photo", "Face centered, good lighting, no sunglasses or mask", true)}
+
+                {docs.liveness_proof && (
+                  <div className="kyc-doc-slot">
+                    <div className="kyc-doc-slot-head">
+                      <div>
+                        <div className="kyc-doc-slot-title">Gesture Proof Sheet</div>
+                        <div className="kyc-doc-slot-hint">
+                          {livenessMetadata?.method === "live_gesture_v1"
+                            ? `${livenessMetadata.challenges.length} live gesture challenges passed · ${Math.max(1, Math.round(livenessMetadata.durationMs / 1000))}s`
+                            : "Live camera fallback capture attached"}
+                        </div>
+                      </div>
+                      <span className="pill green">
+                        <ObservatoryIcons.CheckCircle2 size={12} aria-hidden="true" />
+                        <span>Verified</span>
+                      </span>
+                    </div>
+                    <div className="kyc-doc-preview">
+                      <img src={docs.liveness_proof.dataUrl} alt="Live gesture verification proof sheet" />
+                    </div>
+                  </div>
+                )}
 
                 <label className="kyc-attestation">
                   <input
