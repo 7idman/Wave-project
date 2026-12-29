@@ -14,6 +14,10 @@ process.env.SESSION_SECRET = "kyc-test-session-secret-not-for-production";
 process.env.TELEGRAM_BOT_TOKEN = "123456:test_telegram_bot_token_value";
 process.env.TELEGRAM_BOT_USERNAME = "WaveTestBot";
 delete process.env.GEMINI_API_KEY;
+// Tests must never use production settings or send real email (Railway runs
+// `npm test` with production variables). Set these BEFORE the app is loaded.
+process.env.NODE_ENV = "test";
+delete process.env.RESEND_API_KEY;
 
 const db = require("../db");
 const { app } = require("../server");
