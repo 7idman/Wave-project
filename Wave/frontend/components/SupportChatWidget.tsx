@@ -285,7 +285,7 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
             {conversation?.status === "escalated" && (
               <div className="support-escalated-banner">
                 <ObservatoryIcons.Bell size={13} aria-hidden="true" />
-                <span>Push alert sent to Admin devices. Reply live below.</span>
+                <span>Support team notified. You can reply right here.</span>
               </div>
             )}
           </div>

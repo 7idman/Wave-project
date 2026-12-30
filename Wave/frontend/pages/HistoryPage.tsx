@@ -100,7 +100,7 @@ export function HistoryPage({
           <div>
             <h2 className="panel-title">All Transactions</h2>
             <p className="text-secondary" style={{ fontSize: 12.5, marginTop: 2 }}>
-              Showing {filtered.length} of {txs.length} ledger records
+              Showing {filtered.length} of {txs.length} transactions
             </p>
           </div>
           <div className="filter-toolbar">

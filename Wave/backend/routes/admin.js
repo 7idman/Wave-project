@@ -223,11 +223,55 @@ async function applyRequest(r,admin,action,note){
         await tx.execute("UPDATE users SET kyc_status='verified',kyc_id_status='verified',kyc_addr_status='verified',kyc_reviewed_at=datetime('now'),kyc_rejection_reason=NULL,updated_at=datetime('now') WHERE id=?",[r.user_id]);
         await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[r.user_id,"kyc_approved","Your identity verification (KYC) was approved. Full account access is now unlocked."]);
         result={type:"kyc",approved:true};
+      }else if(r.type==="consultation"){
+        await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[r.user_id,"consultation_approved","Your managed account consultation request was approved. Our team will follow up by email."]);
+        result={type:"consultation",approved:true};
+      }else if(r.type==="vip_interest"){
+        const payload=parse(r.payload);
+        await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[r.user_id,"vip_interest_approved",`Your ${payload.tier||"VIP"} interest request was received and reviewed.`]);
+        result={type:"vip_interest",approved:true};
       }else if(r.type==="account_deletion"){
-        await tx.execute("DELETE FROM refresh_tokens WHERE user_id=?",[r.user_id]);
-        await tx.execute("DELETE FROM sessions WHERE user_id=?",[r.user_id]);
-        await tx.execute("DELETE FROM push_subscriptions WHERE user_id=?",[r.user_id]);
-        await tx.execute("DELETE FROM users WHERE id=?",[r.user_id]);
+        const postedStrategy=await tx.queryOne("SELECT id FROM strategy_trades WHERE admin_id=? LIMIT 1",[r.user_id]);
+        if(postedStrategy) throw requestError("This admin account authored strategy trades and cannot be deleted without preserving audit history. Ban/revoke the account instead.",409);
+        const uid=r.user_id;
+        // Null out non-cascading audit/reference columns so deletion works cleanly on Turso with foreign_keys=ON.
+        await tx.execute("UPDATE users SET referred_by=NULL WHERE referred_by=?",[uid]);
+        await tx.execute("UPDATE platform_settings SET updated_by=NULL WHERE updated_by=?",[uid]);
+        await tx.execute("UPDATE stock_refresh_jobs SET requested_by=NULL WHERE requested_by=?",[uid]);
+        await tx.execute("UPDATE security_events SET user_id=NULL WHERE user_id=?",[uid]);
+        await tx.execute("UPDATE kyc_submissions SET reviewed_by=NULL WHERE reviewed_by=?",[uid]);
+        await tx.execute("UPDATE support_conversations SET user_id=NULL WHERE user_id=?",[uid]);
+        await tx.execute("UPDATE support_conversations SET assigned_admin_id=NULL WHERE assigned_admin_id=?",[uid]);
+        // Delete child rows explicitly in safe order for legacy SQLite/Turso schemas lacking ON DELETE CASCADE.
+        await tx.execute("DELETE FROM strategy_trade_mirrors WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM strategy_mirror_jobs WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM kyc_documents WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM kyc_submissions WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM card_deposits WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM crypto_deposit_assignments WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM internal_transfers WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM portfolio_holdings WHERE portfolio_id IN (SELECT id FROM portfolios WHERE user_id=?)",[uid]);
+        await tx.execute("DELETE FROM portfolios WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM holdings WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM transactions WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM investment_plans WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM auto_invest_plans WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM price_alerts WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM bonus_grants WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM referral_bonus_grants WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM referrals WHERE referrer_id=? OR referee_id=?",[uid,uid]);
+        await tx.execute("DELETE FROM user_preferences WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM mfa_challenges WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM email_verification_tokens WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM password_reset_tokens WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM trusted_devices WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM refresh_tokens WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM sessions WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM push_subscriptions WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM activity_log WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM admin_actions WHERE admin_id=?",[uid]);
+        await tx.execute("DELETE FROM admin_requests WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM users WHERE id=?",[uid]);
       }
     }else{
       if(r.type==="deposit"&&r.card_deposit_id){

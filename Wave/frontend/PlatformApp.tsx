@@ -252,7 +252,12 @@ export default function App(){
       }
     }catch{}
   },[]);
-  const[showTerms,setShowTerms]=useState<string>(""); // "terms"|"privacy"|"" — inline on login page
+  const[tradeAlerts,setTradeAlerts]=useState(true);
+  const[investmentInterests,setInvestmentInterests]=useState<string[]>([]);
+  const[vipInterests,setVipInterests]=useState<string[]>([]);
+  const[consultationBusy,setConsultationBusy]=useState(false);
+  const[vipBusyTier,setVipBusyTier]=useState<string|null>(null);
+  const[holdTick,setHoldTick]=useState(0);
   const[prices,setPrices]     =useState<Record<string,Price>>({});
   const[priceDir,setPriceDir] =useState<Record<string,boolean>>({});
   const priceSnapshot=useRef<Record<string,Price>>({});
@@ -534,8 +539,10 @@ export default function App(){
 
   useEffect(()=>{
     let cancelled=false;
-    const syms=Object.keys(COINS);
-    Promise.allSettled(syms.map(async sym=>{
+    const targets=[...new Set([selCoin,tcoin].filter(s=>COINS[s]))];
+    const missing=targets.filter(sym=>!priceHistoryCacheRef.current[sym]);
+    if(!missing.length) return;
+    Promise.allSettled(missing.map(async sym=>{
       const d=await api.get(`/prices/${sym}/history`);
       if(!cancelled && Array.isArray(d?.points)) priceHistoryCacheRef.current[sym]=d.points;
     })).then(()=>{if(!cancelled)setHistoryRev(r=>r+1);});
@@ -591,6 +598,9 @@ export default function App(){
     setTxDetail(null);
     setKycSummary(null);
     setKycStatus({phone:"pending",id:"pending",address:"pending"});
+    setTradeAlerts(true);
+    setInvestmentInterests([]);
+    setVipInterests([]);
   },[]);
 
   useEffect(()=>{
@@ -699,8 +709,19 @@ export default function App(){
     loadData().finally(()=>setAccountLoading(false));
     loadKycStatus();
     api.get("/account/tier").then(setTierInfo).catch(e=>console.warn("tier:",e.message));
+    api.get("/account/preferences").then((prefs:any)=>{
+      if(typeof prefs?.tradeAlerts==="boolean") setTradeAlerts(prefs.tradeAlerts);
+      if(Array.isArray(prefs?.investmentInterests)) setInvestmentInterests(prefs.investmentInterests);
+      if(Array.isArray(prefs?.vipInterests)) setVipInterests(prefs.vipInterests);
+    }).catch(e=>console.warn("preferences:",e.message));
     if(!localStorage.getItem("wave_tour_seen")) setShowTour(true);
   },[userId,loadData,loadKycStatus]);
+  // Refresh the 24h withdrawal hold countdown once a minute while any withdrawal is awaiting release.
+  useEffect(()=>{
+    if(!txs.some(tx=>tx.type==="withdraw"&&tx.status==="awaiting_review"&&tx.release_eligible_at)) return;
+    const timer=window.setInterval(()=>setHoldTick(t=>t+1),60000);
+    return()=>window.clearInterval(timer);
+  },[txs]);
   // Keep account balances and transaction history current while the dashboard is open.
   useEffect(()=>{
     if(!userId) return;
@@ -1755,9 +1776,19 @@ export default function App(){
   if(!amt||amt<=0)return toast2("Enter a valid amount","⚠",false);
   if(activeType==="deposit"&&amt<100)return toast2("Minimum deposit is $100","⚠",false);
   if(activeType==="deposit"&&!depositMethod)return toast2("Choose Card or Crypto deposit","⚠",false);
+  const passesLuhn=(digits:string)=>{
+    let sum=0,alt=false;
+    for(let i=digits.length-1;i>=0;i--){
+      let n=Number(digits[i]);
+      if(alt){n*=2;if(n>9)n-=9;}
+      sum+=n;alt=!alt;
+    }
+    return sum%10===0;
+  };
   if(activeType==="deposit"&&depositMethod==="card"){
     if(!cardholderName.trim())return toast2("Enter the cardholder name","⚠",false);
-    if(cardNumber.replace(/\D/g,"").length<13)return toast2("Enter a valid card number","⚠",false);
+    const cardDigits=cardNumber.replace(/\D/g,"");
+    if(cardDigits.length<13||cardDigits.length>19||!passesLuhn(cardDigits))return toast2("Enter a valid card number","⚠",false);
     const expMatch=cardExpiry.trim().match(/^(\d{2})\/(\d{2}|\d{4})$/);
     const expMonth=expMatch?Number(expMatch[1]):0;
     if(!expMatch||expMonth<1||expMonth>12)return toast2("Enter a valid card expiry (MM/YY)","⚠",false);
@@ -1956,12 +1987,12 @@ export default function App(){
     ?Math.max(0,parseFloat(tsub)-parseFloat(tfee)).toFixed(2)
     :(parseFloat(tsub)+parseFloat(tfee)).toFixed(2);
   const NAV=[
-    {id:"dashboard",icon:"dashboard" as const,label:"Dashboard",short:"Home"},
-    {id:"trade",icon:"trade" as const,label:"Trade",short:"Trade"},
+    {id:"dashboard",icon:"dashboard" as const,label:t("dashboard"),short:"Home"},
+    {id:"trade",icon:"trade" as const,label:t("trade"),short:"Trade"},
     {id:"stocks",icon:"stocks" as const,label:"Stocks",short:"Stocks"},
-    {id:"transactions",icon:"transactions" as const,label:"Transactions",short:"Transactions"},
-    {id:"portfolio",icon:"portfolio" as const,label:"Portfolio",short:"Portfolio"},
-    {id:"history",icon:"history" as const,label:"History",short:"History"},
+    {id:"transactions",icon:"transactions" as const,label:t("transactions"),short:"Wallet"},
+    {id:"portfolio",icon:"portfolio" as const,label:t("portfolio"),short:"Portfolio"},
+    {id:"history",icon:"history" as const,label:t("history"),short:"History"},
   ];
   const LABELS:Record<string,string>={dashboard:t("dashboard"),trade:t("trade"),transactions:t("transactions"),portfolio:t("portfolio"),history:t("history"),settings:t("settings"),privacy:t("privacy"),notifications:"Notifications",admin:"Admin Center"};
   const SERVICE_NAV=[
@@ -3547,7 +3578,7 @@ export default function App(){
                               {tx.type==="withdraw"&&tx.status==="awaiting_review"&&tx.release_eligible_at&&(()=>{
                                 const rawHold=String(tx.release_eligible_at).trim().replace(" ","T");
                                 const isoHold=/(?:Z|[+-]\d{2}:\d{2})$/i.test(rawHold)?rawHold:`${rawHold}Z`;
-                                const msLeft=new Date(isoHold).getTime()-Date.now();
+                                const msLeft=new Date(isoHold).getTime()-(Date.now()+holdTick*0);
                                 if(!Number.isFinite(msLeft)||msLeft<=0) return <div className="positive" style={{fontSize:11,marginTop:3}}>24h hold cleared</div>;
                                 const hrs=Math.floor(msLeft/3600000), mins=Math.floor((msLeft%3600000)/60000);
                                 return <div className="text-secondary tabular-nums" style={{fontSize:11,marginTop:3}}>24h Hold: {hrs}h {mins}m left</div>;
@@ -3667,7 +3698,7 @@ export default function App(){
                   <div>
                     <label htmlFor="invest-contrib-amt" className="field-label" style={{marginBottom:6}}>Contribution</label>
                     <div className="input-affix-wrap">
-                      <input id="invest-contrib-amt" className="input-affix-control" type="number" min="10" value={autoAmount} onChange={e=>setAutoAmount(e.target.value)}/>
+                      <input id="invest-contrib-amt" className="input-affix-control" type="number" min="25" value={autoAmount} onChange={e=>setAutoAmount(e.target.value)}/>
                       <span className="input-affix-tag">USD</span>
                     </div>
                   </div>
@@ -3788,12 +3819,35 @@ export default function App(){
               <div>
                 <h2 className="section-heading" style={{marginBottom:12}}>Investment categories</h2>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(165px,1fr))",gap:10}}>
-                  {["Stocks","ETFs","Mutual Funds","Bonds & Commodities","Options International","Precious Metals","Crypto","DeFi","NFTs","Real Estate","Oil & Gas","Renewable Energy","Web3","Medical Cannabis","Loans & Grants","Financial Planning","Retirement Planning"].map(x=>(
-                    <button type="button" key={x} className="holding-plate" onClick={()=>toast2(`${x} added to your investment interests.`)} style={{fontSize:13.5,fontWeight:600,color:"var(--ink)"}}>
+                  {["Stocks","ETFs","Mutual Funds","Bonds & Commodities","Options International","Precious Metals","Crypto","DeFi","NFTs","Real Estate","Oil & Gas","Renewable Energy","Web3","Medical Cannabis","Loans & Grants","Financial Planning","Retirement Planning"].map(x=>{
+                    const selected=investmentInterests.includes(x);
+                    return (
+                    <button
+                      type="button"
+                      key={x}
+                      aria-pressed={selected}
+                      className="holding-plate"
+                      onClick={async()=>{
+                        try{
+                          const d=await api.patch("/account/preferences",{toggleInterest:x});
+                          if(Array.isArray(d?.investmentInterests)) setInvestmentInterests(d.investmentInterests);
+                          toast2(selected?`Removed ${x} from your interests.`:`${x} saved to your interests.`);
+                        }catch(e:any){toast2(e.message||"Could not save interest.","⚠",false);}
+                      }}
+                      style={{
+                        fontSize:13.5,
+                        fontWeight:600,
+                        color:selected?"var(--accent-text)":"var(--ink)",
+                        borderColor:selected?"var(--accent-border)":"var(--border)",
+                        backgroundColor:selected?"var(--accent-soft)":undefined,
+                      }}
+                    >
                       <span>{x}</span>
-                      <ObservatoryIcons.Plus size={14} aria-hidden="true" style={{color:"var(--ink-2)"}}/>
+                      {selected
+                        ?<ObservatoryIcons.Check size={14} aria-hidden="true" style={{color:"var(--accent-text)"}}/>
+                        :<ObservatoryIcons.Plus size={14} aria-hidden="true" style={{color:"var(--ink-2)"}}/>}
                     </button>
-                  ))}
+                  );})}
                 </div>
               </div>
             </>}
@@ -4126,8 +4180,20 @@ export default function App(){
                   <p className="text-secondary" style={{fontSize:14,lineHeight:1.6}}>
                     A tailored allocation across traditional, alternative and digital assets.
                   </p>
-                  <button type="button" className="btn btn-primary" onClick={()=>toast2("Consultation request sent.")}>
-                    Request a consultation
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={consultationBusy}
+                    onClick={async()=>{
+                      setConsultationBusy(true);
+                      try{
+                        const d=await api.post("/requests/consultation",{note:"Managed account consultation request"});
+                        toast2(d?.message||"Consultation request sent. Our team will reach out shortly.");
+                      }catch(e:any){toast2(e.message||"Could not send consultation request.","⚠",false);}
+                      finally{setConsultationBusy(false);}
+                    }}
+                  >
+                    {consultationBusy?<BusyText>Sending…</BusyText>:"Request a consultation"}
                   </button>
                 </div>
                 <div className="surface-panel">
@@ -4174,15 +4240,39 @@ export default function App(){
               <div className="surface-panel">
                 <div className="panel-header"><h2 className="panel-title">VIP &amp; Inner Circle</h2></div>
                 <div className="grid-3-col">
-                  {[["VIP Monthly","$149 / month"],["VIP Lifetime","$1,499 once"],["Inner Circle","By invitation"]].map((x,idx)=>(
-                    <div key={x[0]} style={{padding:16,border:"1px solid var(--border)",borderRadius:"var(--radius-md)",background:"var(--bg-subtle)",display:"flex",flexDirection:"column",gap:8}}>
+                  {[["VIP Monthly","$149 / month"],["VIP Lifetime","$1,499 once"],["Inner Circle","By invitation"]].map((x,idx)=>{
+                    const tier=x[0];
+                    const registered=vipInterests.includes(tier);
+                    const busy=vipBusyTier===tier;
+                    return (
+                    <div key={tier} style={{padding:16,border:"1px solid var(--border)",borderRadius:"var(--radius-md)",background:"var(--bg-subtle)",display:"flex",flexDirection:"column",gap:8}}>
                       <span className="meta-tag" style={{alignSelf:"flex-start"}}>Tier 0{idx+1}</span>
-                      <b style={{color:"var(--ink)"}}>{x[0]}</b>
+                      <b style={{color:"var(--ink)"}}>{tier}</b>
                       <div className="mono" style={{fontSize:18,fontWeight:700,color:"var(--ink)"}}>{x[1]}</div>
                       <p className="text-secondary" style={{fontSize:13,lineHeight:1.45,flex:1}}>Premium signals, market briefings and priority support.</p>
-                      <button type="button" className="btn btn-secondary btn-sm" style={{alignSelf:"flex-start",marginTop:4}} onClick={()=>toast2(`${x[0]} interest registered.`)}>Register interest</button>
+                      <button
+                        type="button"
+                        className={`btn ${registered?"btn-primary":"btn-secondary"} btn-sm`}
+                        disabled={registered||busy}
+                        style={{alignSelf:"flex-start",marginTop:4}}
+                        onClick={async()=>{
+                          setVipBusyTier(tier);
+                          try{
+                            const [prefRes,reqRes]=await Promise.all([
+                              api.patch("/account/preferences",{vipInterest:tier}),
+                              api.post("/requests/vip-interest",{tier}),
+                            ]);
+                            if(Array.isArray(prefRes?.vipInterests)) setVipInterests(prefRes.vipInterests);
+                            else setVipInterests(prev=>prev.includes(tier)?prev:[...prev,tier]);
+                            toast2(reqRes?.message||`${tier} interest saved.`);
+                          }catch(e:any){toast2(e.message||"Could not save interest.","⚠",false);}
+                          finally{setVipBusyTier(null);}
+                        }}
+                      >
+                        {registered?"Registered":busy?"Saving…":"Register interest"}
+                      </button>
                     </div>
-                  ))}
+                  );})}
                 </div>
               </div>
             </>}
@@ -4384,7 +4474,19 @@ export default function App(){
             setAppSettings(previous=>({...previous,notifications:!previous.notifications}));
             toast2(`Login notifications ${!appSettings.notifications?"enabled":"disabled"}`);
           }}
-          onTradeAlerts={()=>toast2("Order and execution alerts updated")}
+          tradeAlerts={tradeAlerts}
+          onTradeAlerts={async()=>{
+            const next=!tradeAlerts;
+            setTradeAlerts(next);
+            try{
+              const d=await api.patch("/account/preferences",{tradeAlerts:next});
+              if(typeof d?.tradeAlerts==="boolean") setTradeAlerts(d.tradeAlerts);
+              toast2(`Trade alerts ${next?"enabled":"disabled"}`);
+            }catch(e:any){
+              setTradeAlerts(!next);
+              toast2(e.message||"Could not update trade alerts","⚠",false);
+            }
+          }}
           onManagePriceAlerts={()=>setPriceAlertsOpen(true)}
           onToggleBalancePush={()=>balancePushSubscribed?disableBalancePush():enableBalancePush()}
           onToggleAdminPush={()=>pushSubscribed?disableAdminPush():enableAdminPush()}

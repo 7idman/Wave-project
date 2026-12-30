@@ -90,7 +90,7 @@ export function PortfolioPage({
             full: undefined,
             sub:
               activeHoldings.length === 0
-                ? "Cash-only ledger"
+                ? "Cash balance only"
                 : activeHoldings.length === 1
                   ? "Single-asset focus"
                   : `${activeHoldings.length} active assets`,

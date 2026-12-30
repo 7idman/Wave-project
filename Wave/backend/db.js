@@ -811,6 +811,13 @@ async function initSchema() {
       created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
       updated_at   TEXT    NOT NULL DEFAULT (datetime('now'))
     )`,
+    `CREATE TABLE IF NOT EXISTS user_preferences (
+      user_id              INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      trade_alerts         INTEGER NOT NULL DEFAULT 1,
+      investment_interests TEXT    NOT NULL DEFAULT '[]',
+      vip_interests        TEXT    NOT NULL DEFAULT '[]',
+      updated_at           TEXT    NOT NULL DEFAULT (datetime('now'))
+    )`,
   ];
 
   const columnMigrations = [

@@ -293,11 +293,120 @@ async function markExhaustedJobs() {
   ));
 }
 
+async function evaluateCopierRiskGuards() {
+  const candidates = await queryAll(
+    `SELECT p.id AS portfolio_id, p.user_id, p.stop_loss_pct, p.take_profit_pct, s.name AS strategy_name
+     FROM portfolios p
+     JOIN strategies s ON s.id = p.strategy_id
+     WHERE p.type = 'copier'
+       AND COALESCE(p.mirror_paused, 0) = 0
+       AND (p.stop_loss_pct IS NOT NULL OR p.take_profit_pct IS NOT NULL)`
+  );
+
+  const triggered = [];
+  for (const row of candidates) {
+    const outcome = await withTransaction(async tx => {
+      const portfolio = await tx.queryOne(
+        "SELECT id, user_id, cash_balance_cents, mirror_paused, stop_loss_pct, take_profit_pct FROM portfolios WHERE id = ? AND type = 'copier' AND COALESCE(mirror_paused, 0) = 0",
+        [row.portfolio_id]
+      );
+      if (!portfolio) return null;
+
+      const contributedRow = await tx.queryOne(
+        `SELECT COALESCE(SUM(
+           CASE
+             WHEN direction = 'to_portfolio' THEN amount_cents
+             WHEN direction = 'from_portfolio' THEN -amount_cents
+             ELSE 0
+           END
+         ), 0) AS total
+         FROM internal_transfers
+         WHERE portfolio_id = ? AND status = 'completed'`,
+        [portfolio.id]
+      );
+      const contributedCents = Number(contributedRow?.total || 0);
+      if (contributedCents <= 0) return null;
+
+      const holdings = await tx.queryAll(
+        `SELECT ph.symbol, ph.amount, pc.price
+         FROM portfolio_holdings ph
+         LEFT JOIN price_cache pc ON pc.symbol = ph.symbol
+         WHERE ph.portfolio_id = ? AND ph.amount > 0`,
+        [portfolio.id]
+      );
+      let holdingsCents = 0;
+      for (const h of holdings) {
+        const price = Number(h.price || 0);
+        if (!Number.isFinite(price) || price <= 0) return null; // never trigger SL/TP on stale/zero prices
+        holdingsCents += roundMoneyToCents(Number(h.amount) * price);
+      }
+
+      const totalValueCents = Number(portfolio.cash_balance_cents || 0) + holdingsCents;
+      const pnlPct = ((totalValueCents - contributedCents) / contributedCents) * 100;
+      const sl = portfolio.stop_loss_pct != null ? Number(portfolio.stop_loss_pct) : null;
+      const tp = portfolio.take_profit_pct != null ? Number(portfolio.take_profit_pct) : null;
+
+      let trigger = null;
+      if (sl != null && sl > 0 && pnlPct <= -sl) trigger = "stop_loss";
+      else if (tp != null && tp > 0 && pnlPct >= tp) trigger = "take_profit";
+      if (!trigger) return null;
+
+      const paused = await tx.execute(
+        "UPDATE portfolios SET mirror_paused = 1, updated_at = datetime('now') WHERE id = ? AND COALESCE(mirror_paused, 0) = 0",
+        [portfolio.id]
+      );
+      if (paused.rowsAffected === 0) return null;
+
+      let realizedCents = 0;
+      for (const h of holdings) {
+        const qty = Number(h.amount);
+        const price = Number(h.price);
+        const proceedsCents = roundMoneyToCents(qty * price);
+        realizedCents += proceedsCents;
+        await tx.execute(
+          "UPDATE portfolio_holdings SET amount = 0, updated_at = datetime('now') WHERE portfolio_id = ? AND symbol = ?",
+          [portfolio.id, h.symbol]
+        );
+      }
+      if (realizedCents > 0) {
+        await tx.execute(
+          "UPDATE portfolios SET cash_balance_cents = cash_balance_cents + ?, updated_at = datetime('now') WHERE id = ?",
+          [realizedCents, portfolio.id]
+        );
+      }
+
+      const formattedPct = `${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(2)}%`;
+      const label = trigger === "stop_loss"
+        ? `${row.strategy_name}: Stop-loss triggered (${formattedPct}) — positions moved to cash and copying paused.`
+        : `${row.strategy_name}: Take-profit triggered (${formattedPct}) — gains moved to cash and copying paused.`;
+      await tx.execute(
+        "INSERT INTO activity_log (user_id, type, label, amount, amount_cents) VALUES (?, ?, ?, ?, ?)",
+        [portfolio.user_id, `copier_${trigger}`, label, dollarsFromCents(realizedCents), realizedCents]
+      );
+      return {
+        portfolioId: portfolio.id,
+        trigger,
+        pnlPct: Number(pnlPct.toFixed(2)),
+        realizedUsd: dollarsFromCents(realizedCents),
+      };
+    });
+    if (outcome) triggered.push(outcome);
+  }
+  return triggered;
+}
+
 async function drainJobs(options = {}) {
   await markExhaustedJobs();
   const jobs = await findRunnableJobs(options);
   const results = [];
   for (const job of jobs) results.push(await processJob(job.id));
+  if (options.tradeId == null) {
+    try {
+      await evaluateCopierRiskGuards();
+    } catch (error) {
+      console.error("Copier stop-loss/take-profit evaluation failed:", error.message);
+    }
+  }
   return results;
 }
 
@@ -402,6 +511,7 @@ module.exports = {
   processStrategyMirrorJobsForTrade,
   retryStrategyMirrorJob,
   listStrategyMirrorJobs,
+  evaluateCopierRiskGuards,
   startStrategyMirrorSchedule,
   waitForStrategyMirrorIdle,
 };

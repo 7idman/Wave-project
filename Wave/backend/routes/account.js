@@ -137,4 +137,77 @@ router.post("/avatar", async (req, res) => {
   }
 });
 
+const parseStringArray = (raw) => {
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? [...new Set(parsed.map(v => String(v).trim()).filter(Boolean))].slice(0, 40) : [];
+  } catch {
+    return [];
+  }
+};
+
+router.get("/preferences", async (req, res) => {
+  try {
+    const row = await queryOne(
+      "SELECT trade_alerts, investment_interests, vip_interests, updated_at FROM user_preferences WHERE user_id = ?",
+      [req.user.id]
+    );
+    res.json({
+      tradeAlerts: row ? Boolean(row.trade_alerts) : true,
+      investmentInterests: row ? parseStringArray(row.investment_interests) : [],
+      vipInterests: row ? parseStringArray(row.vip_interests) : [],
+      updatedAt: row?.updated_at || null,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.patch("/preferences", async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const existing = await queryOne(
+      "SELECT trade_alerts, investment_interests, vip_interests FROM user_preferences WHERE user_id = ?",
+      [userId]
+    );
+    let tradeAlerts = existing ? Boolean(existing.trade_alerts) : true;
+    let investmentInterests = existing ? parseStringArray(existing.investment_interests) : [];
+    let vipInterests = existing ? parseStringArray(existing.vip_interests) : [];
+
+    const body = req.body || {};
+    if (typeof body.tradeAlerts === "boolean") {
+      tradeAlerts = body.tradeAlerts;
+    }
+    if (Array.isArray(body.investmentInterests)) {
+      investmentInterests = parseStringArray(JSON.stringify(body.investmentInterests.map(v => String(v).slice(0, 80))));
+    } else if (typeof body.toggleInterest === "string" && body.toggleInterest.trim()) {
+      const item = body.toggleInterest.trim().slice(0, 80);
+      investmentInterests = investmentInterests.includes(item)
+        ? investmentInterests.filter(v => v !== item)
+        : [...investmentInterests, item].slice(0, 40);
+    }
+    if (Array.isArray(body.vipInterests)) {
+      vipInterests = parseStringArray(JSON.stringify(body.vipInterests.map(v => String(v).slice(0, 80))));
+    } else if (typeof body.vipInterest === "string" && body.vipInterest.trim()) {
+      const tier = body.vipInterest.trim().slice(0, 80);
+      if (!vipInterests.includes(tier)) vipInterests = [...vipInterests, tier].slice(0, 20);
+    }
+
+    await execute(
+      `INSERT INTO user_preferences (user_id, trade_alerts, investment_interests, vip_interests, updated_at)
+       VALUES (?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(user_id) DO UPDATE SET
+         trade_alerts = excluded.trade_alerts,
+         investment_interests = excluded.investment_interests,
+         vip_interests = excluded.vip_interests,
+         updated_at = datetime('now')`,
+      [userId, tradeAlerts ? 1 : 0, JSON.stringify(investmentInterests), JSON.stringify(vipInterests)]
+    );
+
+    res.json({ tradeAlerts, investmentInterests, vipInterests });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

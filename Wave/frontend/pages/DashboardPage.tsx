@@ -412,7 +412,7 @@ export function DashboardPage({
         ) : activeHoldings.length === 0 ? (
           <EmptyState
             compact
-            title="Your holdings ledger is clear"
+            title="No holdings yet"
             description="Add funds or place a crypto or U.S. stock order to start building your portfolio."
           >
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 4 }}>

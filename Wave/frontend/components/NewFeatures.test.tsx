@@ -205,7 +205,7 @@ describe("Wave KYC, AI Support, Telegram Auth & Admin UI", () => {
         expect.objectContaining({ category: "live_agent_request" })
       );
     });
-    expect(await screen.findByText(/Push alert sent to Admin devices/i)).toBeTruthy();
+    expect(await screen.findByText(/Support team notified/i)).toBeTruthy();
   });
 
   it("renders Telegram sign-in option and mandatory Telegram phone verification screen", () => {

@@ -17,6 +17,7 @@ type NotificationsPageProps = {
   loginHistory: LoginEvent[];
   activities: Activity[];
   onToggleLoginNotifications: () => void;
+  tradeAlerts?: boolean;
   onTradeAlerts: () => void;
   onManagePriceAlerts: () => void;
   onToggleBalancePush: () => void;
@@ -38,6 +39,7 @@ export function NotificationsPage({
   loginHistory,
   activities,
   onToggleLoginNotifications,
+  tradeAlerts,
   onTradeAlerts,
   onManagePriceAlerts,
   onToggleBalancePush,
@@ -46,24 +48,27 @@ export function NotificationsPage({
   onRevokeDeviceTrust,
   onLogout,
 }: NotificationsPageProps) {
-  const [tradeAlertsOn, setTradeAlertsOn] = useState<boolean>(() => {
+  const [localTradeAlertsOn, setLocalTradeAlertsOn] = useState<boolean>(() => {
     try {
       return localStorage.getItem("wave_trade_alerts") !== "false";
     } catch {
       return true;
     }
   });
+  const tradeAlertsOn = typeof tradeAlerts === "boolean" ? tradeAlerts : localTradeAlertsOn;
 
   const handleToggleTradeAlerts = () => {
-    setTradeAlertsOn((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("wave_trade_alerts", String(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+    if (typeof tradeAlerts !== "boolean") {
+      setLocalTradeAlertsOn((prev) => {
+        const next = !prev;
+        try {
+          localStorage.setItem("wave_trade_alerts", String(next));
+        } catch {
+          /* ignore */
+        }
+        return next;
+      });
+    }
     onTradeAlerts();
   };
 

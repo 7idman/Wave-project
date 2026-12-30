@@ -259,7 +259,7 @@ describe("Wave Observatory Redesigned Views", () => {
         onOpenCoin={vi.fn()}
       />
     );
-    expect(screen.getByText(/Your holdings ledger is clear/i)).toBeTruthy();
+    expect(screen.getByText(/No holdings yet/i)).toBeTruthy();
 
     render(
       <NotificationsPage
@@ -317,11 +317,11 @@ describe("Wave Observatory Redesigned Views", () => {
       </>
     );
 
-    expect(screen.getByText(/Showing 2 of 2 ledger records/i)).toBeTruthy();
+    expect(screen.getByText(/Showing 2 of 2 transactions/i)).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText(/Search asset, type, or ID/i), { target: { value: "BTC" } });
-    expect(screen.getByText(/Showing 1 of 2 ledger records/i)).toBeTruthy();
+    expect(screen.getByText(/Showing 1 of 2 transactions/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Clear/i }));
-    expect(screen.getByText(/Showing 2 of 2 ledger records/i)).toBeTruthy();
+    expect(screen.getByText(/Showing 2 of 2 transactions/i)).toBeTruthy();
 
     expect(screen.getByText("WAVE2026")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Copy$/i })).toBeTruthy();
@@ -420,7 +420,7 @@ describe("Wave Observatory Redesigned Views", () => {
     );
 
     expect(screen.getByText("Ready to fund")).toBeTruthy();
-    expect(screen.getByText("Cash-only ledger")).toBeTruthy();
+    expect(screen.getByText("Cash balance only")).toBeTruthy();
   });
 
   it("renders email verification code UI and resend action cleanly on Sign-In and Sign-Up", () => {
