@@ -273,6 +273,12 @@ export function AuthViews(p: AuthViewsProps) {
 
   return (
     <div className="auth-shell">
+      <div className="auth-live-bg" aria-hidden="true">
+        <div className="auth-live-image" />
+        <div className="auth-live-orb auth-live-orb-a" />
+        <div className="auth-live-orb auth-live-orb-b" />
+        <div className="auth-live-orb auth-live-orb-c" />
+      </div>
       <a href="#auth-main-panel" className="skip-link">
         Skip to authentication form
       </a>
@@ -962,14 +968,6 @@ export function AuthViews(p: AuthViewsProps) {
                     <div className="auth-divider">or</div>
 
                     <div className="auth-oauth-stack">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-lg btn-full"
-                        onClick={() => p.onOAuthClick("Google")}
-                      >
-                        <ObservatoryIcons.Globe size={15} aria-hidden="true" />
-                        <span>Continue with Google</span>
-                      </button>
                       <TelegramLoginSection
                         enabled={p.telegramEnabled}
                         botUsername={p.telegramBotUsername}
@@ -1310,14 +1308,6 @@ export function AuthViews(p: AuthViewsProps) {
 
                   <div className="auth-divider">or instant sign-up</div>
                   <div className="auth-oauth-stack">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-lg btn-full"
-                      onClick={() => p.onOAuthClick("Google")}
-                    >
-                      <ObservatoryIcons.Globe size={15} aria-hidden="true" />
-                      <span>Sign up with Google</span>
-                    </button>
                     <TelegramLoginSection
                       enabled={p.telegramEnabled}
                       botUsername={p.telegramBotUsername}

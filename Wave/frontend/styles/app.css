@@ -49,15 +49,12 @@
     inline-size: 100%;
     margin: 0;
     border-radius: 0;
-    background-color: var(--surface-overlay);
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    background-color: var(--surface-solid);
     border-block-end: 1px solid var(--border);
-    box-shadow: 0 1px 12px rgba(15, 20, 25, 0.04);
+    box-shadow: none;
     transition:
       background-color var(--duration-base) var(--ease-standard),
-      border-color var(--duration-base) var(--ease-standard),
-      box-shadow var(--duration-base) var(--ease-standard);
+      border-color var(--duration-base) var(--ease-standard);
   }
 
   .landing-header-inner {
@@ -176,14 +173,14 @@
     gap: 10px;
   }
 
-  /* Hero — tuned so headline, CTAs, live chart & markets fit above the fold */
+  /* Hero — clean flat editorial simplicity, full above-the-fold fit */
   .landing-hero {
     position: relative;
     z-index: 1;
     overflow: hidden;
-    padding-block: clamp(20px, 2.8vw, 34px) clamp(24px, 3vw, 40px);
+    padding-block: clamp(16px, 2vw, 24px) clamp(18px, 2.4vw, 28px);
     border-block-end: 1px solid var(--border);
-    background: radial-gradient(ellipse 75% 55% at 50% 0%, var(--accent-soft) 0%, transparent 70%);
+    background-color: var(--bg);
   }
 
   .landing-container {
@@ -197,8 +194,8 @@
   .hero-header-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    margin-block-end: clamp(16px, 2.2vw, 24px);
+    gap: 12px;
+    margin-block-end: clamp(12px, 1.6vw, 18px);
   }
 
   .hero-display-title {
@@ -1115,14 +1112,101 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     background-color: var(--bg);
+    color: var(--ink);
+    overflow: hidden;
+  }
+
+  .auth-live-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .auth-live-image {
+    position: absolute;
+    inset: -6%;
     background-image: url(/assets/auth-backdrop-light.png);
     background-size: cover;
     background-position: center;
-    color: var(--ink);
+    opacity: 0.72;
+    transform-origin: center;
+    animation: waveAuthDrift 26s ease-in-out infinite alternate;
+    will-change: transform;
   }
 
-  :root[data-theme="dark"] .auth-shell {
+  :root[data-theme="dark"] .auth-live-image {
     background-image: url(/assets/auth-backdrop-dark.png);
+    opacity: 0.65;
+  }
+
+  .auth-live-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(72px);
+    opacity: 0.34;
+    will-change: transform;
+  }
+
+  .auth-live-orb-a {
+    inline-size: 46vw;
+    block-size: 46vw;
+    max-inline-size: 560px;
+    max-block-size: 560px;
+    inset-block-start: -12%;
+    inset-inline-start: -8%;
+    background: radial-gradient(circle, rgba(57, 255, 20, 0.36) 0%, transparent 68%);
+    animation: waveOrbFloatA 18s ease-in-out infinite alternate;
+  }
+
+  .auth-live-orb-b {
+    inline-size: 42vw;
+    block-size: 42vw;
+    max-inline-size: 520px;
+    max-block-size: 520px;
+    inset-block-end: -14%;
+    inset-inline-end: -6%;
+    background: radial-gradient(circle, rgba(57, 255, 20, 0.28) 0%, transparent 70%);
+    animation: waveOrbFloatB 22s ease-in-out infinite alternate;
+  }
+
+  .auth-live-orb-c {
+    inline-size: 32vw;
+    block-size: 32vw;
+    max-inline-size: 380px;
+    max-block-size: 380px;
+    inset-block-start: 40%;
+    inset-inline-start: 38%;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, transparent 72%);
+    animation: waveOrbFloatC 16s ease-in-out infinite alternate;
+  }
+
+  @keyframes waveAuthDrift {
+    0% { transform: scale(1) translate3d(0, 0, 0); }
+    100% { transform: scale(1.08) translate3d(-1.8%, 1.4%, 0); }
+  }
+
+  @keyframes waveOrbFloatA {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(10%, 14%, 0) scale(1.12); }
+  }
+
+  @keyframes waveOrbFloatB {
+    0% { transform: translate3d(0, 0, 0) scale(1.05); }
+    100% { transform: translate3d(-12%, -10%, 0) scale(0.95); }
+  }
+
+  @keyframes waveOrbFloatC {
+    0% { transform: translate3d(-6%, 4%, 0) scale(0.92); }
+    100% { transform: translate3d(8%, -8%, 0) scale(1.1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .auth-live-image,
+    .auth-live-orb {
+      animation: none !important;
+    }
   }
 
   .auth-shell::before {
@@ -1131,13 +1215,13 @@
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    background: linear-gradient(120deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.48) 55%, rgba(246, 248, 247, 0.68) 100%);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    background: linear-gradient(120deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.34) 55%, rgba(246, 248, 247, 0.52) 100%);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
   }
 
   :root[data-theme="dark"] .auth-shell::before {
-    background: linear-gradient(120deg, rgba(11, 14, 12, 0.78) 0%, rgba(11, 14, 12, 0.54) 55%, rgba(11, 14, 12, 0.74) 100%);
+    background: linear-gradient(120deg, rgba(11, 14, 12, 0.62) 0%, rgba(11, 14, 12, 0.42) 55%, rgba(11, 14, 12, 0.60) 100%);
   }
 
   /* On mobile, form appears FIRST above the intro highlight strip */
@@ -2586,7 +2670,7 @@
     grid-template-columns: minmax(0, 1.35fr) auto auto;
     align-items: center;
     gap: 10px;
-    padding: 9px 10px;
+    padding: 6px 10px;
     border-radius: var(--radius-md);
     border: 1px solid transparent;
     text-align: start;
@@ -4376,7 +4460,7 @@
   position: absolute;
   inset: -12% -18% -15%;
   background:
-    radial-gradient(ellipse 68% 58% at 50% 42%, rgba(34, 197, 94, 0.08) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 74%),
+    radial-gradient(ellipse 68% 58% at 50% 42%, rgba(57, 255, 20, 0.09) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 74%),
     radial-gradient(circle at 20% 24%, rgba(255, 255, 255, 0.04) 0%, transparent 45%);
   filter: blur(42px);
 }
@@ -4402,7 +4486,7 @@
     from 210deg at 52% 28%,
     rgba(255, 255, 255, 0.05) 0deg,
     transparent 70deg,
-    rgba(34, 197, 94, 0.05) 140deg,
+    rgba(57, 255, 20, 0.06) 140deg,
     transparent 230deg,
     rgba(255, 255, 255, 0.04) 310deg,
     transparent 360deg
@@ -4412,7 +4496,7 @@
 
 :root[data-theme="light"] .hero-red-glow {
   background:
-    radial-gradient(ellipse 65% 55% at 50% 35%, rgba(22, 163, 74, 0.08) 0%, rgba(0, 0, 0, 0.02) 50%, transparent 75%);
+    radial-gradient(ellipse 65% 55% at 50% 35%, rgba(57, 255, 20, 0.12) 0%, rgba(0, 0, 0, 0.02) 50%, transparent 75%);
 }
 
 :root[data-theme="light"] .hero-fractal-flutes {

@@ -633,9 +633,10 @@ router.get("/:symbol/history", async (req, res) => {
   try {
     const symbol = req.params.symbol.toUpperCase();
     const range = normalizeHistoryRange(req.query?.range);
+    const windowHours = range === "1H" ? 1 : range === "1W" ? 168 : range === "1M" ? 720 : 24;
     const dbRows = await queryAll(
-      "SELECT price, change_24h, recorded_at FROM price_history WHERE symbol = ? AND price > 0 ORDER BY recorded_at ASC",
-      [symbol]
+      "SELECT price, change_24h, recorded_at FROM price_history WHERE symbol = ? AND price > 0 AND recorded_at >= datetime('now', ?) ORDER BY recorded_at ASC",
+      [symbol, `-${windowHours} hours`]
     );
     const localPoints = dbRows.filter(p => isPositivePrice(p.price));
     if (localPoints.length >= 6) {

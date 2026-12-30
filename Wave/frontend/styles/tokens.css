@@ -55,19 +55,19 @@
     --border-control: rgba(15, 20, 25, 0.24);
     --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.94);
 
-    /* Refined Emerald Green (dimmed from electric neon) */
-    --accent: #16a34a;
-    --accent-hover: #15803d;
-    --accent-active: #166534;
-    --accent-ink: #ffffff;
-    --accent-text: #15803d;
-    --accent-soft: rgba(22, 163, 74, 0.10);
-    --accent-border: rgba(22, 163, 74, 0.34);
+    /* Electric Neon Green Accent + High-Contrast Jet Black CTA Ink */
+    --accent: #39FF14;
+    --accent-hover: #2EE80D;
+    --accent-active: #25CC07;
+    --accent-ink: #050505;
+    --accent-text: #067A1A;
+    --accent-soft: rgba(57, 255, 20, 0.14);
+    --accent-border: rgba(6, 122, 26, 0.36);
 
     /* Primary Pill CTA */
-    --cta-bg: #16a34a;
-    --cta-bg-hover: #15803d;
-    --cta-ink: #ffffff;
+    --cta-bg: #39FF14;
+    --cta-bg-hover: #2EE80D;
+    --cta-ink: #050505;
 
     /* Semantic Market & Status Indicators */
     --success: #15803d;
@@ -93,7 +93,7 @@
     --chart-grid: rgba(15, 20, 25, 0.07);
     --chart-axis: #64748b;
     --chart-zero: rgba(15, 20, 25, 0.18);
-    --chart-primary: #16a34a;
+    --chart-primary: #067A1A;
     --chart-secondary: #0f1419;
     --chart-tertiary: #64748b;
 
@@ -136,8 +136,8 @@
     --target-size: 24px;
     --wave-sb-thumb: rgba(15, 20, 25, 0.16);
     --scrollbar-track: transparent;
-    --scrollbar-thumb: rgba(22, 163, 74, 0.32);
-    accent-color: #16a34a;
+    --scrollbar-thumb: rgba(57, 255, 20, 0.34);
+    accent-color: #067A1A;
   }
 
   :root[data-theme="dark"] {
@@ -170,19 +170,19 @@
     --border-control: rgba(255, 255, 255, 0.26);
     --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
-    /* Dimmed Refined Emerald Green */
-    --accent: #22c55e;
-    --accent-hover: #2dd46c;
-    --accent-active: #16a34a;
-    --accent-ink: #04130a;
-    --accent-text: #4ade80;
-    --accent-soft: rgba(34, 197, 94, 0.14);
-    --accent-border: rgba(34, 197, 94, 0.36);
+    /* Electric Neon Green Accent + High-Contrast Jet Black CTA Ink */
+    --accent: #39FF14;
+    --accent-hover: #5CFF3B;
+    --accent-active: #2CE00B;
+    --accent-ink: #050505;
+    --accent-text: #4DFF2E;
+    --accent-soft: rgba(57, 255, 20, 0.12);
+    --accent-border: rgba(57, 255, 20, 0.42);
 
     /* Primary Pill CTA */
-    --cta-bg: #22c55e;
-    --cta-bg-hover: #2dd46c;
-    --cta-ink: #04130a;
+    --cta-bg: #39FF14;
+    --cta-bg-hover: #5CFF3B;
+    --cta-ink: #050505;
 
     /* Semantic Market & Status Indicators */
     --success: #16a34a;
@@ -208,7 +208,7 @@
     --chart-grid: rgba(255, 255, 255, 0.08);
     --chart-axis: #94a3b8;
     --chart-zero: rgba(255, 255, 255, 0.18);
-    --chart-primary: #22c55e;
+    --chart-primary: #39FF14;
     --chart-secondary: #e2e8f0;
     --chart-tertiary: #94a3b8;
 
@@ -219,8 +219,8 @@
 
     --wave-sb-thumb: rgba(255, 255, 255, 0.18);
     --scrollbar-track: transparent;
-    --scrollbar-thumb: rgba(34, 197, 94, 0.32);
-    accent-color: #22c55e;
+    --scrollbar-thumb: rgba(57, 255, 20, 0.34);
+    accent-color: #39FF14;
   }
 
   @media (pointer: coarse) {

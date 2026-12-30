@@ -1348,7 +1348,7 @@ export default function App(){
     try{
       if(!("serviceWorker" in navigator)||!("PushManager" in window)) throw new Error("Push is not supported on this device");
       const cfg=await api.get("/admin/push/config");
-      if(!cfg.publicKey) throw new Error("Push isn't configured on the backend yet");
+      if(!cfg.publicKey) throw new Error("Browser notifications aren't available right now.");
       const reg=await navigator.serviceWorker.register("/sw.js");
       const existing=await reg.pushManager.getSubscription();
       const sub=existing||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyToBytes(cfg.publicKey)});
@@ -1386,7 +1386,7 @@ export default function App(){
     try{
       if(!("serviceWorker" in navigator)||!("PushManager" in window)) throw new Error("Push is not supported on this device");
       const cfg=await api.get("/notifications/push/config");
-      if(!cfg.publicKey) throw new Error("Push isn't configured on the backend yet");
+      if(!cfg.publicKey) throw new Error("Browser notifications aren't available right now.");
       const reg=await navigator.serviceWorker.register("/sw.js");
       const existing=await reg.pushManager.getSubscription();
       const sub=existing||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyToBytes(cfg.publicKey)});
@@ -2592,23 +2592,23 @@ export default function App(){
               <div>
                 <strong>
                   {(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"
-                    ?"Identity Check Under Review"
+                    ?"Identity Verification Under Review"
                     :(kycSummary?.kycStatus||user?.kycStatus)==="rejected"
-                      ?"KYC Rejected — Resubmission Required"
-                      :"Mandatory KYC Verification Required ($0.00 Starting Balance)"}
+                      ?"Identity Verification Needs Another Look"
+                      :"Identity Verification Required"}
                 </strong>
                 <div className="text-secondary" style={{fontSize:12.5}}>
                   {(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"
-                    ?"Your encrypted documents and live selfie are queued for admin approval. Trading, deposits, and withdrawals unlock automatically upon approval."
+                    ?"Your documents and selfie are being reviewed. Deposits, trading, and withdrawals unlock automatically once approved."
                     :(kycSummary?.kycStatus||user?.kycStatus)==="rejected"
-                      ?(kycSummary?.kycRejectionReason||"Your previous submission did not pass review. Upload clear documents to unlock transactions.")
-                      :"Verify your government ID (Driver's License, Voter's Card, Passport, or SSN) and live selfie before making any deposit, trade, or withdrawal."}
+                      ?(kycSummary?.kycRejectionReason||"Your previous submission did not pass review. Upload clear documents to unlock your account.")
+                      :"Verify your ID and take a quick selfie to unlock deposits, trading, and withdrawals."}
                 </div>
               </div>
             </div>
             <button type="button" className="btn btn-primary btn-sm" onClick={()=>setKycOpen(true)}>
               <ObservatoryIcons.FileCheck2 size={14} aria-hidden="true"/>
-              <span>{(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"?"View KYC Status":"Complete KYC Now"}</span>
+              <span>{(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"?"View Status":"Verify Identity"}</span>
             </button>
           </div>
         )}
