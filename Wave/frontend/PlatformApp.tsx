@@ -104,6 +104,10 @@ export default function App(){
       const nm=u.name||"User";
       const initials=nm.trim().split(/\s+/).map((w:string)=>w[0]||"").join("").slice(0,2).toUpperCase()||"U";
       setAccountLoading(true);
+      const restorePath=(window.location.pathname||"/").toLowerCase();
+      if(restorePath.startsWith("/signin")||restorePath.startsWith("/login")||restorePath.startsWith("/signup")||restorePath.startsWith("/register")){
+        window.history.replaceState(null,"","/");
+      }
       setUser({
         id:u.id,
         name:nm,
@@ -997,6 +1001,10 @@ export default function App(){
       const nm=u.name||email.split("@")[0]||"User";
       const initials=nm.trim().split(/\s+/).map((w:string)=>w[0]||"").join("").slice(0,2).toUpperCase()||"U";
       setAccountLoading(true);
+      const restorePath=(window.location.pathname||"/").toLowerCase();
+      if(restorePath.startsWith("/signin")||restorePath.startsWith("/login")||restorePath.startsWith("/signup")||restorePath.startsWith("/register")){
+        window.history.replaceState(null,"","/");
+      }
       setUser({
         id:u.id,
         name:nm,
@@ -1128,6 +1136,10 @@ export default function App(){
     }
     setPending2FAToken(null);setPendingRiskOtpToken(null);setPendingMfaToken(null);setPendingMfaFactors([]);setPendingMfaPhoneRecommended(false);
     setTwoFACode("");setMfaEmailCode("");
+    const currentPath=(window.location.pathname||"/").toLowerCase();
+    if(currentPath.startsWith("/signin")||currentPath.startsWith("/login")||currentPath.startsWith("/signup")||currentPath.startsWith("/register")){
+      window.history.replaceState(null,"","/");
+    }
     if(usedBackupCode) toast2(`Welcome back, ${nm.split(" ")[0]}! You used a backup code - generate new ones from Settings when you get a chance.`,"⚠");
     else toast2(`Welcome back, ${nm.split(" ")[0]}!`);
   };

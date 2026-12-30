@@ -272,16 +272,43 @@ export function TerminalChart({
 
 export function MarketSparkline({ data, positive }: { data: ChartPt[]; positive: boolean }) {
   const strokeColor = positive ? "var(--success)" : "var(--error)";
+  const hasSeries = data && data.length >= 2;
+  if (!hasSeries) {
+    return (
+      <div
+        style={{
+          inlineSize: 96,
+          blockSize: 32,
+          display: "flex",
+          alignItems: "center",
+          color: "var(--ink-3)",
+          fontSize: 12,
+        }}
+        aria-hidden="true"
+      >
+        --
+      </div>
+    );
+  }
   return (
-    <div style={{ inlineSize: 96, blockSize: 34, minInlineSize: 0, flexShrink: 0, overflow: "hidden" }}>
+    <div style={{ inlineSize: 96, blockSize: 32, minInlineSize: 0, flexShrink: 0, overflow: "hidden" }}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-        <AreaChart data={data} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
+        <AreaChart data={data} margin={{ top: 4, right: 2, left: 2, bottom: 4 }}>
+          <YAxis
+            hide
+            domain={([dataMin, dataMax]: readonly [number, number]) => {
+              const span = dataMax - dataMin;
+              const pad = span > 0 ? span * 0.14 : Math.max(Math.abs(dataMax) * 0.002, 0.0001);
+              return [dataMin - pad, dataMax + pad] as [number, number];
+            }}
+          />
           <Area
             type="monotone"
             dataKey="v"
             stroke={strokeColor}
             strokeWidth={1.75}
             fill="none"
+            dot={false}
             isAnimationActive={false}
           />
         </AreaChart>

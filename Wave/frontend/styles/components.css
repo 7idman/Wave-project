@@ -1013,6 +1013,7 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+    text-align: start;
     padding: 11px 14px;
     border-block-end: 1px solid var(--border);
     white-space: normal;
@@ -1023,6 +1024,7 @@
     padding: 13px 14px;
     border-block-end: 1px solid var(--border);
     vertical-align: middle;
+    text-align: start;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;

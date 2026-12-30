@@ -2896,6 +2896,7 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+    text-align: start;
     color: var(--ink-2);
     white-space: normal;
   }
@@ -2904,6 +2905,7 @@
     padding: 11px 12px;
     border-block-end: 1px solid var(--border);
     vertical-align: middle;
+    text-align: start;
     color: var(--ink);
     overflow-wrap: anywhere;
   }
@@ -3400,7 +3402,7 @@
     .product-topbar {
       position: sticky;
       inset-block-start: 0;
-      z-index: 35;
+      z-index: 50;
       display: flex;
       align-items: center;
       justify-content: space-between;
