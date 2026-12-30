@@ -1183,8 +1183,41 @@
   }
 
   @keyframes waveAuthDrift {
-    0% { transform: scale(1) translate3d(0, 0, 0); }
-    100% { transform: scale(1.08) translate3d(-1.8%, 1.4%, 0); }
+    0% { transform: scale(1) translate3d(0, 0, 0) rotate(0deg); }
+    50% { transform: scale(1.07) translate3d(-1.6%, 1.2%, 0) rotate(0.4deg); }
+    100% { transform: scale(1.12) translate3d(1.4%, -1.4%, 0) rotate(-0.35deg); }
+  }
+
+  @keyframes waveLiquidSheen {
+    0% { transform: translate3d(-35%, -10%, 0) rotate(-14deg) scale(1); opacity: 0.22; }
+    50% { transform: translate3d(15%, 8%, 0) rotate(-8deg) scale(1.08); opacity: 0.42; }
+    100% { transform: translate3d(42%, -6%, 0) rotate(-16deg) scale(1); opacity: 0.22; }
+  }
+
+  .wave-liquid-sheen {
+    position: absolute;
+    inset: -30%;
+    pointer-events: none;
+    background: linear-gradient(
+      115deg,
+      transparent 30%,
+      rgba(57, 255, 20, 0.08) 46%,
+      rgba(255, 255, 255, 0.09) 52%,
+      transparent 68%
+    );
+    animation: waveLiquidSheen 20s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+    will-change: transform, opacity;
+  }
+
+  .wave-live-orb-d {
+    inline-size: 36vw;
+    block-size: 36vw;
+    max-inline-size: 440px;
+    max-block-size: 440px;
+    inset-block-end: 20%;
+    inset-inline-start: 18%;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.2) 0%, transparent 72%);
+    animation: waveOrbFloatA 24s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate-reverse;
   }
 
   @keyframes waveOrbFloatA {
@@ -1204,7 +1237,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .auth-live-image,
-    .auth-live-orb {
+    .auth-live-orb,
+    .wave-liquid-sheen {
       animation: none !important;
     }
   }
@@ -4654,4 +4688,241 @@
 .legal-toc-chip:hover {
   border-color: var(--accent-border);
   color: var(--ink);
+}
+
+/* ==========================================================================
+   9. Liquid Ease Transitions, KYC Quality Badges, Support Media & Admin Copilot
+   ========================================================================== */
+:root {
+  --ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn,
+.seg-tab,
+.filter-chip,
+.chip,
+.sitem,
+.holding-plate,
+.surface-panel,
+.cert-card,
+.strategy-card-liquid {
+  transition:
+    transform 260ms var(--ease-liquid),
+    background-color 260ms var(--ease-liquid),
+    border-color 260ms var(--ease-liquid),
+    box-shadow 260ms var(--ease-liquid),
+    color 220ms var(--ease-liquid);
+}
+
+.holding-plate:hover,
+.cert-card:hover,
+.strategy-card-liquid:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.strategy-card-liquid {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 88%, var(--bg-subtle));
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.strategy-avatar-chip {
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--accent-border);
+  background: linear-gradient(135deg, rgba(57, 255, 20, 0.18), rgba(16, 185, 129, 0.12));
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.strategy-avatar-chip img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.kyc-quality-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.kyc-quality-badge.good {
+  background-color: var(--success-bg, rgba(22, 163, 74, 0.12));
+  color: var(--success-ink, var(--accent-text));
+  border: 1px solid var(--accent-border);
+}
+
+.kyc-quality-badge.warn {
+  background-color: var(--warning-bg, #fffbeb);
+  color: var(--warning-ink, #92400e);
+  border: 1px solid var(--warning-border, #fde68a);
+}
+
+.kyc-quality-badge.bad {
+  background-color: var(--error-bg, #fef2f2);
+  color: var(--error-ink, #b91c1c);
+  border: 1px solid var(--error-border, #fecaca);
+}
+
+.support-pending-media {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background-color: var(--bg-subtle);
+}
+
+.support-pending-media-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.support-pending-thumb {
+  inline-size: 36px;
+  block-size: 36px;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+}
+
+.support-msg-media-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.support-media-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.support-media-img,
+.support-media-video {
+  max-inline-size: 100%;
+  max-block-size: 220px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: #000;
+  display: block;
+}
+
+.support-media-meta,
+.support-media-fallback {
+  font-size: 0.7rem;
+  color: var(--ink-3);
+}
+
+.admin-copilot-anchor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.admin-copilot-panel {
+  margin-top: 10px;
+  inline-size: min(440px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--accent-border);
+  box-shadow: var(--shadow-overlay);
+  z-index: 30;
+}
+
+.admin-copilot-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-copilot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-copilot-messages {
+  max-block-size: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-inline-end: 4px;
+}
+
+.admin-copilot-msg {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+  background-color: var(--bg-subtle);
+  color: var(--ink);
+}
+
+.admin-copilot-msg.user {
+  align-self: flex-end;
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.admin-copilot-msg.refused {
+  border-color: var(--error-border, #fecaca);
+  background-color: var(--error-bg, #fef2f2);
+  color: var(--error-ink, #b91c1c);
+}
+
+.admin-copilot-confirm {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-copilot-confirm-text {
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+
+.admin-copilot-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

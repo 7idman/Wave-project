@@ -35,6 +35,7 @@ const {
   getAllCryptoWalletConfigs,
 }=require("../services/depositMethods");
 const { logSecurityEvent }=require("../middleware/security");
+const { handleAdminCopilot }=require("../services/adminCopilot");
 const slug=s=>String(s||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,40)||"role";
 const parse=v=>{try{return JSON.parse(v||"{}");}catch{return {};}};
 // Writes a row the user will see in Notifications > Recent Activity. Reuses
@@ -1116,11 +1117,31 @@ router.get("/support/conversations/:id",requirePermission("access_admin"),async(
     [req.params.id]
   );
   if(!conv)return res.status(404).json({error:"Conversation not found"});
-  const messages=await queryAll(
+  const messagesRaw=await queryAll(
     "SELECT id,sender_type,sender_name,body,created_at FROM support_messages WHERE conversation_id=? ORDER BY id ASC LIMIT 250",
     [conv.id]
   );
+  const atts=await queryAll(
+    "SELECT id,message_id,filename,mime_type,media_type,width,height,duration_sec,byte_size FROM support_attachments WHERE conversation_id=? ORDER BY id ASC",
+    [conv.id]
+  );
+  const byMsg=new Map();
+  for(const a of atts){
+    if(!byMsg.has(a.message_id)) byMsg.set(a.message_id,[]);
+    byMsg.get(a.message_id).push({id:a.id,filename:a.filename,mimeType:a.mime_type,mediaType:a.media_type,width:a.width,height:a.height,durationSec:a.duration_sec,byteSize:a.byte_size,url:`/api/support/attachments/${a.id}`});
+  }
+  const messages=messagesRaw.map(m=>({...m,attachments:byMsg.get(m.id)||[]}));
   res.json({conversation:conv,messages});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.post("/assistant",requirePermission("access_admin"),async(req,res)=>{try{
+  const result=await handleAdminCopilot({
+    message:req.body?.message,
+    confirmAction:req.body?.confirmAction,
+    adminUser:req.user,
+  });
+  if(result?.error) return res.status(result.status||400).json(result);
+  res.json(result);
 }catch(err){res.status(500).json({error:err.message});}});
 
 router.post("/support/conversations/:id/messages",requirePermission("access_admin"),async(req,res)=>{try{

@@ -376,6 +376,25 @@ export default function App(){
   const[myCopiers,setMyCopiers]=useState<CopierPortfolio[]>([]);
   const[copierLoading,setCopierLoading]=useState(false);
   const[expandedStrategySignals,setExpandedStrategySignals]=useState<Record<number,boolean>>({});
+  const[strategyFilter,setStrategyFilter]=useState<"all"|"following"|"Conservative"|"Balanced"|"Growth">("all");
+  const[strategySearch,setStrategySearch]=useState("");
+  const toggleStrategyFollow=async(strategyId:number)=>{
+    try{
+      const res=await api.post(`/strategies/${strategyId}/follow`,{});
+      setStrategies(prev=>prev.map(s=>s.id===strategyId?{...s,isFollowing:Boolean(res?.following),socialFollowerCount:Number(res?.socialFollowerCount??s.socialFollowerCount??0)}:s));
+      toast2(res?.following?"Following strategy":"Unfollowed strategy");
+    }catch(e:any){
+      toast2(e.message||"Could not update follow status","⚠",false);
+    }
+  };
+  const toggleStrategyLike=async(strategyId:number)=>{
+    try{
+      const res=await api.post(`/strategies/${strategyId}/like`,{});
+      setStrategies(prev=>prev.map(s=>s.id===strategyId?{...s,isLiked:Boolean(res?.liked),likeCount:Number(res?.likeCount??s.likeCount??0)}:s));
+    }catch(e:any){
+      toast2(e.message||"Could not update like","⚠",false);
+    }
+  };
   const[copierBusyId,setCopierBusyId]=useState<number|null>(null);
   const[copierTransferOpen,setCopierTransferOpen]=useState<{portfolioId:number;strategyName:string;mode:"add"|"withdraw";maxWithdraw:number}|null>(null);
   const[copierTransferAmt,setCopierTransferAmt]=useState("");
@@ -3880,43 +3899,122 @@ export default function App(){
               {copierLoading?<div className="surface-panel"><PanelLoading rows={3} label="Loading copier portfolio"/></div>:<>
                 {strategies.filter(s=>!myCopiers.some(c=>c.strategyId===s.id)).length>0&&(
                   <div className="surface-panel">
-                    <div className="panel-header"><h2 className="panel-title">Available strategies</h2></div>
-                    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:14}}>
-                      {strategies.filter(s=>!myCopiers.some(c=>c.strategyId===s.id)).map(s=>{
+                    <div className="panel-header" style={{flexWrap:"wrap",gap:10}}>
+                      <h2 className="panel-title">Available strategies</h2>
+                      <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}}>
+                        <input
+                          type="search"
+                          className="input"
+                          style={{maxInlineSize:210,paddingBlock:6}}
+                          placeholder="Search strategies…"
+                          aria-label="Search strategies"
+                          value={strategySearch}
+                          onChange={e=>setStrategySearch(e.target.value)}
+                        />
+                        <div className="seg-tabs" role="group" aria-label="Filter strategies">
+                          {(["all","following","Conservative","Balanced","Growth"] as const).map(f=>(
+                            <button
+                              key={f}
+                              type="button"
+                              className={`seg-tab ${strategyFilter===f?"active":""}`}
+                              aria-pressed={strategyFilter===f}
+                              onClick={()=>setStrategyFilter(f)}
+                            >
+                              {f==="all"?"All":f==="following"?"Following":f}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(275px,1fr))",gap:14}}>
+                      {strategies
+                        .filter(s=>!myCopiers.some(c=>c.strategyId===s.id))
+                        .filter(s=>strategyFilter==="all"?true:strategyFilter==="following"?Boolean(s.isFollowing):(s.riskLevel||"Balanced")===strategyFilter)
+                        .filter(s=>{
+                          const q=strategySearch.trim().toLowerCase();
+                          if(!q) return true;
+                          return s.name.toLowerCase().includes(q)||(s.description||"").toLowerCase().includes(q)||(s.assetFocus||"").toLowerCase().includes(q)||(s.traderHandle||"").toLowerCase().includes(q);
+                        })
+                        .map(s=>{
                         const showSignals=Boolean(expandedStrategySignals[s.id]);
+                        const initials=s.name.trim().split(/\s+/).map(w=>w[0]||"").slice(0,2).join("").toUpperCase()||"ST";
+                        const hasTrades=Number(s.tradeCount||0)>0;
                         return (
-                        <div key={s.id} style={{padding:16,border:"1px solid var(--border)",borderRadius:"var(--radius-md)",background:"var(--bg-subtle)",display:"flex",flexDirection:"column",gap:10}}>
-                          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8,flexWrap:"wrap"}}>
-                            <b style={{color:"var(--ink)",fontSize:15}}>{s.name}</b>
-                            <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-                              {s.riskLevel&&<span className="status-pill status-pill-info">{s.riskLevel}</span>}
-                              {s.assetFocus&&<span className="meta-tag">{s.assetFocus}</span>}
+                        <div key={s.id} className="strategy-card-liquid">
+                          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10}}>
+                            <div style={{display:"flex",alignItems:"center",gap:10,minInlineSize:0}}>
+                              <div className="strategy-avatar-chip" aria-hidden="true">
+                                {s.avatarUrl?<img src={s.avatarUrl} alt=""/>:initials}
+                              </div>
+                              <div style={{minInlineSize:0}}>
+                                <b style={{color:"var(--ink)",fontSize:15,display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{s.name}</b>
+                                <div className="text-secondary mono" style={{fontSize:11.5}}>
+                                  {s.traderHandle?`@${s.traderHandle.replace(/^@/,"")}`:`${Number(s.tradeCount||0)} trade${Number(s.tradeCount||0)===1?"":"s"} logged`}
+                                </div>
+                              </div>
                             </div>
+                            <div style={{display:"flex",gap:6,flexWrap:"wrap",justifyContent:"flex-end"}}>
+                              {s.riskLevel&&<span className="status-pill status-pill-info">{s.riskLevel}</span>}
+                            </div>
+                          </div>
+                          <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+                            {s.assetFocus&&<span className="meta-tag">{s.assetFocus}</span>}
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${s.isFollowing?"btn-dark":"btn-secondary"}`}
+                              aria-pressed={Boolean(s.isFollowing)}
+                              onClick={()=>void toggleStrategyFollow(s.id)}
+                            >
+                              <ObservatoryIcons.UserPlus size={12} aria-hidden="true"/>
+                              <span>{s.isFollowing?"Following":"Follow"} · {Number(s.socialFollowerCount||0)}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${s.isLiked?"btn-dark":"btn-secondary"}`}
+                              aria-pressed={Boolean(s.isLiked)}
+                              aria-label={s.isLiked?`Unlike ${s.name}`:`Like ${s.name}`}
+                              onClick={()=>void toggleStrategyLike(s.id)}
+                            >
+                              <ObservatoryIcons.Star size={12} aria-hidden="true" fill={s.isLiked?"currentColor":"none"}/>
+                              <span>{Number(s.likeCount||0)}</span>
+                            </button>
                           </div>
                           <p className="text-secondary" style={{fontSize:13,lineHeight:1.5,flex:1}}>{s.description}</p>
                           <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8,padding:"10px 12px",borderRadius:"var(--radius-sm)",border:"1px solid var(--border)",backgroundColor:"var(--surface)"}}>
                             <div>
                               <div className="kpi-label">30d ROI</div>
-                              <div className={`mono ${typeof s.roi30d==="number"?(s.roi30d>=0?"positive":"negative"):""}`} style={{fontSize:13.5,fontWeight:700}}>
-                                {typeof s.roi30d==="number"?`${s.roi30d>=0?"+":""}${s.roi30d.toFixed(1)}%`:"--"}
+                              <div className={`mono ${hasTrades&&typeof s.roi30d==="number"?(s.roi30d>=0?"positive":"negative"):""}`} style={{fontSize:13.5,fontWeight:700}}>
+                                {hasTrades&&typeof s.roi30d==="number"?`${s.roi30d>=0?"+":""}${s.roi30d.toFixed(1)}%`:"New"}
                               </div>
                             </div>
                             <div>
                               <div className="kpi-label">Win Rate</div>
                               <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>
-                                {typeof s.winRate==="number"?`${s.winRate.toFixed(0)}%`:"--"}
+                                {hasTrades&&typeof s.winRate==="number"?`${s.winRate.toFixed(0)}%`:"--"}
                               </div>
                             </div>
                             <div>
-                              <div className="kpi-label">Followers</div>
+                              <div className="kpi-label">Copiers</div>
                               <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>
-                                {typeof s.followerCount==="number"?s.followerCount.toLocaleString():"--"}
+                                {typeof s.followerCount==="number"?s.followerCount.toLocaleString():"0"}
                               </div>
                             </div>
                             <div>
                               <div className="kpi-label">Total AUM</div>
                               <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>
-                                {typeof s.totalAumUsd==="number"?compactCur(s.totalAumUsd):"--"}
+                                {typeof s.totalAumUsd==="number"?compactCur(s.totalAumUsd):"$0"}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="kpi-label">Max Drawdown</div>
+                              <div className="mono" style={{fontSize:13,fontWeight:600,color:"var(--ink-2)"}}>
+                                {hasTrades&&typeof s.maxDrawdownPct==="number"?`-${s.maxDrawdownPct.toFixed(1)}%`:"--"}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="kpi-label">Logged Trades</div>
+                              <div className="mono" style={{fontSize:13,fontWeight:600,color:"var(--ink-2)"}}>
+                                {Number(s.tradeCount||0).toLocaleString()}
                               </div>
                             </div>
                           </div>

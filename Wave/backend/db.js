@@ -367,6 +367,32 @@ async function initSchema() {
       target_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
       created_at     TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
+    `CREATE TABLE IF NOT EXISTS strategy_follows (
+      strategy_id INTEGER NOT NULL REFERENCES strategies(id) ON DELETE CASCADE,
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (strategy_id, user_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS strategy_likes (
+      strategy_id INTEGER NOT NULL REFERENCES strategies(id) ON DELETE CASCADE,
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (strategy_id, user_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS support_attachments (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      message_id      INTEGER NOT NULL REFERENCES support_messages(id) ON DELETE CASCADE,
+      conversation_id INTEGER NOT NULL REFERENCES support_conversations(id) ON DELETE CASCADE,
+      filename        TEXT    NOT NULL,
+      mime_type       TEXT    NOT NULL,
+      media_type      TEXT    NOT NULL CHECK(media_type IN ('image','video')),
+      width           INTEGER,
+      height          INTEGER,
+      duration_sec    REAL,
+      byte_size       INTEGER NOT NULL,
+      data_base64     TEXT    NOT NULL,
+      created_at      TEXT    NOT NULL DEFAULT (datetime('now'))
+    )`,
     `CREATE TABLE IF NOT EXISTS user_dismissed_updates (
       user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       update_id  INTEGER NOT NULL REFERENCES site_updates(id) ON DELETE CASCADE,
@@ -895,9 +921,14 @@ async function initSchema() {
     ["kyc_submissions", "liveness_metadata", "ALTER TABLE kyc_submissions ADD COLUMN liveness_metadata TEXT"],
     ["kyc_submissions", "liveness_proof_enc", "ALTER TABLE kyc_submissions ADD COLUMN liveness_proof_enc TEXT"],
     ["site_updates", "target_user_id", "ALTER TABLE site_updates ADD COLUMN target_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE"],
+    ["strategies", "avatar_url", "ALTER TABLE strategies ADD COLUMN avatar_url TEXT"],
+    ["strategies", "trader_handle", "ALTER TABLE strategies ADD COLUMN trader_handle TEXT"],
   ];
 
   const indexMigrations = [
+    "CREATE INDEX IF NOT EXISTS idx_strategy_follows_user ON strategy_follows(user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_strategy_likes_user ON strategy_likes(user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_support_attachments_msg ON support_attachments(message_id)",
     "CREATE INDEX IF NOT EXISTS idx_site_updates_target_created ON site_updates(target_user_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_http_sessions_expires ON http_sessions(expires_at)",
     "CREATE INDEX IF NOT EXISTS idx_stock_refresh_jobs_status_claimed ON stock_refresh_jobs(status, claimed_at, id)",

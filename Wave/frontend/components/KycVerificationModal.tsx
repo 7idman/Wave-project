@@ -41,12 +41,132 @@ export interface KycStatusSummary {
   } | null;
 }
 
+interface PhotoQuality {
+  status: "good" | "warn" | "bad";
+  width: number;
+  height: number;
+  brightness: number;
+  sharpness: number;
+  message: string;
+}
+
 interface CapturedDoc {
   role: KycDocRole;
   filename: string;
   mimeType: string;
   dataUrl: string;
   capturedVia: "upload" | "camera";
+  quality?: PhotoQuality;
+}
+
+function validatePostalCode(code: string, country: string): { ok: boolean; hint?: string } {
+  const c = code.trim();
+  if (!c) return { ok: false, hint: "Enter your postal or ZIP code." };
+  const n = country.trim().toLowerCase();
+  if (n === "us" || n === "usa" || n === "united states" || n === "united states of america") {
+    return /^\d{5}(-\d{4})?$/.test(c) ? { ok: true } : { ok: false, hint: "Use 5 digits (or 12345-6789) for US ZIP." };
+  }
+  if (n === "uk" || n === "united kingdom" || n === "gb") {
+    return /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(c) ? { ok: true } : { ok: false, hint: "Enter a valid UK postcode (e.g. SW1A 1AA)." };
+  }
+  if (n === "ca" || n === "canada") {
+    return /^[A-Z]\d[A-Z]\s*\d[A-Z]\d$/i.test(c) ? { ok: true } : { ok: false, hint: "Enter a valid Canadian postal code (e.g. M5V 3L9)." };
+  }
+  if (n === "ng" || n === "nigeria") {
+    return /^\d{6}$/.test(c) ? { ok: true } : { ok: false, hint: "Enter a 6-digit Nigerian postal code." };
+  }
+  return c.length >= 3 && c.length <= 12 ? { ok: true } : { ok: false, hint: "Use 3 to 12 letters or digits." };
+}
+
+function validateDocumentNumber(docType: KycDocType, num: string): { ok: boolean; hint?: string } {
+  const clean = num.replace(/[\s-]/g, "");
+  if (!clean) return { ok: false, hint: "Enter your document number." };
+  if (docType === "international_passport") {
+    return /^[A-Za-z0-9]{6,12}$/.test(clean) ? { ok: true } : { ok: false, hint: "Passports are usually 6 to 12 letters/numbers." };
+  }
+  if (docType === "ssn_card") {
+    return isLikelyValidUsSsn(clean) ? { ok: true } : { ok: false, hint: "Enter a valid 9-digit SSN (cannot start with 000, 666, or 9)." };
+  }
+  return /^[A-Za-z0-9]{5,20}$/.test(clean) ? { ok: true } : { ok: false, hint: "Use 5 to 20 letters or digits." };
+}
+
+function isLikelyValidUsSsn(raw: string): boolean {
+  const digits = raw.replace(/\D/g, "");
+  if (!/^\d{9}$/.test(digits)) return false;
+  const area = digits.slice(0, 3);
+  const group = digits.slice(3, 5);
+  const serial = digits.slice(5);
+  if (area === "000" || area === "666" || area.startsWith("9")) return false;
+  if (group === "00" || serial === "0000") return false;
+  if (/^(\d)\1{8}$/.test(digits)) return false;
+  return true;
+}
+
+async function analyzeImageQuality(dataUrl: string, role: KycDocRole): Promise<PhotoQuality | undefined> {
+  if (!dataUrl.startsWith("data:image/")) return undefined;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("decode failed"));
+      el.src = dataUrl;
+    });
+    const width = img.naturalWidth || img.width;
+    const height = img.naturalHeight || img.height;
+    if (!width || !height) return undefined;
+
+    const minW = role === "selfie" ? 360 : 480;
+    const minH = role === "selfie" ? 360 : 300;
+    const canvas = document.createElement("canvas");
+    const sampleW = 160;
+    const sampleH = Math.max(60, Math.round((height / width) * sampleW));
+    canvas.width = sampleW;
+    canvas.height = sampleH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return undefined;
+    ctx.drawImage(img, 0, 0, sampleW, sampleH);
+    const pixels = ctx.getImageData(0, 0, sampleW, sampleH).data;
+    const gray = new Float32Array(sampleW * sampleH);
+    let lumaSum = 0;
+    for (let i = 0; i < sampleW * sampleH; i++) {
+      const g = 0.299 * pixels[i * 4] + 0.587 * pixels[i * 4 + 1] + 0.114 * pixels[i * 4 + 2];
+      gray[i] = g;
+      lumaSum += g;
+    }
+    const brightness = Math.round(lumaSum / (sampleW * sampleH));
+
+    // Simple Laplacian variance sharpness proxy
+    let lapSum = 0;
+    let lapSq = 0;
+    let count = 0;
+    for (let y = 1; y < sampleH - 1; y++) {
+      for (let x = 1; x < sampleW - 1; x++) {
+        const idx = y * sampleW + x;
+        const lap = -4 * gray[idx] + gray[idx - 1] + gray[idx + 1] + gray[idx - sampleW] + gray[idx + sampleW];
+        lapSum += lap;
+        lapSq += lap * lap;
+        count++;
+      }
+    }
+    const mean = count ? lapSum / count : 0;
+    const sharpness = count ? Math.round(Math.sqrt(Math.max(0, lapSq / count - mean * mean))) : 0;
+
+    if (width < minW || height < minH) {
+      return { status: "bad", width, height, brightness, sharpness, message: `Too small (${width}x${height}px) - use a clearer photo` };
+    }
+    if (brightness < 42) {
+      return { status: "warn", width, height, brightness, sharpness, message: `Too dark (${width}x${height}px) - improve lighting` };
+    }
+    if (brightness > 232) {
+      return { status: "warn", width, height, brightness, sharpness, message: `Glare detected (${width}x${height}px) - reduce backlight` };
+    }
+    if (sharpness < 14) {
+      return { status: "warn", width, height, brightness, sharpness, message: `Looks blurry (${width}x${height}px) - hold steady closer` };
+    }
+    return { status: "good", width, height, brightness, sharpness, message: `Clear quality · ${width}x${height}px` };
+  } catch {
+    return undefined;
+  }
 }
 
 interface KycVerificationModalProps {
@@ -252,7 +372,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
     );
   };
 
-  const captureFromCamera = () => {
+  const captureFromCamera = async () => {
     const video = videoRef.current;
     if (!video || !cameraTarget) return;
     const width = video.videoWidth || 960;
@@ -264,6 +384,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, width, height);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+    const quality = await analyzeImageQuality(dataUrl, cameraTarget);
     setDocs((prev) => ({
       ...prev,
       [cameraTarget]: {
@@ -272,6 +393,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
         mimeType: "image/jpeg",
         dataUrl,
         capturedVia: "camera",
+        quality,
       },
     }));
     if (cameraTarget === "selfie") {
@@ -288,8 +410,13 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
       setFormErr("File is too large. Please select an image or PDF under 12MB.");
       return;
     }
+    if (file.size > 0 && file.size < 8 * 1024) {
+      setFormErr("File is too small to be a readable photo or document. Please pick a higher-quality file.");
+      return;
+    }
     try {
       const { dataUrl, mimeType } = await fileToNormalizedDataUrl(file);
+      const quality = mimeType === "application/pdf" ? undefined : await analyzeImageQuality(dataUrl, role);
       setDocs((prev) => {
         const next: Partial<Record<KycDocRole, CapturedDoc>> = {
           ...prev,
@@ -299,6 +426,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
             mimeType,
             dataUrl,
             capturedVia: "upload",
+            quality,
           },
         };
         if (role === "selfie") delete next.liveness_proof;
@@ -307,39 +435,63 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
       if (role === "selfie") {
         setLivenessMetadata(null);
       }
+      if (quality?.status === "bad") {
+        setFormErr(quality.message);
+      }
     } catch (err: any) {
       setFormErr(err?.message || "Could not process selected file.");
     }
   };
 
   const validateStep1 = (): string | null => {
-    if (!fullLegalName.trim() || !dateOfBirth || !nationality.trim() || !countryOfResidence.trim()) {
-      return "Complete your full legal name, date of birth, nationality, and country of residence.";
+    const nameParts = fullLegalName.trim().split(/\s+/).filter(Boolean);
+    if (nameParts.length < 2 || !/^[A-Za-zÀ-ÿ.' -]+$/.test(fullLegalName.trim())) {
+      return "Enter your full first and last legal name as shown on your government ID.";
     }
-    if (!residentialAddress.trim() || !city.trim() || !postalCode.trim()) {
-      return "Complete your street address, city, and postal code.";
+    if (!dateOfBirth || !nationality.trim() || !countryOfResidence.trim()) {
+      return "Complete your date of birth, nationality, and country of residence.";
+    }
+    if (residentialAddress.trim().length < 6) {
+      return "Enter a complete street address (include building or apartment number).";
+    }
+    if (city.trim().length < 2) {
+      return "Enter a valid city name.";
+    }
+    const zipCheck = validatePostalCode(postalCode, countryOfResidence);
+    if (!zipCheck.ok) {
+      return zipCheck.hint || "Enter a valid postal or ZIP code.";
     }
     const dob = new Date(dateOfBirth).getTime();
-    if (!Number.isFinite(dob) || (Date.now() - dob) / (1000 * 60 * 60 * 24 * 365.25) < 18) {
-      return "You must be at least 18 years old to verify an account on Wave.";
+    const ageYears = (Date.now() - dob) / (1000 * 60 * 60 * 24 * 365.25);
+    if (!Number.isFinite(dob) || ageYears < 18 || ageYears > 120) {
+      return "Enter a valid date of birth. You must be at least 18 years old.";
     }
     return null;
   };
 
   const validateStep2 = (): string | null => {
-    if (!documentNumber.trim() || documentNumber.trim().length < 4) {
-      return "Enter a valid government ID number.";
+    const docCheck = validateDocumentNumber(documentType, documentNumber);
+    if (!docCheck.ok) {
+      return docCheck.hint || "Enter a valid government ID number.";
+    }
+    if (documentExpiryDate) {
+      const exp = new Date(documentExpiryDate).getTime();
+      if (Number.isFinite(exp) && exp < Date.now() - 86_400_000) {
+        return "This ID document appears expired. Please use a valid, unexpired ID.";
+      }
     }
     const cleanedTax = taxId.replace(/[\s-]/g, "");
     if (requiresUsSsn) {
-      if (!/^\d{9}$/.test(cleanedTax)) {
-        return "A valid 9-digit Social Security Number (SSN) is required for US verification.";
+      if (!isLikelyValidUsSsn(cleanedTax)) {
+        return "Enter a valid 9-digit US Social Security Number (cannot start with 000, 666, or 9).";
       }
     } else if (cleanedTax.length < 4) {
       return "Enter your National ID / NIN / Tax Identification Number.";
     }
     if (!docs.id_front) return "Upload or capture the front image of your government ID.";
+    if (docs.id_front.quality?.status === "bad") return `ID Front issue: ${docs.id_front.quality.message}`;
     if (needsBack && !docs.id_back) return `Upload or capture the back image of your ${currentDocMeta.label}.`;
+    if (needsBack && docs.id_back?.quality?.status === "bad") return `ID Back issue: ${docs.id_back.quality.message}`;
     if (!docs.address_proof) return "Upload your proof of residential address (utility bill or bank statement).";
     return null;
   };
@@ -453,6 +605,16 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
         {doc && !isPdf && (
           <div className="kyc-doc-preview">
             <img src={doc.dataUrl} alt={label} />
+            {doc.quality && (
+              <div className={`kyc-quality-badge ${doc.quality.status}`}>
+                {doc.quality.status === "good" ? (
+                  <ObservatoryIcons.CheckCircle2 size={12} aria-hidden="true" />
+                ) : (
+                  <ObservatoryIcons.AlertTriangle size={12} aria-hidden="true" />
+                )}
+                <span>{doc.quality.message}</span>
+              </div>
+            )}
           </div>
         )}
         {doc && isPdf && (

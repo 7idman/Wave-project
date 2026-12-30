@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import { Modal } from "../components/PlatformPrimitives";
 import { PanelLoading } from "../components/PlatformFeedback";
+import { AdminCopilot } from "../components/AdminCopilot";
+import { SupportMediaAttachment, type SupportAttachmentMeta } from "../components/SupportMediaAttachment";
 import type { CryptoWalletChannel, PoolAddressSlot, User } from "../types";
 
 type Tab="requests"|"kyc"|"cards"|"support"|"guide"|"members"|"roles"|"violations"|"updates"|"search"|"strategies"|"managed"|"promotions"|"security"|"activity";
@@ -52,7 +54,7 @@ type SupportConvRow={
   status:string;category?:string;escalation_reason?:string|null;assigned_admin_email?:string|null;
   escalated_at?:string|null;last_message_at:string;message_count?:number;
 };
-type SupportMsgRow={id:number;sender_type:string;sender_name?:string|null;body:string;created_at:string};
+type SupportMsgRow={id:number;sender_type:string;sender_name?:string|null;body:string;created_at:string;attachments?:SupportAttachmentMeta[]};
 type Role={role_key:string;name:string;permissions:Record<string,boolean>;is_owner?:number};
 type Member={id:number;email:string;name:string;avatar_url?:string;role:string;account_status:string;created_at:string};
 type Violation={id:number;email:string;name:string;reason:string;severity:string;account_status:string};
@@ -713,6 +715,14 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           {syncing?"Syncing…":lastSynced?`Live · updated ${lastSynced.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}`:"Live"}
         </div>
       </div>
+      <AdminCopilot
+        notify={notify}
+        onRefreshDomain={(domain)=>{
+          refreshAdminData({showLoading:false,showError:false});
+          if(domain==="strategies") refreshStrategies();
+          if(domain==="managed") refreshManaged();
+        }}
+      />
     </div>
 
     <div className="admin-banner"><span><b>{pendingCount}</b> pending request(s) · <b>{metrics?.pendingKycCount||0}</b> KYC awaiting review · <b>{metrics?.escalatedSupportCount||0}</b> escalated support ticket(s).</span></div>
@@ -1095,6 +1105,13 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
                 <div key={m.id} className={`support-msg ${m.sender_type}`}>
                   <div className="support-msg-sender">{m.sender_name||m.sender_type.toUpperCase()} · {new Date(m.created_at).toLocaleTimeString()}</div>
                   <div className="support-msg-body">{m.body}</div>
+                  {Array.isArray(m.attachments)&&m.attachments.length>0&&(
+                    <div className="support-msg-media-list">
+                      {m.attachments.map(att=>(
+                        <SupportMediaAttachment key={att.id} attachment={att}/>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

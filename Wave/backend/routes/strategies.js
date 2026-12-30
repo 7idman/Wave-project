@@ -21,6 +21,9 @@ function computeStrategyMetrics(tradesAsc, priceMap) {
   const positions = new Map();
   let evaluatedOutcomes = 0;
   let wins = 0;
+  let peakEquity = 0;
+  let realizedEquity = 0;
+  let maxDrawdownPct = 0;
 
   const thirtyDaysCutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
   let recentInvested = 0;
@@ -48,6 +51,13 @@ function computeStrategyMetrics(tradesAsc, priceMap) {
     } else if (t.side === "sell") {
       if (pos.qty > 0) {
         const avgEntry = pos.cost / pos.qty;
+        const pnl = (price - avgEntry) * Math.min(qty, pos.qty);
+        realizedEquity += pnl;
+        if (realizedEquity > peakEquity) peakEquity = realizedEquity;
+        if (peakEquity > 0) {
+          const dd = ((peakEquity - realizedEquity) / peakEquity) * 100;
+          if (dd > maxDrawdownPct) maxDrawdownPct = dd;
+        }
         evaluatedOutcomes += 1;
         if (price > avgEntry) wins += 1;
         const closedQty = Math.min(qty, pos.qty);
@@ -81,20 +91,21 @@ function computeStrategyMetrics(tradesAsc, priceMap) {
     ? Number((((recentRealizedOrMarked - recentInvested) / recentInvested) * 100).toFixed(2))
     : 0;
 
-  return { winRate, roi30d };
+  return { winRate, roi30d, maxDrawdownPct: Number(maxDrawdownPct.toFixed(2)) };
 }
 
 router.get("/", async (req, res) => {
   try {
+    const userId = req.user?.id || null;
     const strategies = await queryAll(
-      "SELECT id, name, description, fee, status, risk_level, asset_focus FROM strategies WHERE status = 'active' ORDER BY id"
+      "SELECT id, name, description, fee, status, risk_level, asset_focus, avatar_url, trader_handle FROM strategies WHERE status = 'active' ORDER BY id"
     );
     if (!strategies.length) return res.json({ strategies: [] });
 
     const strategyIds = strategies.map(s => s.id);
     const placeholders = strategyIds.map(() => "?").join(",");
 
-    const [followerRows, holdingsRows, tradeRows, priceRows] = await Promise.all([
+    const [followerRows, holdingsRows, tradeRows, priceRows, socialFollowRows, likeRows, myFollows, myLikes] = await Promise.all([
       queryAll(
         `SELECT strategy_id,
                 COUNT(*) AS follower_count,
@@ -122,6 +133,20 @@ router.get("/", async (req, res) => {
         strategyIds
       ),
       queryAll("SELECT symbol, price FROM price_cache"),
+      queryAll(
+        `SELECT strategy_id, COUNT(*) AS cnt FROM strategy_follows WHERE strategy_id IN (${placeholders}) GROUP BY strategy_id`,
+        strategyIds
+      ),
+      queryAll(
+        `SELECT strategy_id, COUNT(*) AS cnt FROM strategy_likes WHERE strategy_id IN (${placeholders}) GROUP BY strategy_id`,
+        strategyIds
+      ),
+      userId
+        ? queryAll(`SELECT strategy_id FROM strategy_follows WHERE user_id = ? AND strategy_id IN (${placeholders})`, [userId, ...strategyIds])
+        : Promise.resolve([]),
+      userId
+        ? queryAll(`SELECT strategy_id FROM strategy_likes WHERE user_id = ? AND strategy_id IN (${placeholders})`, [userId, ...strategyIds])
+        : Promise.resolve([]),
     ]);
 
     const priceMap = {};
@@ -129,6 +154,10 @@ router.get("/", async (req, res) => {
 
     const followersByStrategy = new Map(followerRows.map(r => [r.strategy_id, r]));
     const holdingsByStrategy = new Map(holdingsRows.map(r => [r.strategy_id, Number(r.holdings_usd || 0)]));
+    const socialByStrategy = new Map(socialFollowRows.map(r => [r.strategy_id, Number(r.cnt || 0)]));
+    const likesByStrategy = new Map(likeRows.map(r => [r.strategy_id, Number(r.cnt || 0)]));
+    const myFollowSet = new Set(myFollows.map(r => r.strategy_id));
+    const myLikeSet = new Set(myLikes.map(r => r.strategy_id));
     const tradesByStrategy = new Map();
     for (const t of tradeRows) {
       if (!tradesByStrategy.has(t.strategy_id)) tradesByStrategy.set(t.strategy_id, []);
@@ -142,7 +171,7 @@ router.get("/", async (req, res) => {
       const totalAumUsd = Number((copierCashUsd + copierHoldingsUsd).toFixed(2));
 
       const sTrades = tradesByStrategy.get(s.id) || [];
-      const { winRate, roi30d } = computeStrategyMetrics(sTrades, priceMap);
+      const { winRate, roi30d, maxDrawdownPct } = computeStrategyMetrics(sTrades, priceMap);
       const recentTrades = sTrades.slice(-5).reverse().map(t => ({
         id: t.id,
         symbol: t.symbol,
@@ -160,16 +189,75 @@ router.get("/", async (req, res) => {
         status: s.status,
         riskLevel: s.risk_level || "Balanced",
         assetFocus: s.asset_focus || "Crypto & U.S. Equities",
+        avatarUrl: s.avatar_url || null,
+        traderHandle: s.trader_handle || null,
         followerCount: Number(f?.follower_count || 0),
+        socialFollowerCount: socialByStrategy.get(s.id) || 0,
+        likeCount: likesByStrategy.get(s.id) || 0,
+        isFollowing: myFollowSet.has(s.id),
+        isLiked: myLikeSet.has(s.id),
         tradeCount: sTrades.length,
         winRate,
         roi30d,
+        maxDrawdownPct,
         totalAumUsd,
         recentTrades,
       };
     });
 
     res.json({ strategies: enriched });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post("/:id/follow", async (req, res) => {
+  try {
+    const strategyId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(strategyId) || strategyId <= 0) return res.status(400).json({ error: "Invalid strategy id" });
+    const exists = await queryOne("SELECT id FROM strategies WHERE id = ?", [strategyId]);
+    if (!exists) return res.status(404).json({ error: "Strategy not found" });
+
+    const existing = await queryOne(
+      "SELECT strategy_id FROM strategy_follows WHERE strategy_id = ? AND user_id = ?",
+      [strategyId, req.user.id]
+    );
+    let following;
+    if (existing) {
+      await execute("DELETE FROM strategy_follows WHERE strategy_id = ? AND user_id = ?", [strategyId, req.user.id]);
+      following = false;
+    } else {
+      await execute("INSERT INTO strategy_follows (strategy_id, user_id) VALUES (?, ?)", [strategyId, req.user.id]);
+      following = true;
+    }
+    const countRow = await queryOne("SELECT COUNT(*) AS c FROM strategy_follows WHERE strategy_id = ?", [strategyId]);
+    res.json({ following, socialFollowerCount: Number(countRow?.c || 0) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post("/:id/like", async (req, res) => {
+  try {
+    const strategyId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(strategyId) || strategyId <= 0) return res.status(400).json({ error: "Invalid strategy id" });
+    const exists = await queryOne("SELECT id FROM strategies WHERE id = ?", [strategyId]);
+    if (!exists) return res.status(404).json({ error: "Strategy not found" });
+
+    const existing = await queryOne(
+      "SELECT strategy_id FROM strategy_likes WHERE strategy_id = ? AND user_id = ?",
+      [strategyId, req.user.id]
+    );
+    let liked;
+    if (existing) {
+      await execute("DELETE FROM strategy_likes WHERE strategy_id = ? AND user_id = ?", [strategyId, req.user.id]);
+      liked = false;
+    } else {
+      await execute("INSERT INTO strategy_likes (strategy_id, user_id) VALUES (?, ?)", [strategyId, req.user.id]);
+      liked = true;
+    }
+    const countRow = await queryOne("SELECT COUNT(*) AS c FROM strategy_likes WHERE strategy_id = ?", [strategyId]);
+    res.json({ liked, likeCount: Number(countRow?.c || 0) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

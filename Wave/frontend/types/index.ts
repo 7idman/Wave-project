@@ -35,9 +35,16 @@ export interface Strategy {
   status: string;
   riskLevel?: string;
   assetFocus?: string;
+  avatarUrl?: string | null;
+  traderHandle?: string | null;
   roi30d?: number | null;
   winRate?: number | null;
+  maxDrawdownPct?: number | null;
   followerCount?: number | null;
+  socialFollowerCount?: number | null;
+  likeCount?: number | null;
+  isFollowing?: boolean;
+  isLiked?: boolean;
   tradeCount?: number | null;
   totalAumUsd?: number | null;
   recentTrades?: Array<{

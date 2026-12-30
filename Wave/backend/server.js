@@ -137,6 +137,7 @@ app.use(cors({
 // Keep a tighter global JSON limit while giving encrypted multi-doc KYC uploads
 // headroom for 5 high-res camera photos/PDFs after base64 expansion.
 app.use("/api/kyc", express.json({ limit: "60mb" }));
+app.use("/api/support", express.json({ limit: "30mb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use(require("cookie-parser")());
 
