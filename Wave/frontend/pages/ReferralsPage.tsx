@@ -26,7 +26,7 @@ export function ReferralsPage({
     <div className="workspace-content-frame workspace-referrals-page">
       <div className="grid-2-col">
         <div className="service-intro-band">
-          <span className="meta-tag">Referral Program · Active</span>
+          <span className="meta-tag">Invite Friends</span>
 
           <h2
             style={{
@@ -42,8 +42,8 @@ export function ReferralsPage({
           </h2>
 
           <p className="text-secondary" style={{ fontSize: 14, lineHeight: 1.6 }}>
-            Share your invitation code below. When a referred member registers and settles at least $
-            {referralData?.depositThreshold ?? 100} in deposits, both accounts receive a cash credit immediately.
+            Share your code below. When a friend signs up and deposits at least $
+            {referralData?.depositThreshold ?? 100}, you both get a cash bonus right away.
           </p>
 
           {referralLoading ? (
@@ -72,17 +72,17 @@ export function ReferralsPage({
                 className="btn btn-secondary btn-full"
                 onClick={() => {
                   navigator.clipboard?.writeText(`${window.location.origin}/signup?ref=${referralData.code}`);
-                  notify("Shareable invitation link copied");
+                  notify("Invite link copied");
                 }}
               >
                 <ObservatoryIcons.ExternalLink size={14} aria-hidden="true" />
-                <span>Copy Invitation Link</span>
+                <span>Copy Invite Link</span>
               </button>
 
               <div className="referral-stats-row">
                 <div>
                   <div className="text-secondary" style={{ fontSize: 12 }}>
-                    Members Referred
+                    Friends Joined
                   </div>
                   <div className="mono" style={{ fontSize: "clamp(1.15rem, 4vw, 1.375rem)", fontWeight: 700, color: "var(--ink)" }}>
                     {referralData.referrals.length}
@@ -108,7 +108,7 @@ export function ReferralsPage({
         {/* Invited Ledger */}
         <div className="surface-panel-flush">
           <div className="panel-header">
-            <h2 className="panel-title">Invitation Status</h2>
+            <h2 className="panel-title">Your Invites</h2>
             <span className="meta-tag">{referralData?.referrals.length ?? 0} Invited</span>
           </div>
 
@@ -116,17 +116,17 @@ export function ReferralsPage({
             <div style={{ padding: 20 }}>
               <EmptyState
                 compact
-                title="No referred members yet"
-                description="Share your referral code or invitation link with a colleague or friend to earn dual credits."
+                title="No invites yet"
+                description="Share your code or invite link with a friend to both earn a bonus."
               />
             </div>
           ) : (
-            <div className="table-wrapper" tabIndex={0} role="region" aria-label="Referred members">
+            <div className="table-wrapper" tabIndex={0} role="region" aria-label="Invited friends">
               <table className="wave-table wave-table-responsive">
-                <caption>Referred members ledger</caption>
+                <caption>Invited friends</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Member</th>
+                    <th scope="col">Friend</th>
                     <th scope="col">Joined</th>
                     <th scope="col">Status</th>
                   </tr>
@@ -134,7 +134,7 @@ export function ReferralsPage({
                 <tbody>
                   {referralData.referrals.map((r) => (
                     <tr key={r.id}>
-                      <th scope="row" data-label="Member" style={{ fontWeight: 600 }}>
+                      <th scope="row" data-label="Friend" style={{ fontWeight: 600 }}>
                         {r.name}
                       </th>
                       <td data-label="Joined" className="text-secondary mono" style={{ fontSize: 12 }}>

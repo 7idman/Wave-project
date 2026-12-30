@@ -71,8 +71,8 @@ const keyToBytes=(key:string)=>{const pad="=".repeat((4-key.length%4)%4);const r
 
 
 const getSystemTheme=():"Light"|"Dark"=>{
-  if(typeof window==="undefined"||!window.matchMedia) return "Dark";
-  return window.matchMedia("(prefers-color-scheme: light)").matches&&!window.matchMedia("(prefers-color-scheme: dark)").matches?"Light":"Dark";
+  if(typeof window==="undefined"||!window.matchMedia) return "Light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches?"Dark":"Light";
 };
 /* ════════════════ APP ════════════════ */
 export default function App(){
@@ -124,7 +124,7 @@ export default function App(){
         telegramUsername:u.telegramUsername||null,
       });
       setKycStatus({
-        phone:u.phoneVerified||u.phone?"verified":"pending",
+        phone:u.phoneVerified?"verified":"pending",
         id:u.kycStatus==="verified"||u.kycIdStatus==="approved"||u.kycIdStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycIdStatus||"pending",
         address:u.kycStatus==="verified"||u.kycAddrStatus==="approved"||u.kycAddrStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycAddrStatus||"pending",
       });
@@ -398,9 +398,9 @@ export default function App(){
   const[appSettings,setAppSettings]=useState<AppSettings>(()=>{
     try{
       const saved=localStorage.getItem("wave_prefs");
-      if(saved) return {...{notifications:true,currency:"USD",theme:"Dark",language:"English"},...JSON.parse(saved)};
+      if(saved) return {...{notifications:true,currency:"USD",theme:"Light",language:"English"},...JSON.parse(saved)};
     }catch{}
-    return {notifications:true,currency:"USD",theme:"Dark",language:"English"};
+    return {notifications:true,currency:"USD",theme:"Light",language:"English"};
   });
   const resolvedTheme=appSettings.theme==="System"?systemTheme:appSettings.theme==="Light"?"Light":"Dark";
   const workspaceMainRef=useRef<HTMLElement>(null);
@@ -947,7 +947,7 @@ export default function App(){
 
   /* Auth */
   const oauthNotReady=(provider:string)=>{
-  toast2(`${provider} sign-in isn't connected yet — this will work automatically once ${provider} OAuth is configured on the backend.`,"⚠",false);
+  toast2(`${provider} sign-in isn't available right now. Please continue with Email or Telegram.`,"⚠",false);
 };
   const[loginTurnstileRequired,setLoginTurnstileRequired]=useState(false);
   const[loginTurnstileToken,setLoginTurnstileToken]=useState("");
@@ -996,7 +996,7 @@ export default function App(){
         telegramUsername:u.telegramUsername||null,
       });
       setKycStatus({
-        phone:u.phoneVerified||u.phone?"verified":"pending",
+        phone:u.phoneVerified?"verified":"pending",
         id:u.kycStatus==="verified"||u.kycIdStatus==="approved"||u.kycIdStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycIdStatus||"pending",
         address:u.kycStatus==="verified"||u.kycAddrStatus==="approved"||u.kycAddrStatus==="verified"?"verified":u.kycStatus==="pending_review"?"review":u.kycAddrStatus||"pending",
       });
@@ -1758,7 +1758,9 @@ export default function App(){
   if(activeType==="deposit"&&depositMethod==="card"){
     if(!cardholderName.trim())return toast2("Enter the cardholder name","⚠",false);
     if(cardNumber.replace(/\D/g,"").length<13)return toast2("Enter a valid card number","⚠",false);
-    if(!/^\d{2}\/\d{2,4}$/.test(cardExpiry.trim()))return toast2("Enter card expiry as MM/YY","⚠",false);
+    const expMatch=cardExpiry.trim().match(/^(\d{2})\/(\d{2}|\d{4})$/);
+    const expMonth=expMatch?Number(expMatch[1]):0;
+    if(!expMatch||expMonth<1||expMonth>12)return toast2("Enter a valid card expiry (MM/YY)","⚠",false);
     if(!/^\d{3,4}$/.test(cardCvv.trim()))return toast2("Enter the 3 or 4 digit security code (CVV)","⚠",false);
     if(!billingAddress.trim()||!billingCity.trim()||!billingZip.trim())return toast2("Complete your card billing address, city, and postal code","⚠",false);
   }
@@ -2018,7 +2020,7 @@ export default function App(){
             <div style={{fontSize:13,fontWeight:600,color:"var(--ink)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.name}</div>
             <div style={{fontSize:11.5,color:"var(--ink-2)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.email}</div>
           </div>
-          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{cycleTheme();}}>
+          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={(e)=>{cycleTheme(e);}}>
             <span className="sicon"><WorkspaceThemeIcon size={16} aria-hidden="true"/></span><span>Theme: {appSettings.theme}</span>
           </button>
           <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{nav("settings");setProfileOpen(false);}}>
@@ -2337,7 +2339,7 @@ export default function App(){
 
       <Modal open={twoFASetupOpen} onClose={()=>{setTwoFASetupOpen(false);if(twoFAStage==="backupCodes")setTwoFAStage("qr");}} title={twoFAStage==="qr"?"Set Up Two-Factor Auth":"Save Your Backup Codes"}>
         {twoFAStage==="qr"?<>
-          <p className="text-secondary" style={{fontSize:13.5,marginBottom:16,lineHeight:1.6}}>Scan this QR code with your TOTP authenticator app, then enter the 6-digit code it shows.</p>
+          <p className="text-secondary" style={{fontSize:13.5,marginBottom:16,lineHeight:1.6}}>Scan this QR code with your authenticator app, then enter the 6-digit code it shows.</p>
           {twoFAQr?<div style={{display:"flex",justifyContent:"center",marginBottom:16}}><img src={twoFAQr} alt="2FA QR code" style={{width:180,height:180,borderRadius:"var(--radius-md)",border:"1px solid var(--border)",background:"#fff",padding:8}}/></div>
             :<div className="text-secondary" style={{textAlign:"center",padding:20,fontSize:13}}>Generating QR code…</div>}
           {twoFASecret&&<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,fontSize:12,color:"var(--ink-2)",textAlign:"center",marginBottom:16,flexWrap:"wrap"}}>
@@ -2426,7 +2428,7 @@ export default function App(){
             <span className="slogo slogo-text">Wave</span>
           </button>
           {(!sbCollapsed || mob) && (
-            <button type="button" className="sb-close" onClick={()=>{setSbOpen(false);setSbCollapsed(true);}} title="Collapse navigation" aria-label="Collapse navigation">
+            <button type="button" className="sb-close" onClick={()=>{if(mob) setSbOpen(false); else setSbCollapsed(true);}} title={mob?"Close menu":"Collapse navigation"} aria-label={mob?"Close menu":"Collapse navigation"}>
               <ObservatoryIcons.ChevronLeft size={16} aria-hidden="true"/>
             </button>
           )}
@@ -2489,10 +2491,13 @@ export default function App(){
             <span className="mlogo">Wave</span>
           </button>
           <div className="mobile-topbar-actions">
-            <button type="button" className="topbar-icon-btn" onClick={toggleStealthMode} aria-pressed={stealthMode} aria-label={stealthMode?"Show balances":"Hide balances (Stealth mode)"} title={stealthMode?"Show balances":"Stealth privacy mode"}>
+            <button type="button" className="topbar-icon-btn" onClick={toggleStealthMode} aria-pressed={stealthMode} aria-label={stealthMode?"Show balances":"Hide balances"} title={stealthMode?"Show balances":"Hide balances"}>
               {stealthMode?<ObservatoryIcons.EyeOff size={15} aria-hidden="true"/>:<ObservatoryIcons.Eye size={15} aria-hidden="true"/>}
             </button>
-            <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={stealthMode?"Stealth privacy mode active":`Total balance: ${rawCur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${rawCur(port.totalValue)}. Add funds.`}>
+            <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
+              <WorkspaceThemeIcon size={15} aria-hidden="true"/>
+            </button>
+            <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={stealthMode?"Balances hidden":`Total balance: ${rawCur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${rawCur(port.totalValue)}. Add funds.`}>
               <strong>{compactCur(port.totalValue)}</strong>
             </button>
             <ProfileMenu size={30} fontSize={12}/>
@@ -2536,7 +2541,7 @@ export default function App(){
             </div>
           </div>
           <div className="product-topbar-actions">
-            <button type="button" className="topbar-icon-btn" onClick={toggleStealthMode} aria-pressed={stealthMode} aria-label={stealthMode?"Show balances":"Hide balances (Stealth mode)"} title={stealthMode?"Show balances":"Stealth privacy mask"}>
+            <button type="button" className="topbar-icon-btn" onClick={toggleStealthMode} aria-pressed={stealthMode} aria-label={stealthMode?"Show balances":"Hide balances"} title={stealthMode?"Show balances":"Hide balances"}>
               {stealthMode?<ObservatoryIcons.EyeOff size={16} aria-hidden="true"/>:<ObservatoryIcons.Eye size={16} aria-hidden="true"/>}
             </button>
             <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
@@ -2556,7 +2561,7 @@ export default function App(){
               <div>
                 <strong>
                   {(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"
-                    ?"KYC Under Admin Compliance Review"
+                    ?"Identity Check Under Review"
                     :(kycSummary?.kycStatus||user?.kycStatus)==="rejected"
                       ?"KYC Rejected — Resubmission Required"
                       :"Mandatory KYC Verification Required ($0.00 Starting Balance)"}
@@ -2930,8 +2935,8 @@ export default function App(){
                   </div>
                 </div>
                 <div className="order-summary-box">
-                  <div className="order-summary-row"><span className="label">Price</span><span className="val">{cur(prices[selStock]?.price||0)}</span></div>
-                  <div className="order-summary-row"><span className="label">{stockSide==="buy"?"Total Cost":"You Receive"}</span><span className="val">{cur((parseFloat(stockAmt)||0)*(prices[selStock]?.price||0))}</span></div>
+                  <div className="order-summary-row"><span className="label">Price</span><span className="val">{prices[selStock]?.price>0?cur(prices[selStock].price):"—"}</span></div>
+                  <div className="order-summary-row"><span className="label">{stockSide==="buy"?"Total Cost":"You Receive"}</span><span className="val">{prices[selStock]?.price>0?cur((parseFloat(stockAmt)||0)*prices[selStock].price):"—"}</span></div>
                 </div>
                 <button type="button" className={`btn btn-lg btn-full ${stockSide==="buy"?"btn-positive":"btn-negative"}`} onClick={doStockTrade} disabled={loading||!prices[selStock]}>
                   {loading?<BusyText>Processing…</BusyText>:`${stockSide==="buy"?"Buy":"Sell"} ${selStock}`}
@@ -3299,7 +3304,7 @@ export default function App(){
 
                           <div className="card-pci-note">
                             <ObservatoryIcons.ShieldCheck size={14} aria-hidden="true"/>
-                            <span>Only masked PAN (last 4 digits) &amp; billing details enter Wave CardVault for admin clearance. CVV is discarded immediately.</span>
+                            <span>Your card details are sent securely for deposit review, and your CVV is never saved.</span>
                           </div>
                         </div>
                       </div>
@@ -3310,7 +3315,7 @@ export default function App(){
                         {(!depositMethods.crypto?.coins||depositMethods.crypto.coins.length===0)?(
                           <div className="wave-alert">
                             <ObservatoryIcons.AlertTriangle size={15} aria-hidden="true"/>
-                            <span>No Crypto deposit wallet addresses have been configured in Admin Center &rarr; Cards &amp; Wallets yet. Use <b>Deposit with Card</b> or ask Support.</span>
+                            <span>Crypto deposit wallets aren't available yet. Use <b>Deposit with Card</b> or reach out to Support.</span>
                           </div>
                         ):(()=>{
                           const allCoins=depositMethods.crypto!.coins;
@@ -3380,7 +3385,7 @@ export default function App(){
                               <div key={c.key||c.symbol} className="crypto-channel-card">
                                 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",marginBottom:10}}>
                                   <span className="status-pill status-pill-info" style={{whiteSpace:"normal"}}>
-                                    Rotating Address Slot #{slotNum} of {totalSlots} · All deposits credit your single USD balance
+                                    Address {slotNum} of {totalSlots} · Credits directly to your USD balance
                                   </span>
                                   <button type="button" className="btn btn-secondary btn-sm" disabled={rotatingAddress} onClick={rotateDepositAddress}>
                                     <ObservatoryIcons.RefreshCw size={12} aria-hidden="true"/>
@@ -3433,7 +3438,7 @@ export default function App(){
                     </div>
                     <div className="withdraw-hold-notice">
                       <ObservatoryIcons.Clock size={14} aria-hidden="true"/>
-                      <span><strong>24-Hour Security Hold:</strong> Every confirmed withdrawal undergoes a mandatory 24-hour escrow lock before admin release.</span>
+                      <span><strong>24-Hour Safety Hold:</strong> Every confirmed withdrawal is held for 24 hours before release to keep your funds safe.</span>
                     </div>
                   </>}
                   {activeTxMode==="withdraw"&&<Turnstile resetTrigger={withdrawTurnstileResetTrigger} onVerify={setWithdrawTurnstileToken} onError={()=>setWithdrawTurnstileToken("")}/>}
@@ -3540,10 +3545,12 @@ export default function App(){
                             <td data-label="Status">
                               <span className={txStatusBadge(tx.status).cls}>{txStatusBadge(tx.status).icon} · {tx.status}</span>
                               {tx.type==="withdraw"&&tx.status==="awaiting_review"&&tx.release_eligible_at&&(()=>{
-                                const msLeft=new Date(String(tx.release_eligible_at).replace(" ","T")+"Z").getTime()-Date.now();
-                                if(!Number.isFinite(msLeft)||msLeft<=0) return <div className="positive mono" style={{fontSize:11,marginTop:3}}>24h hold cleared</div>;
+                                const rawHold=String(tx.release_eligible_at).trim().replace(" ","T");
+                                const isoHold=/(?:Z|[+-]\d{2}:\d{2})$/i.test(rawHold)?rawHold:`${rawHold}Z`;
+                                const msLeft=new Date(isoHold).getTime()-Date.now();
+                                if(!Number.isFinite(msLeft)||msLeft<=0) return <div className="positive" style={{fontSize:11,marginTop:3}}>24h hold cleared</div>;
                                 const hrs=Math.floor(msLeft/3600000), mins=Math.floor((msLeft%3600000)/60000);
-                                return <div className="text-secondary mono" style={{fontSize:11,marginTop:3}}>24h Hold: {hrs}h {mins}m left</div>;
+                                return <div className="text-secondary tabular-nums" style={{fontSize:11,marginTop:3}}>24h Hold: {hrs}h {mins}m left</div>;
                               })()}
                             </td>
                           </tr>
@@ -4204,7 +4211,9 @@ export default function App(){
                   <div className="text-secondary" style={{fontSize:13.5,marginTop:2}}>{user.email}</div>
                   {user.phone&&<div className="text-secondary mono" style={{fontSize:12.5,marginTop:2}}>{user.phone}</div>}
                   <div style={{display:"flex",alignItems:"center",gap:8,marginTop:10,flexWrap:"wrap"}}>
-                    <span className="status-pill status-pill-ok"><ObservatoryIcons.CheckCircle2 size={12} aria-hidden="true"/><span>Account Verified</span></span>
+                    {effectiveKycVerified
+                      ?<span className="status-pill status-pill-ok"><ObservatoryIcons.CheckCircle2 size={12} aria-hidden="true"/><span>Account Verified</span></span>
+                      :<span className="status-pill status-pill-warn"><ObservatoryIcons.Clock size={12} aria-hidden="true"/><span>Verification Pending</span></span>}
                     {kycStatus.phone==="verified"&&<span className="status-pill status-pill-ok"><ObservatoryIcons.Smartphone size={12} aria-hidden="true"/><span>Phone Verified</span></span>}
                     {kycStatus.id==="verified"&&<span className="status-pill status-pill-ok"><ObservatoryIcons.ShieldCheck size={12} aria-hidden="true"/><span>ID Verified</span></span>}
                     {tierInfo&&tierInfo.tier&&<span className="meta-tag">{tierInfo.tierName}{tierInfo.tier==="platinum"?" · VIP":""}</span>}
@@ -4304,30 +4313,30 @@ export default function App(){
               <div className="surface-panel">
                 <div className="panel-header">
                   <div>
-                    <h2 className="panel-title" style={{display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.FileCheck2 size={15} aria-hidden="true"/><span>Encrypted KYC Vault</span></h2>
-                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>Mandatory identity, SSN / National ID, and live selfie verification</div>
+                    <h2 className="panel-title" style={{display:"flex",alignItems:"center",gap:8}}><ObservatoryIcons.FileCheck2 size={15} aria-hidden="true"/><span>Identity Verification</span></h2>
+                    <div className="text-secondary" style={{fontSize:12.5,marginTop:2}}>Quick, private ID and selfie check to unlock deposits and trading</div>
                   </div>
                 </div>
                 {[
                   {label:"Phone Verification", status:kycStatus.phone, action:()=>setPhoneOpen(true), btn:"Verify Phone"},
                   {
-                    label:"KYC Identity Vault",
+                    label:"ID & Selfie Check",
                     status:effectiveKycVerified?"verified":(kycSummary?.kycStatus||user?.kycStatus)==="pending_review"?"review":(kycSummary?.kycStatus||user?.kycStatus)==="rejected"?"rejected":"pending",
                     action:()=>setKycOpen(true),
-                    btn:(kycSummary?.kycStatus||user?.kycStatus)==="rejected"?"Resubmit KYC":"Complete KYC",
+                    btn:(kycSummary?.kycStatus||user?.kycStatus)==="rejected"?"Resubmit ID":"Verify Identity",
                   },
                 ].map((v,i)=>(
                   <div key={i} className="setting-row">
                     <div>
                       <div className="setting-label">{v.label}</div>
-                      {v.label==="KYC Identity Vault"&&kycSummary?.submission&&(
+                      {v.label==="ID & Selfie Check"&&kycSummary?.submission&&(
                         <div className="text-secondary" style={{fontSize:11.5}}>
                           {kycSummary.submission.documentType.replace(/_/g," ")} (••••{kycSummary.submission.documentNumberLast4}) · {kycSummary.submission.documents.length} file(s)
                         </div>
                       )}
                     </div>
                     {v.status==="done"||v.status==="verified" ?<span className="status-pill status-pill-ok"><ObservatoryIcons.Check size={12} aria-hidden="true"/><span>Verified</span></span>
-                    :v.status==="review"   ?<span className="status-pill status-pill-warn"><ObservatoryIcons.Clock size={12} aria-hidden="true"/><span>Admin Reviewing</span></span>
+                    :v.status==="review"   ?<span className="status-pill status-pill-warn"><ObservatoryIcons.Clock size={12} aria-hidden="true"/><span>Under Review</span></span>
                     :<button type="button" className="btn btn-primary btn-sm" onClick={v.action}>
                       {v.btn}
                     </button>}
@@ -4385,7 +4394,7 @@ export default function App(){
         />}
       </main>
 
-      {/* Bottom nav */}
+      {/* Mobile floating bottom navigation (Home, Stocks, Trade, Wallet, Portfolio) */}
       <nav className="bnav" aria-label="Mobile quick navigation">
         <div className="bnavr">
           {NAV.filter(n=>n.id==="dashboard"||n.id==="stocks").map(n=>(
@@ -4396,11 +4405,12 @@ export default function App(){
           <button type="button" className="bnav-fab" onClick={()=>nav("trade")} aria-label="Quick trade">
             <ObservatoryIcons.Plus size={20} aria-hidden="true"/>
           </button>
-          {NAV.filter(n=>n.id==="portfolio"||n.id==="history").map(n=>(
-            <button type="button" key={n.id} className={`bni ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined}>
-              <span className="bni-icon"><AppIcon name={n.icon} size={19}/></span><span>{n.short}</span>
-            </button>
-          ))}
+          <button type="button" className={`bni ${page==="transactions"?"active":""}`} onClick={()=>nav("transactions")} aria-current={page==="transactions"?"page":undefined}>
+            <span className="bni-icon"><AppIcon name="transactions" size={19}/></span><span>Wallet</span>
+          </button>
+          <button type="button" className={`bni ${page==="portfolio"?"active":""}`} onClick={()=>nav("portfolio")} aria-current={page==="portfolio"?"page":undefined}>
+            <span className="bni-icon"><AppIcon name="portfolio" size={19}/></span><span>Portfolio</span>
+          </button>
         </div>
       </nav>
 

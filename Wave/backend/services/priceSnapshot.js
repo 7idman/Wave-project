@@ -22,7 +22,10 @@ async function takeSnapshot() {
 }
 
 async function runSnapshot() {
-  const prices = await queryAll("SELECT symbol, price, change_24h FROM price_cache");
+  const rows = await queryAll(
+    "SELECT symbol, price, change_24h FROM price_cache WHERE price > 0"
+  );
+  const prices = rows.filter(row => Number.isFinite(Number(row.price)) && Number(row.price) > 0);
   if (prices.length) {
     await batch(prices.map(price => ({
       sql: "INSERT INTO price_history (symbol, price, change_24h) VALUES (?, ?, ?)",
@@ -66,4 +69,4 @@ async function waitForPriceSnapshotIdle() {
   }
 }
 
-module.exports = { startPriceSnapshotSchedule, waitForPriceSnapshotIdle };
+module.exports = { startPriceSnapshotSchedule, waitForPriceSnapshotIdle, takeSnapshot };

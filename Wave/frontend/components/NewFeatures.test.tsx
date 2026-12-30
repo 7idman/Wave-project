@@ -637,13 +637,13 @@ describe("Wave KYC, AI Support, Telegram Auth & Admin UI", () => {
     fireEvent.click(await screen.findByRole("tab", { name: /Deposit with Crypto/i }));
     const cryptoSearch = await screen.findByPlaceholderText(/Search across coins & chains/i);
     fireEvent.change(cryptoSearch, { target: { value: "SOL" } });
-    expect(screen.getByText(/Rotating Address Slot #1 of 40/i)).toBeTruthy();
+    expect(screen.getByText(/Address 1 of 40/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Rotate Next Address/i }));
     await waitFor(() => {
       expect(apiMock.post).toHaveBeenCalledWith("/trades/deposit-methods/next", expect.any(Object));
     });
-    expect(await screen.findByText(/Rotating Address Slot #2 of 40/i)).toBeTruthy();
+    expect(await screen.findByText(/Address 2 of 40/i)).toBeTruthy();
 
     unmount();
 

@@ -196,7 +196,7 @@ export function DashboardPage({
         </div>
 
         <div className="kpi-cell">
-          <span className="kpi-label">Quick Execution</span>
+          <span className="kpi-label">Quick Trade</span>
           <span
             className="kpi-value kpi-value-quote"
             data-scale={getMetricScale(quickExecText)}
@@ -225,11 +225,11 @@ export function DashboardPage({
               ) : (
                 <StockLogo symbol={selCoin} size={34} />
               )}
-              <div>
+              <div style={{ minInlineSize: 0 }}>
                 <h2 className="panel-title">
                   {activeMeta?.name || selCoin} ({selCoin})
                 </h2>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 2 }}>
                   <span className="mono" style={{ fontWeight: 600, fontSize: 14 }}>
                     {cur(lp)}
                   </span>
@@ -309,7 +309,7 @@ export function DashboardPage({
             <div className="panel-header">
               <h2 className="panel-title">Recent Activity</h2>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => nav("history")}>
-                Ledger
+                History
               </button>
             </div>
             {notifLoading ? (
@@ -317,8 +317,8 @@ export function DashboardPage({
             ) : activities.length === 0 ? (
               <EmptyState
                 compact
-                title="No recent dispatches"
-                description="Executed orders, deposits, and security confirmations will log here."
+                title="No recent activity"
+                description="Your trades, deposits, and security confirmations will appear here."
               />
             ) : (
               <div>
@@ -363,7 +363,7 @@ export function DashboardPage({
                         </div>
                       </div>
                       {a.amount ? (
-                        <span className="mono" style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
+                        <span className="mono" style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)", flexShrink: 0 }}>
                           {cur(a.amount)}
                         </span>
                       ) : null}
@@ -376,12 +376,12 @@ export function DashboardPage({
 
           <div className="surface-panel">
             <div className="panel-header">
-              <h2 className="panel-title">Platform Bulletins</h2>
-              <span className="meta-tag">{siteUpdates.length} Notes</span>
+              <h2 className="panel-title">Wave Updates</h2>
+              <span className="meta-tag">{siteUpdates.length} Updates</span>
             </div>
             {siteUpdates.length === 0 ? (
               <p className="text-secondary" style={{ fontSize: 13.5 }}>
-                All execution channels operational.
+                Everything is running smoothly.
               </p>
             ) : (
               <div>
@@ -404,7 +404,7 @@ export function DashboardPage({
         <div className="panel-header">
           <h2 className="panel-title">My Holdings</h2>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => nav("portfolio")}>
-            Full Allocation
+            View Portfolio
           </button>
         </div>
         {accountLoading ? (
@@ -413,14 +413,14 @@ export function DashboardPage({
           <EmptyState
             compact
             title="Your holdings ledger is clear"
-            description="Fund your account or preview a digital asset or U.S. stock order to open your first position."
+            description="Add funds or place a crypto or U.S. stock order to start building your portfolio."
           >
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 4 }}>
               <button type="button" className="btn btn-primary btn-sm" onClick={() => nav("trade")}>
-                Open Trade Desk
+                Start Trading
               </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => nav("stocks")}>
-                Browse Equities
+                Explore Stocks
               </button>
             </div>
           </EmptyState>
@@ -468,9 +468,9 @@ export function DashboardPage({
       <div className="surface-panel-flush">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Digital Asset Survey</h2>
+            <h2 className="panel-title">Crypto Markets</h2>
             <p className="text-secondary" style={{ fontSize: 12.5, marginTop: 2 }}>
-              Live calibrated crypto spot index
+              Live crypto prices
             </p>
           </div>
           <div className="seg-tabs" role="group" aria-label="Market view filter">
@@ -500,8 +500,8 @@ export function DashboardPage({
               <tr>
                 <th scope="col">Asset</th>
                 <th scope="col">Price</th>
-                <th scope="col">24h Move</th>
-                {!mob && <th scope="col">Curve</th>}
+                <th scope="col">24h Change</th>
+                {!mob && <th scope="col">Trend</th>}
                 <th scope="col">Watch</th>
               </tr>
             </thead>
@@ -530,7 +530,7 @@ export function DashboardPage({
                     <td data-label="Price" className="mono" style={{ fontWeight: 600 }}>
                       {cur(p.price)}
                     </td>
-                    <td data-label="24h Move">
+                    <td data-label="24h Change">
                       <span className={`status-pill ${up ? "status-pill-ok" : "status-pill-err"}`}>
                         {up ? (
                           <ObservatoryIcons.TrendingUp size={12} aria-hidden="true" />
@@ -544,7 +544,7 @@ export function DashboardPage({
                       </span>
                     </td>
                     {!mob && (
-                      <td data-label="Curve">
+                      <td data-label="Trend">
                         <MarketSparkline data={charts[c.symbol] || []} positive={up} />
                       </td>
                     )}

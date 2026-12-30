@@ -381,7 +381,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
       return;
     }
     if (!docs.selfie) {
-      setFormErr("Capture a live selfie photo (or upload a clear selfie image) for biometric review.");
+      setFormErr("Capture a live selfie photo (or upload a clear selfie image) to verify your identity.");
       return;
     }
     if (!livenessConfirmed) {
@@ -421,11 +421,11 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
         documents: payloadDocs,
       });
 
-      notify("KYC dossier encrypted and sent to compliance admins for review.", "ok");
+      notify("Verification details sent securely to our review team.", "ok");
       await onSubmitted();
       onClose();
     } catch (err: any) {
-      setFormErr(err?.message || "KYC submission failed. Please review your details and try again.");
+      setFormErr(err?.message || "We couldn't submit your verification. Please review your details and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -488,14 +488,14 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Identity & Compliance Verification (KYC)">
+    <Modal open={open} onClose={onClose} title="Verify Your Identity">
       <div className="kyc-modal-content">
         <div className="kyc-vault-banner">
           <ObservatoryIcons.Lock size={15} aria-hidden="true" />
           <div>
-            <strong>AES-256-GCM Encrypted KYC Vault</strong>
+            <strong>Private Identity Check</strong>
             <div className="kyc-vault-sub">
-              Documents are encrypted at rest and inspected directly by Wave Compliance Admins. Verified accounts unlock deposits, trading, copy-strategies, and withdrawals.
+              Your documents are securely encrypted and reviewed only by our review team. Once verified, you can deposit, trade, copy strategies, and withdraw.
             </div>
           </div>
         </div>
@@ -504,8 +504,8 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
           <div className="kyc-status-alert kyc-status-pending">
             <ObservatoryIcons.Clock size={15} aria-hidden="true" />
             <div>
-              <strong>Pending Admin Review</strong> — Submitted{" "}
-              {kycSummary?.submission?.createdAt || "recently"}. Submitting again will update your queue dossier.
+              <strong>Under Review</strong> — Submitted{" "}
+              {kycSummary?.submission?.createdAt || "recently"}. Submitting again will update your verification.
             </div>
           </div>
         )}
@@ -514,7 +514,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
           <div className="kyc-status-alert kyc-status-rejected">
             <ObservatoryIcons.AlertTriangle size={15} aria-hidden="true" />
             <div>
-              <strong>Action Required: Previous KYC Rejected</strong> —{" "}
+              <strong>Action Required: Verification Needs Another Look</strong> —{" "}
               {kycSummary?.kycRejectionReason ||
                 kycSummary?.submission?.reviewNote ||
                 "Please upload clear, uncropped documents matching your legal identity."}
@@ -527,10 +527,10 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
             <ObservatoryIcons.ShieldCheck size={28} aria-hidden="true" />
             <div className="kyc-verified-title">Identity Verified</div>
             <p className="kyc-verified-desc">
-              Your account is cleared for full platform access, including Card & Crypto deposits, U.S. stock & crypto execution, and 24-hour guarded withdrawals.
+              Your account is verified for card and crypto deposits, U.S. stock and crypto trading, and protected withdrawals.
             </p>
             <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
-              Return to Workspace
+              Back to Account
             </button>
           </div>
         ) : (
@@ -771,7 +771,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
                 <div className="kyc-slots-grid">
                   {renderDocSlot("id_front", `${currentDocMeta.label} — Front`, "Clear photo with all 4 corners visible")}
                   {needsBack &&
-                    renderDocSlot("id_back", `${currentDocMeta.label} — Back`, "Reverse side barcode / MRZ visible")}
+                    renderDocSlot("id_back", `${currentDocMeta.label} — Back`, "Back side clearly visible")}
                   {renderDocSlot(
                     "address_proof",
                     "Proof of Residential Address",
@@ -789,9 +789,9 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
                 <div className="kyc-selfie-instructions">
                   <ObservatoryIcons.ShieldCheck size={16} aria-hidden="true" />
                   <div>
-                    <strong>Biometric Live Gesture Check</strong>
+                    <strong>Quick Selfie Check</strong>
                     <div className="kyc-vault-sub">
-                      Complete a quick 3-step live camera check (center, turn head, hold steady) so Wave Compliance receives your live selfie and encrypted gesture proof sheet.
+                      Complete a quick 3-step live camera check (center, turn head, hold steady). Your selfie and verification snapshot are securely encrypted for our review team.
                     </div>
                   </div>
                 </div>
@@ -813,11 +813,11 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
                   <div className="kyc-doc-slot">
                     <div className="kyc-doc-slot-head">
                       <div>
-                        <div className="kyc-doc-slot-title">Gesture Proof Sheet</div>
+                        <div className="kyc-doc-slot-title">Verification Snapshot</div>
                         <div className="kyc-doc-slot-hint">
                           {livenessMetadata?.method === "live_gesture_v1"
-                            ? `${livenessMetadata.challenges.length} live gesture challenges passed · ${Math.max(1, Math.round(livenessMetadata.durationMs / 1000))}s`
-                            : "Live camera fallback capture attached"}
+                            ? `${livenessMetadata.challenges.length} live checks completed · ${Math.max(1, Math.round(livenessMetadata.durationMs / 1000))}s`
+                            : "Live camera photo attached"}
                         </div>
                       </div>
                       <span className="pill green">
@@ -838,7 +838,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
                     onChange={(e) => setLivenessConfirmed(e.target.checked)}
                   />
                   <span>
-                    I certify that the submitted documents and live photo belong exclusively to me and are authentic, unaltered records.
+                    I confirm these documents and my selfie are mine and haven't been altered.
                   </span>
                 </label>
 
@@ -857,7 +857,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
                     <strong>••••{taxId.replace(/[\s-]/g, "").slice(-4) || "----"}</strong>
                   </div>
                   <div>
-                    <span>Files Attached:</span> <strong>{Object.keys(docs).length} encrypted file(s)</strong>
+                    <span>Files Attached:</span> <strong>{Object.keys(docs).length} securely encrypted file(s)</strong>
                   </div>
                 </div>
               </div>
@@ -896,7 +896,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
               ) : (
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
                   <ObservatoryIcons.Lock size={14} aria-hidden="true" />
-                  <span>{submitting ? "Encrypting & Uploading…" : "Submit KYC to Vault"}</span>
+                  <span>{submitting ? "Uploading securely…" : "Submit for Review"}</span>
                 </button>
               )}
             </div>

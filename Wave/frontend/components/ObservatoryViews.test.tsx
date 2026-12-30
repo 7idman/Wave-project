@@ -91,9 +91,11 @@ describe("Wave Observatory Redesigned Views", () => {
     expect(menuBtn.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("navigation", { name: /Mobile navigation/i })).toBeTruthy();
 
-    const tickerBtn = screen.getByRole("button", { name: /Pause live ticker stream/i });
-    fireEvent.click(tickerBtn);
-    expect(screen.getByRole("button", { name: /Play live ticker stream/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Pause live ticker stream/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Play live ticker stream/i })).toBeNull();
+    expect(document.querySelector('img[src="/assets/avatars/avery.png"]')).toBeTruthy();
+    expect(document.querySelector('img[src="/assets/avatars/jordan.png"]')).toBeTruthy();
+    expect(document.querySelector('img[src="/assets/avatars/samira.png"]')).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Start trading crypto/i }));
     expect(onNavigateAuth).toHaveBeenCalledWith("signup", {
@@ -325,7 +327,7 @@ describe("Wave Observatory Redesigned Views", () => {
     expect(screen.getByRole("button", { name: /^Copy$/i })).toBeTruthy();
   });
 
-  it("renders SVG vector emblems for crypto & fiat assets and deterministic non-random charts", () => {
+  it("renders high-res offline PNG emblems for crypto, SVG for fiat, and deterministic non-random charts", () => {
     const { container } = render(
       <>
         {["BTC", "ETH", "SOL", "ADA", "LINK", "USDT", "USDC", "USD"].map((sym) => (
@@ -335,7 +337,8 @@ describe("Wave Observatory Redesigned Views", () => {
       </>
     );
 
-    expect(container.querySelectorAll(".coin-icon-svg svg").length).toBe(9);
+    expect(container.querySelectorAll(".coin-icon-svg img").length).toBe(7);
+    expect(container.querySelectorAll(".coin-icon-svg svg").length).toBe(2);
     expect(container.querySelector(".coin-icon-circle")).toBeNull();
 
     const a = buildHonestChart(60000, 4.5, "1D");
@@ -353,7 +356,7 @@ describe("Wave Observatory Redesigned Views", () => {
     expect(recorded[1].v).toBe(60200);
   });
 
-  it("renders native LiveTickerStrip with play/pause control and zero external scripts", () => {
+  it("renders native LiveTickerStrip with zero pause button and zero external scripts", () => {
     const onSelect = vi.fn();
     render(
       <LiveTickerStrip
@@ -366,9 +369,7 @@ describe("Wave Observatory Redesigned Views", () => {
       />
     );
     expect(document.querySelector('script[src*="tradingview.com"]')).toBeNull();
-    const pauseBtn = screen.getByRole("button", { name: /Pause live market ticker/i });
-    fireEvent.click(pauseBtn);
-    expect(screen.getByRole("button", { name: /Play live market ticker/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Pause live market ticker/i })).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: /BTC/i })[0]);
     expect(onSelect).toHaveBeenCalledWith("BTC", "crypto");
   });

@@ -1,47 +1,49 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="preconnect" href="https://challenges.cloudflare.com" />
     <link rel="dns-prefetch" href="//challenges.cloudflare.com" />
     <link rel="preload" as="script" href="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" fetchpriority="high" />
-    <link rel="preload" href="/fonts/space-grotesk-400-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/urbanist-400-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/syne-600-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#000000" />
+    <link rel="preload" href="/fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
-      content="Wave — Spot cryptocurrency and U.S. equities unified in one calibrated portfolio and execution ledger."
+      content="Wave — Trade crypto and U.S. stocks together in one simple, secure account."
     />
     <script>
       (function () {
         try {
           var raw = localStorage.getItem("wave_prefs");
           var parsed = raw ? JSON.parse(raw) : null;
-          var pref = parsed && parsed.theme ? parsed.theme : "Dark";
+          var pref = parsed && parsed.theme ? parsed.theme : "Light";
           var resolved =
             pref === "System"
               ? window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
                 ? "dark"
                 : "light"
-              : pref === "Light"
-              ? "light"
-              : "dark";
+              : pref === "Dark"
+              ? "dark"
+              : "light";
           document.documentElement.dataset.theme = resolved;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute("content", resolved === "light" ? "#ffffff" : "#000000");
+          if (meta) meta.setAttribute("content", resolved === "dark" ? "#0b0e0c" : "#ffffff");
         } catch (e) {
-          document.documentElement.dataset.theme = "dark";
+          document.documentElement.dataset.theme = "light";
         }
       })();
     </script>
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cstyle%3Epath%7Bstroke:%23151515%7D@media(prefers-color-scheme:dark)%7Bpath%7Bstroke:%23f4f5f7%7D%7D%3C/style%3E%3Cpath d='M4 12.25C6.2 17.75 9.8 17.75 12 12.25C14.2 6.75 17.8 6.75 20 12.25C22.2 17.75 25.8 17.75 28 12.25' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M4 19.75C6.2 25.25 9.8 25.25 12 19.75C14.2 14.25 17.8 14.25 20 19.75C22.2 25.25 25.8 25.25 28 19.75' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cstyle%3Epath%7Bstroke:%230f1419%7D@media(prefers-color-scheme:dark)%7Bpath%7Bstroke:%23f8fafc%7D%7D%3C/style%3E%3Cpath d='M4 12.25C6.2 17.75 9.8 17.75 12 12.25C14.2 6.75 17.8 6.75 20 12.25C22.2 17.75 25.8 17.75 28 12.25' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M4 19.75C6.2 25.25 9.8 25.25 12 19.75C14.2 14.25 17.8 14.25 20 19.75C22.2 25.25 25.8 25.25 28 19.75' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
-    <title>Wave — Crypto &amp; U.S. Equities</title>
+    <title>Wave — Crypto &amp; U.S. Stocks</title>
   </head>
   <body>
     <div id="root"></div>

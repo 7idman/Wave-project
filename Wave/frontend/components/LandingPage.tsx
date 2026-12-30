@@ -43,41 +43,44 @@ interface LandingPageProps {
 
 const LANDING_FAQS = [
   {
-    q: "How does Wave protect anonymity, security, and fast settlement?",
-    a: "Wave combines stealth balance masking, Telegram or Email sign-in with mandatory phone OTP verification, sub-second live market quotes, and a 24-hour withdrawal security lock before funds leave custody.",
+    q: "How does Wave keep my account and funds safe?",
+    a: "Wave protects every sign-in with email, Telegram, or Google plus phone verification, lets you hide your balances with one tap, and adds a 24-hour safety pause before withdrawals leave your account.",
   },
   {
-    q: "Is KYC mandatory before funding or trading?",
-    a: "Yes. Every new account starts at $0.00 and completes AES-256-GCM encrypted KYC verification (Driver's License, Voter's Card, International Passport, National ID, SSN, and live camera selfie) reviewed directly by Wave Compliance Admins.",
+    q: "Do I need to verify my identity before trading?",
+    a: "Yes. New accounts start at $0.00 until you complete a quick, private ID check with a selfie. Our team reviews submissions promptly so you can fund and trade right away.",
   },
   {
-    q: "Which deposit options are supported?",
-    a: "Deposits support instant Credit/Debit Card submissions (with PCI-safe card masking) and direct multi-network Crypto transfers across 40+ supported coins & chains with rotating deposit addresses, verified cleanly in your ledger.",
+    q: "How can I add money to my account?",
+    a: "You can fund with a debit or credit card or send crypto across 40+ supported coins and networks. Your balance and fee preview update clearly before every order.",
   },
   {
-    q: "Why do withdrawals have a 24-hour processing hold?",
-    a: "Every outbound withdrawal undergoes dual SMS + Email OTP confirmation followed by a mandatory 24-hour security hold before admin release—protecting your balance even if a device session is ever compromised.",
+    q: "Why do withdrawals take 24 hours to release?",
+    a: "Every withdrawal is confirmed by both SMS and email, then held for 24 hours before release. That gives you time to stop any transfer if your phone or laptop is ever lost.",
   },
 ];
 
 const MEMBER_QUOTES = [
   {
     quote:
-      "Having settled cash, crypto spot positions, and U.S. equity tracking in a single clean ledger cut out three separate tabs from my weekly routine.",
+      "Seeing my cash, crypto, and U.S. stocks together in one clean place saved me from juggling three separate apps every week.",
     author: "Avery M.",
     role: "Multi-asset investor",
+    avatar: "/assets/avatars/avery.png",
   },
   {
     quote:
-      "Pre-trade fee previews and exact order totals mean there is never any guesswork before confirming a buy, sell, or withdrawal.",
+      "Clear fee previews and exact order totals mean there is never any surprise before I confirm a buy, sell, or withdrawal.",
     author: "Jordan L.",
     role: "Active trader",
+    avatar: "/assets/avatars/jordan.png",
   },
   {
     quote:
-      "Weekly Auto-Invest plans run consistently in the background, and session management makes checking active devices effortless.",
+      "Weekly recurring buys run smoothly in the background, and checking my signed-in devices takes two seconds.",
     author: "Samira K.",
     role: "Long-term builder",
+    avatar: "/assets/avatars/samira.png",
   },
 ];
 
@@ -87,7 +90,7 @@ const SIMULATOR_PRESETS = {
     splits: [
       { label: "BTC", pct: 45, tone: "mint" },
       { label: "ETH", pct: 25, tone: "cyan" },
-      { label: "Equities", pct: 30, tone: "violet" },
+      { label: "Stocks", pct: 30, tone: "violet" },
     ],
   },
   crypto: {
@@ -99,7 +102,7 @@ const SIMULATOR_PRESETS = {
     ],
   },
   equities: {
-    label: "Blue-Chip Equities",
+    label: "U.S. Stocks",
     splits: [
       { label: "NVDA / MSFT", pct: 50, tone: "cyan" },
       { label: "AAPL / AMZN", pct: 30, tone: "violet" },
@@ -113,7 +116,6 @@ export function LandingPage({
   priceDir,
   currencyCode,
   currencyRates,
-  currencySymbols,
   formatCurrency,
   language,
   theme,
@@ -128,7 +130,6 @@ export function LandingPage({
   const [marketSearch, setMarketSearch] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [tickerPaused, setTickerPaused] = useState(false);
   const [weeklyAmount, setWeeklyAmount] = useState(250);
   const [simPreset, setSimPreset] = useState<keyof typeof SIMULATOR_PRESETS>("balanced");
   const landingRef = useRef<HTMLDivElement>(null);
@@ -190,7 +191,7 @@ export function LandingPage({
     const stockRows = FEATURED_STOCKS.map((s) => ({
       symbol: s.symbol,
       name: s.name,
-      assetType: "U.S. Equity" as const,
+      assetType: "U.S. Stock" as const,
       priceUsd: prices[s.symbol]?.price ?? 0,
       change24h: prices[s.symbol]?.change24h ?? 0,
       up: priceDir[s.symbol] ?? (prices[s.symbol]?.change24h ?? 0) >= 0,
@@ -245,7 +246,7 @@ export function LandingPage({
               Security
             </a>
             <a href="#faq" className="landing-nav-link">
-              Questions
+              FAQ
             </a>
           </nav>
 
@@ -255,7 +256,7 @@ export function LandingPage({
               className="theme-cycle-btn"
               onClick={onCycleTheme}
               aria-label={`Theme: ${theme}. Activate to switch theme.`}
-              title={`Theme: ${theme}`}
+              title={`Switch theme (${theme})`}
             >
               <ThemeIcon size={14} aria-hidden="true" />
               <span className="theme-btn-text">{theme}</span>
@@ -339,7 +340,7 @@ export function LandingPage({
                 Security
               </a>
               <a href="#faq" className="mobile-drawer-link" onClick={() => setMobileMenuOpen(false)}>
-                Questions &amp; Custody
+                FAQ
               </a>
             </div>
 
@@ -413,37 +414,20 @@ export function LandingPage({
       </header>
 
       <main id="landing-main">
-        {/* Hero */}
+        {/* Hero — compact above-the-fold layout showing headline, chart & markets immediately */}
         <section id="top" className="landing-hero" aria-labelledby="hero-h1">
-          <div className="hero-fractal-backdrop" aria-hidden="true">
-            <div className="hero-red-glow" />
-            <div className="hero-fractal-flutes" />
-            <div className="hero-fractal-prism" />
-          </div>
-          <div className="landing-container" style={{ position: "relative", zIndex: 2 }}>
+          <div className="landing-container">
             <div className="hero-header-grid">
-              <h1 id="hero-h1" className="hero-display-title">
-                One account for crypto and U.S. stocks.
-              </h1>
+              <div className="hero-title-col">
+                <h1 id="hero-h1" className="hero-display-title">
+                  One account for crypto and U.S. stocks.
+                </h1>
+              </div>
 
               <div className="hero-aside-copy">
                 <p className="hero-lead-copy">
-                  Built for discretion, security, and speed. Sign in via Telegram or Email, verify once in our encrypted KYC vault, and trade digital assets and U.S. equities from one unified ledger.
+                  Buy, track, and grow your money in one clean app. Quick sign-up, clear fees on every order, and round-the-clock support.
                 </p>
-                <div className="hero-pillars" aria-label="Platform Guarantees">
-                  <span className="hero-pillar-pill">
-                    <ObservatoryIcons.ShieldCheck size={13} aria-hidden="true" />
-                    <span>Zero-Leak Stealth Mode</span>
-                  </span>
-                  <span className="hero-pillar-pill">
-                    <ObservatoryIcons.Lock size={13} aria-hidden="true" />
-                    <span>24h Withdrawal Lock</span>
-                  </span>
-                  <span className="hero-pillar-pill">
-                    <ObservatoryIcons.Sparkles size={13} aria-hidden="true" />
-                    <span>24/7 AI + Live Support</span>
-                  </span>
-                </div>
                 <div className="hero-cta-cluster">
                   <button
                     type="button"
@@ -463,21 +447,26 @@ export function LandingPage({
             <div className="hero-workspace-preview">
               <div className="hero-preview-panel">
                 <div className="hero-preview-head">
-                  <span className="hero-preview-label">Market Momentum Comparison</span>
-                  <span className="status-pill status-pill-ok">Live Feed</span>
+                  <span className="hero-preview-label">Live Performance Comparison</span>
+                  <span className="status-pill status-pill-ok">
+                    <span className="live-pulse-dot" aria-hidden="true" />
+                    <span>Live Feed</span>
+                  </span>
                 </div>
                 <HydrographicPlot
                   primary={{
                     symbol: primaryHeroSymbol,
                     label: primaryHeroSymbol,
+                    price: primaryHeroPrice.price ?? 0,
                     change24h: primaryHeroPrice.change24h ?? 0,
-                    priceLabel: formatCurrency(primaryHeroPrice.price ?? 0),
+                    priceLabel: primaryHeroPrice.price > 0 ? formatCurrency(primaryHeroPrice.price) : "—",
                   }}
                   secondary={{
                     symbol: secondaryHeroSymbol,
                     label: secondaryHeroSymbol,
+                    price: secondaryHeroPrice.price ?? 0,
                     change24h: secondaryHeroPrice.change24h ?? 0,
-                    priceLabel: formatCurrency(secondaryHeroPrice.price ?? 0),
+                    priceLabel: secondaryHeroPrice.price > 0 ? formatCurrency(secondaryHeroPrice.price) : "—",
                   }}
                   onSelectSymbol={(sym) => {
                     const isCrypto = Boolean(COINS[sym]);
@@ -518,6 +507,7 @@ export function LandingPage({
                 <ul className="hero-markets-list">
                   {heroMarkets.map((item) => {
                     const up = item.change24h >= 0;
+                    const hasPrice = item.priceUsd > 0;
                     return (
                       <li key={item.symbol}>
                         <button
@@ -539,16 +529,15 @@ export function LandingPage({
                               <StockLogo symbol={item.symbol} size={28} />
                             )}
                             <span className="hero-market-names">
-                              <span className="hero-market-sym mono">{item.symbol}</span>
+                              <span className="hero-market-sym">{item.symbol}</span>
                               <span className="hero-market-full">{item.name}</span>
                             </span>
                           </span>
-                          <span className="hero-market-price mono">
-                            {item.priceUsd > 0 ? formatCurrency(item.priceUsd) : "—"}
+                          <span className="hero-market-price tabular-nums">
+                            {hasPrice ? formatCurrency(item.priceUsd) : "—"}
                           </span>
-                          <span className={`hero-market-chg mono ${up ? "positive" : "negative"}`}>
-                            {up ? "+" : ""}
-                            {item.change24h.toFixed(2)}%
+                          <span className={`hero-market-chg tabular-nums ${up ? "positive" : "negative"}`}>
+                            {hasPrice ? `${up ? "+" : ""}${item.change24h.toFixed(2)}%` : "—"}
                           </span>
                         </button>
                       </li>
@@ -576,56 +565,38 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Platform Telemetry Proof */}
+        {/* Platform Highlights */}
         <section className="landing-metrics-band" aria-label="Platform highlights">
           <div className="landing-container">
             <div className="landing-metrics-grid">
               <div className="landing-metric-cell">
-                <div className="landing-metric-val">$2.4B+</div>
-                <div className="landing-metric-lbl">Assets represented</div>
+                <div className="landing-metric-val tabular-nums">$2.4B+</div>
+                <div className="landing-metric-lbl">Assets tracked</div>
               </div>
               <div className="landing-metric-cell">
-                <div className="landing-metric-val">99.99%</div>
+                <div className="landing-metric-val tabular-nums">99.99%</div>
                 <div className="landing-metric-lbl">Platform uptime</div>
               </div>
               <div className="landing-metric-cell">
-                <div className="landing-metric-val">150+</div>
-                <div className="landing-metric-lbl">Markets available</div>
+                <div className="landing-metric-val tabular-nums">150+</div>
+                <div className="landing-metric-lbl">Supported markets</div>
               </div>
               <div className="landing-metric-cell">
-                <div className="landing-metric-val">4.9/5</div>
-                <div className="landing-metric-lbl">Member experience</div>
+                <div className="landing-metric-val tabular-nums">4.9/5</div>
+                <div className="landing-metric-lbl">Member rating</div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Live Ticker Stream with Pause/Play Control */}
-        <section className="ticker-strip-shell" aria-label="Streaming spot quotes">
+        {/* Live Continuous Ticker Strip (no pause button) */}
+        <section className="ticker-strip-shell" aria-label="Live market quotes">
           <div className="ticker-strip-inner">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setTickerPaused((p) => !p)}
-              aria-label={tickerPaused ? "Play live ticker stream" : "Pause live ticker stream"}
-            >
-              {tickerPaused ? (
-                <>
-                  <ObservatoryIcons.Play size={13} aria-hidden="true" />
-                  <span>Play</span>
-                </>
-              ) : (
-                <>
-                  <ObservatoryIcons.Pause size={13} aria-hidden="true" />
-                  <span>Pause</span>
-                </>
-              )}
-            </button>
-
-            <div className={`ticker-track-viewport ${tickerPaused ? "is-paused" : ""}`}>
+            <div className="ticker-track-viewport">
               <div className="ticker-track-inner">
-                {(tickerPaused ? tickerItems : [...tickerItems, ...tickerItems]).map((item, idx) => {
+                {[...tickerItems, ...tickerItems].map((item, idx) => {
                   const up = item.change24h >= 0;
+                  const hasPrice = item.priceUsd > 0;
                   return (
                     <button
                       key={`${item.symbol}-${idx}`}
@@ -642,14 +613,14 @@ export function LandingPage({
                         size={18}
                         assetType={item.assetType === "crypto" ? "crypto" : "stock"}
                       />
-                      <span className="mono" style={{ fontWeight: 700 }}>
-                        {item.symbol}
-                      </span>
-                      <span className="mono">{formatCurrency(item.priceUsd)}</span>
-                      <span className={`mono ${up ? "positive" : "negative"}`} style={{ fontWeight: 600 }}>
-                        {up ? "+" : ""}
-                        {item.change24h.toFixed(2)}%
-                      </span>
+                      <span style={{ fontWeight: 700 }}>{item.symbol}</span>
+                      <span className="tabular-nums">{hasPrice ? formatCurrency(item.priceUsd) : "—"}</span>
+                      {hasPrice && (
+                        <span className={`tabular-nums ${up ? "positive" : "negative"}`} style={{ fontWeight: 600 }}>
+                          {up ? "+" : ""}
+                          {item.change24h.toFixed(2)}%
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -658,14 +629,14 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Capabilities & Security */}
+        {/* Capabilities & Protection */}
         <section id="capabilities" className="landing-section">
           <div className="landing-container">
             <div className="section-head-row">
               <div>
-                <h2 className="section-title-display">Your markets, in one place.</h2>
+                <h2 className="section-title-display">Your money, clearly organized.</h2>
                 <p className="section-sub-lead">
-                  Set recurring plans, protect your account with multi-factor security, and monitor live pricing in one workspace.
+                  Invest on autopilot, keep your account safe, and follow live prices without clutter.
                 </p>
               </div>
             </div>
@@ -673,11 +644,11 @@ export function LandingPage({
             <div className="capabilities-split">
               <div className="capabilities-pane">
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                  <h3 className="capabilities-title">Automated Weekly Accumulators</h3>
-                  <span className="meta-tag">52-week schedule</span>
+                  <h3 className="capabilities-title">Recurring Weekly Plans</h3>
+                  <span className="meta-tag">Flexible schedule</span>
                 </div>
                 <p className="capabilities-sub">
-                  Preview a recurring allocation across Bitcoin, Ethereum, and blue-chip U.S. equities. Pause or adjust anytime without resetting FIFO basis.
+                  Build your portfolio automatically across Bitcoin, Ethereum, and top U.S. companies. Adjust or cancel anytime.
                 </p>
 
                 <div className="sim-preset-pills" role="group" aria-label="Allocation mix presets">
@@ -697,9 +668,9 @@ export function LandingPage({
                 <div className="sim-slider-panel">
                   <div className="sim-slider-head">
                     <label htmlFor="weekly-sim-range" className="field-label">
-                      Weekly Allocation
+                      Weekly Contribution
                     </label>
-                    <div className="mono sim-output-readout">
+                    <div className="sim-output-readout tabular-nums">
                       {formatCurrency(weeklyAmount / rateMultiplier)} / wk ·{" "}
                       <strong>{formatCurrency(annualContributionUsd / rateMultiplier)} / yr</strong>
                     </div>
@@ -721,7 +692,7 @@ export function LandingPage({
                     <div key={s.label}>
                       <div className="sim-split-meta">
                         <span>{s.label}</span>
-                        <span className="mono">{s.pct}%</span>
+                        <span className="tabular-nums">{s.pct}%</span>
                       </div>
                       <div className="sim-bar-track">
                         <div className={`sim-bar-fill tone-${s.tone}`} style={{ width: `${s.pct}%` }} />
@@ -733,59 +704,59 @@ export function LandingPage({
 
               <div id="security" className="capabilities-pane">
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                  <h3 className="capabilities-title">Anonymity, KYC &amp; 24h Custody Lock</h3>
+                  <h3 className="capabilities-title">Built-in Account Protection</h3>
                   <ObservatoryIcons.ShieldCheck size={18} className="positive" aria-hidden="true" />
                 </div>
                 <p className="capabilities-sub">
-                  Mandatory phone OTP + encrypted compliance vault protect every new account ($0.00 until verified), while live AI Concierge escalates urgent tickets to on-duty admins.
+                  Every account is protected with phone verification, private ID review, and live customer support whenever you need help.
                 </p>
 
                 <div className="custody-layers">
                   <div className="custody-layer-row">
                     <ObservatoryIcons.Send size={16} aria-hidden="true" />
                     <div>
-                      <div className="custody-layer-title">Telegram + Email + Google Auth</div>
-                      <div className="custody-layer-meta">Phone OTP enforced across all sign-ups</div>
+                      <div className="custody-layer-title">Easy, Secure Sign-In</div>
+                      <div className="custody-layer-meta">Sign in with Email, Google, or Telegram</div>
                     </div>
-                    <span className="status-pill status-pill-ok">Fast</span>
+                    <span className="status-pill status-pill-ok">Protected</span>
                   </div>
 
                   <div className="custody-layer-row">
                     <ObservatoryIcons.Smartphone size={16} aria-hidden="true" />
                     <div>
-                      <div className="custody-layer-title">24-Hour Withdrawal Security Hold</div>
-                      <div className="custody-layer-meta">SMS &amp; Email OTP + 24h anti-drain lock</div>
+                      <div className="custody-layer-title">24-Hour Withdrawal Pause</div>
+                      <div className="custody-layer-meta">Extra time to review every outbound transfer</div>
                     </div>
-                    <span className="meta-tag">24h Lock</span>
+                    <span className="meta-tag">24h Safety</span>
                   </div>
 
                   <div className="custody-layer-row">
                     <ObservatoryIcons.Lock size={16} aria-hidden="true" />
                     <div>
-                      <div className="custody-layer-title">AES-256 Encrypted KYC &amp; CardVault</div>
-                      <div className="custody-layer-meta">Direct Card &amp; Multi-Chain Crypto Funding</div>
+                      <div className="custody-layer-title">Simple Deposits &amp; Privacy</div>
+                      <div className="custody-layer-meta">Fund with card or crypto, hide balances anytime</div>
                     </div>
-                    <span className="meta-tag">Vault</span>
+                    <span className="meta-tag">Private</span>
                   </div>
                 </div>
               </div>
 
               <div className="capabilities-banner">
                 <div>
-                  <h3 className="capabilities-title">Transparent Signal &amp; Managed Strategies</h3>
+                  <h3 className="capabilities-title">Follow Proven Strategies</h3>
                   <p className="capabilities-sub" style={{ maxInlineSize: "62ch" }}>
-                    Subscribe to copier strategies or managed allocations that isolate capital inside dedicated sub-ledgers with verifiable fills.
+                    Mirror experienced portfolios with dedicated balances and clear performance history on every position.
                   </p>
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-                  <span className="status-pill status-pill-ok">Proportional Fill Mirroring</span>
-                  <span className="meta-tag">0.1% Spot Fee</span>
+                  <span className="status-pill status-pill-ok">Auto-Mirroring</span>
+                  <span className="meta-tag">0.1% Trading Fee</span>
                   <button
                     type="button"
-                    className="btn btn-dark"
+                    className="btn btn-primary"
                     onClick={() => onNavigateAuth("signup")}
                   >
-                    <span>Explore Copier Access</span>
+                    <span>Explore Strategies</span>
                     <ObservatoryIcons.ArrowRight size={15} aria-hidden="true" />
                   </button>
                 </div>
@@ -801,7 +772,7 @@ export function LandingPage({
               <div>
                 <h2 className="section-title-display">Live market prices</h2>
                 <p className="section-sub-lead">
-                  Inspect real-time cryptocurrency and U.S. equity quotes converted automatically to {currencyCode}.
+                  Track crypto and top U.S. stocks live in {currencyCode}.
                 </p>
               </div>
 
@@ -814,7 +785,7 @@ export function LandingPage({
                     id="landing-mkt-search"
                     type="search"
                     className="input"
-                    placeholder="Filter BTC, NVDA, AAPL…"
+                    placeholder="Search BTC, NVDA, AAPL…"
                     value={marketSearch}
                     onChange={(e) => setMarketSearch(e.target.value)}
                   />
@@ -843,7 +814,7 @@ export function LandingPage({
                     aria-pressed={marketTab === "stocks"}
                     onClick={() => setMarketTab("stocks")}
                   >
-                    U.S. Equities ({FEATURED_STOCKS.length})
+                    U.S. Stocks ({FEATURED_STOCKS.length})
                   </button>
                 </div>
               </div>
@@ -852,78 +823,85 @@ export function LandingPage({
             <div className="surface-panel-flush">
               <div className="table-wrapper" tabIndex={0} role="region" aria-label="Live market pricing table">
                 <table className="wave-table wave-table-responsive">
-                  <caption>Live spot crypto and U.S. equity pricing</caption>
+                  <caption>Live crypto and U.S. stock prices</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Instrument</th>
-                      <th scope="col">Class</th>
-                      <th scope="col">Spot Rate</th>
-                      <th scope="col">24h Move</th>
+                      <th scope="col">Asset</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Price</th>
+                      <th scope="col">24h Change</th>
                       <th scope="col">Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {allMarkets.map((row) => (
-                      <tr
-                        key={row.symbol}
-                        data-clickable="true"
-                        onClick={() =>
-                          onNavigateAuth("signin", {
-                            symbol: row.symbol,
-                            mode: row.assetType === "Crypto" ? "crypto" : "stocks",
-                          })
-                        }
-                      >
-                        <th scope="row" data-label="Instrument">
-                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                            {row.assetType === "Crypto" ? (
-                              <CoinIcon symbol={row.symbol} size={32} />
-                            ) : (
-                              <StockLogo symbol={row.symbol} size={32} />
-                            )}
-                            <div>
-                              <div style={{ fontWeight: 600 }}>{row.name}</div>
-                              <div className="muted mono" style={{ fontSize: 11 }}>
-                                {row.symbol}
+                    {allMarkets.map((row) => {
+                      const hasPrice = row.priceUsd > 0;
+                      return (
+                        <tr
+                          key={row.symbol}
+                          data-clickable="true"
+                          onClick={() =>
+                            onNavigateAuth("signin", {
+                              symbol: row.symbol,
+                              mode: row.assetType === "Crypto" ? "crypto" : "stocks",
+                            })
+                          }
+                        >
+                          <th scope="row" data-label="Asset">
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              {row.assetType === "Crypto" ? (
+                                <CoinIcon symbol={row.symbol} size={32} />
+                              ) : (
+                                <StockLogo symbol={row.symbol} size={32} />
+                              )}
+                              <div>
+                                <div style={{ fontWeight: 600, color: "var(--ink)" }}>{row.name}</div>
+                                <div className="muted" style={{ fontSize: 12 }}>
+                                  {row.symbol}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </th>
-                        <td data-label="Class">
-                          <span className="meta-tag">{row.assetType}</span>
-                        </td>
-                        <td data-label="Spot Rate" className="mono" style={{ fontWeight: 600 }}>
-                          {formatCurrency(row.priceUsd)}
-                        </td>
-                        <td data-label="24h Move">
-                          <span className={`status-pill ${row.up ? "status-pill-ok" : "status-pill-err"}`}>
-                            {row.up ? (
-                              <ObservatoryIcons.TrendingUp size={12} aria-hidden="true" />
+                          </th>
+                          <td data-label="Type">
+                            <span className="meta-tag">{row.assetType}</span>
+                          </td>
+                          <td data-label="Price" className="tabular-nums" style={{ fontWeight: 600 }}>
+                            {hasPrice ? formatCurrency(row.priceUsd) : "—"}
+                          </td>
+                          <td data-label="24h Change">
+                            {hasPrice ? (
+                              <span className={`status-pill ${row.up ? "status-pill-ok" : "status-pill-err"}`}>
+                                {row.up ? (
+                                  <ObservatoryIcons.TrendingUp size={12} aria-hidden="true" />
+                                ) : (
+                                  <ObservatoryIcons.TrendingDown size={12} aria-hidden="true" />
+                                )}
+                                <span className="tabular-nums">
+                                  {row.change24h >= 0 ? "+" : ""}
+                                  {row.change24h.toFixed(2)}%
+                                </span>
+                              </span>
                             ) : (
-                              <ObservatoryIcons.TrendingDown size={12} aria-hidden="true" />
+                              <span className="muted">—</span>
                             )}
-                            <span className="mono">
-                              {row.change24h >= 0 ? "+" : ""}
-                              {row.change24h.toFixed(2)}%
-                            </span>
-                          </span>
-                        </td>
-                        <td data-label="Action" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() =>
-                              onNavigateAuth("signup", {
-                                symbol: row.symbol,
-                                mode: row.assetType === "Crypto" ? "crypto" : "stocks",
-                              })
-                            }
-                          >
-                            Trade {row.symbol}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td data-label="Action" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() =>
+                                onNavigateAuth("signup", {
+                                  symbol: row.symbol,
+                                  mode: row.assetType === "Crypto" ? "crypto" : "stocks",
+                                })
+                              }
+                            >
+                              Trade {row.symbol}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -931,7 +909,7 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Member Quotes */}
+        {/* Member Quotes with real studio portraits */}
         <section className="landing-section" aria-labelledby="member-quotes-heading">
           <div className="landing-container">
             <div className="section-head-row">
@@ -940,7 +918,7 @@ export function LandingPage({
                   Built for clarity at every step
                 </h2>
                 <p className="section-sub-lead">
-                  How investors use Wave across daily portfolio tracking, recurring orders, and security checks.
+                  How members use Wave for everyday investing, live tracking, and peace of mind.
                 </p>
               </div>
             </div>
@@ -950,8 +928,21 @@ export function LandingPage({
                 <article key={q.author} className="quote-item">
                   <p className="quote-text">“{q.quote}”</p>
                   <div className="quote-meta">
-                    <strong style={{ color: "var(--ink)" }}>{q.author}</strong>
-                    <span>{q.role}</span>
+                    <div className="quote-author-row">
+                      <img
+                        src={q.avatar}
+                        alt={q.author}
+                        className="quote-avatar"
+                        width={40}
+                        height={40}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <div className="quote-author-info">
+                        <strong style={{ color: "var(--ink)" }}>{q.author}</strong>
+                        <span>{q.role}</span>
+                      </div>
+                    </div>
                   </div>
                 </article>
               ))}
@@ -965,9 +956,9 @@ export function LandingPage({
             <div className="closing-split-grid">
               <div className="closing-cta-panel">
                 <WaveLogo size={32} />
-                <h2 className="section-title-display">Questions &amp; settlement specifics</h2>
-                <p className="text-secondary" style={{ fontSize: "0.94rem", lineHeight: 1.6 }}>
-                  Open your unified crypto and U.S. equity account in minutes with live fee previews on every order.
+                <h2 className="section-title-display">Common questions</h2>
+                <p className="text-secondary" style={{ fontSize: "0.95rem", lineHeight: 1.6 }}>
+                  Everything you need to know about funding, safety, and trading on Wave.
                 </p>
                 <button
                   type="button"
@@ -1065,8 +1056,8 @@ export function LandingPage({
             </a>
           </nav>
 
-          <span className="muted mono" style={{ fontSize: "0.78rem" }}>
-            © 2026 Wave Markets · Digital &amp; Equity Custody
+          <span className="muted" style={{ fontSize: "0.8rem" }}>
+            © 2026 Wave Markets
           </span>
         </div>
       </footer>

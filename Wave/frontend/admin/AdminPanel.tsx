@@ -743,7 +743,9 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         {reqView==="pending"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>User</th><th>Status</th><th>Amount</th><th>Created</th><th>Actions</th></tr></thead><tbody>
           {pendingRequests.length===0&&<tr><td colSpan={6}><div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>Nothing pending — you're caught up.</div></td></tr>}
           {pendingRequests.map(r=>{
-            const unlockMs=r.type==="withdraw"&&r.available_at?new Date(String(r.available_at).replace(" ","T")+"Z").getTime():0;
+            const rawAvail=r.available_at?String(r.available_at).trim().replace(" ","T"):"";
+            const isoAvail=rawAvail?(/(?:Z|[+-]\d{2}:\d{2})$/i.test(rawAvail)?rawAvail:`${rawAvail}Z`):"";
+            const unlockMs=r.type==="withdraw"&&isoAvail?new Date(isoAvail).getTime():0;
             const msRemaining=unlockMs>Date.now()?unlockMs-Date.now():0;
             const holdLocked=msRemaining>0;
             const hrsLeft=Math.floor(msRemaining/3600000);

@@ -79,13 +79,13 @@ export function PortfolioPage({
             sub: topHolding ? `Top: ${topHolding.symbol} (${topShare.toFixed(0)}%)` : "No open positions",
           },
           {
-            label: "Settled Cash",
+            label: "Cash Available",
             val: formatMetric(port.cashBalance),
             full: cur(port.cashBalance),
             sub: port.totalValue > 0 ? `${cashPct.toFixed(1)}% liquid` : "Available cash",
           },
           {
-            label: "Positions Held",
+            label: "Assets Held",
             val: String(activeHoldings.length),
             full: undefined,
             sub:
@@ -110,7 +110,7 @@ export function PortfolioPage({
       <div className="grid-main-aside">
         <div className="surface-panel-flush">
           <div className="panel-header">
-            <h2 className="panel-title">Open Positions</h2>
+            <h2 className="panel-title">Your Holdings</h2>
             <span className="meta-tag">{activeHoldings.length} Active</span>
           </div>
 
@@ -118,19 +118,19 @@ export function PortfolioPage({
             <div style={{ padding: 20 }}>
               <EmptyState
                 compact
-                title="No assets in custody yet"
-                description="Your crypto and equity holdings will populate with live allocation percentages once an order settles."
+                title="No holdings yet"
+                description="Your crypto and stock holdings and allocation breakdown will appear here after your first order."
               />
             </div>
           ) : (
-            <div className="table-wrapper" tabIndex={0} role="region" aria-label="Portfolio open positions">
+            <div className="table-wrapper" tabIndex={0} role="region" aria-label="Portfolio holdings">
               <table className="wave-table wave-table-responsive">
-                <caption>Portfolio positions table</caption>
+                <caption>Your holdings</caption>
                 <thead>
                   <tr>
                     <th scope="col">Asset</th>
                     <th scope="col">Units</th>
-                    <th scope="col">Spot Rate</th>
+                    <th scope="col">Price</th>
                     <th scope="col">Value</th>
                     <th scope="col">Share</th>
                     <th scope="col">24h</th>
@@ -156,7 +156,7 @@ export function PortfolioPage({
                         <td data-label="Units" className="mono">
                           {h.amount.toFixed(4)}
                         </td>
-                        <td data-label="Spot Rate" className="mono">
+                        <td data-label="Price" className="mono">
                           {cur(h.price)}
                         </td>
                         <td data-label="Value" className="mono" style={{ fontWeight: 600 }}>
@@ -188,13 +188,13 @@ export function PortfolioPage({
         </div>
 
         {/* Allocation Donut */}
-        <div className="surface-panel">
+        <div className="surface-panel" style={{ minInlineSize: 0 }}>
           <div className="panel-header">
             <h2 className="panel-title">Allocation Mix</h2>
-            <span className="meta-tag">Weight %</span>
+            <span className="meta-tag">By Value</span>
           </div>
           {pieData.length === 0 ? (
-            <EmptyState compact title="No allocation weights" description="Acquire an asset to inspect portfolio weight distribution." />
+            <EmptyState compact title="No breakdown yet" description="Buy an asset to see how your portfolio is allocated." />
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 16, minInlineSize: 0 }}>
               <div className="chart-responsive-box" style={{ blockSize: mob ? 196 : 230 }}>

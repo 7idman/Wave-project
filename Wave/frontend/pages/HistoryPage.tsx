@@ -88,7 +88,7 @@ export function HistoryPage({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "wave-ledger.csv";
+    a.download = "wave-transactions.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -120,7 +120,7 @@ export function HistoryPage({
         <div className="responsive-filter-bar" style={{ padding: mob ? "12px 14px" : "12px 20px" }}>
           <div className="responsive-filter-search">
             <label htmlFor="history-search" className="visually-hidden">
-              Search ledger
+              Search transactions
             </label>
             <input
               id="history-search"
@@ -194,11 +194,11 @@ export function HistoryPage({
         {filtered.length === 0 ? (
           <div style={{ padding: 20 }}>
             <EmptyState
-              title={txs.length === 0 ? "No ledger entries yet" : "No matching transactions"}
+              title={txs.length === 0 ? "No transactions yet" : "No matching transactions"}
               description={
                 txs.length === 0
-                  ? "Every trade execution, fiat deposit, withdrawal, and allocation transfer will be stamped here."
-                  : "Adjust or reset your search query or date filters to view matching ledger records."
+                  ? "Your trades, deposits, withdrawals, and transfers will appear here."
+                  : "Adjust or clear your search or date filters to see matching transactions."
               }
             >
               {hasFilters && (
@@ -218,17 +218,17 @@ export function HistoryPage({
             </EmptyState>
           </div>
         ) : (
-          <div className="table-wrapper" tabIndex={0} role="region" aria-label="Transaction ledger">
+          <div className="table-wrapper" tabIndex={0} role="region" aria-label="Transaction history">
             <table className="wave-table wave-table-responsive">
-              <caption>Complete transaction ledger</caption>
+              <caption>Transaction history</caption>
               <thead>
                 <tr>
                   <th scope="col">Type</th>
                   <th scope="col">Asset</th>
                   <th scope="col">Amount</th>
-                  <th scope="col">Rate</th>
+                  <th scope="col">Price</th>
                   <th scope="col">Total</th>
-                  <th scope="col">Recorded</th>
+                  <th scope="col">Date</th>
                   <th scope="col">Status</th>
                 </tr>
               </thead>
@@ -252,13 +252,13 @@ export function HistoryPage({
                       <td data-label="Amount" className="mono">
                         {Number(tx.amount ?? 0).toFixed(4)}
                       </td>
-                      <td data-label="Rate" className="mono">
+                      <td data-label="Price" className="mono">
                         ${Number(tx.price ?? 0).toLocaleString()}
                       </td>
                       <td data-label="Total" className="mono" style={{ fontWeight: 600 }}>
                         ${Number(tx.total ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
-                      <td data-label="Recorded" className="text-secondary mono" style={{ fontSize: 12 }}>
+                      <td data-label="Date" className="text-secondary mono" style={{ fontSize: 12 }}>
                         {new Date(tx.created_at).toLocaleString()}
                       </td>
                       <td data-label="Status">{renderStatus(tx.status)}</td>
@@ -287,7 +287,7 @@ export function HistoryPage({
                 <span className="val">{Number(selectedTx.amount ?? 0).toFixed(4)}</span>
               </div>
               <div className="order-summary-row">
-                <span className="label">Execution Rate</span>
+                <span className="label">Price</span>
                 <span className="val">${Number(selectedTx.price ?? 0).toLocaleString()}</span>
               </div>
               <div className="order-summary-row">
@@ -297,7 +297,7 @@ export function HistoryPage({
                 </span>
               </div>
               <div className="order-summary-row">
-                <span className="label">Timestamp</span>
+                <span className="label">Date</span>
                 <span className="val">{new Date(selectedTx.created_at).toLocaleString()}</span>
               </div>
               <div className="order-summary-row">

@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 
 const STOCK_PALETTE = [
   ["#0F766E", "#115E59"],
@@ -11,11 +11,17 @@ const STOCK_PALETTE = [
   ["#334155", "#0F172A"],
 ] as const;
 
-function pickStockGradient(symbol: string, customColor?: string): [string, string] {
-  if (customColor) return [customColor, "#111318"];
+export const BUNDLED_STOCK_LOGOS = new Set([
+  "AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "NVDA", "META", "NFLX", "ADBE", "CRM",
+  "ORCL", "INTC", "AMD", "CSCO", "IBM", "JPM", "V", "MA", "BAC", "WFC", "GS", "MS",
+  "AXP", "JNJ", "PFE", "UNH", "ABBV", "MRK", "LLY", "WMT", "PG", "KO", "PEP", "MCD",
+  "NKE", "SBUX", "DIS", "HD", "COST", "XOM", "CVX", "BA", "CAT", "GE", "T", "VZ",
+]);
+
+function pickStockColor(symbol: string, customColor?: string): string {
+  if (customColor) return customColor;
   const hash = [...symbol].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const pair = STOCK_PALETTE[hash % STOCK_PALETTE.length];
-  return [pair[0], pair[1]];
+  return STOCK_PALETTE[hash % STOCK_PALETTE.length][0];
 }
 
 export function StockLogo({
@@ -29,49 +35,63 @@ export function StockLogo({
 }) {
   const ticker = (symbol || "?").trim().toUpperCase();
   const display = ticker.slice(0, 5);
-  const uid = useId().replace(/:/g, "");
-  const gradId = `stock-emblem-${display}-${uid}`;
-  const [startColor, endColor] = pickStockGradient(display, color);
-  const fontSize =
-    display.length >= 5 ? 8.5 : display.length === 4 ? 10 : display.length === 3 ? 11.5 : 13.5;
+  const [imgFailed, setImgFailed] = useState(false);
+  const bg = pickStockColor(display, color);
+  const hasAsset = BUNDLED_STOCK_LOGOS.has(ticker) && !imgFailed;
+
+  if (hasAsset) {
+    return (
+      <span
+        className="stock-logo stock-logo-img"
+        style={{ width: size, height: size } as CSSProperties}
+        aria-hidden="true"
+      >
+        <img
+          src={`/assets/logos/${ticker}.png`}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "contain",
+            borderRadius: "9999px",
+            display: "block",
+            background: "#ffffff",
+            padding: Math.max(2, Math.round(size * 0.08)),
+          }}
+        />
+      </span>
+    );
+  }
 
   return (
     <span
       className="stock-logo"
-      style={{ width: size, height: size, "--stock-fallback": startColor } as CSSProperties}
+      style={
+        {
+          width: size,
+          height: size,
+          backgroundColor: bg,
+          color: "#ffffff",
+          borderRadius: "9999px",
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "var(--font-mono)",
+          fontWeight: 700,
+          fontSize: Math.max(9, Math.round(size * (display.length >= 4 ? 0.25 : 0.31))),
+          letterSpacing: "-0.02em",
+          border: "1px solid rgba(15,20,25,0.12)",
+          flexShrink: 0,
+        } as CSSProperties
+      }
       aria-hidden="true"
     >
-      <svg viewBox="0 0 40 40" width={size} height={size} fill="none">
-        <defs>
-          <linearGradient id={gradId} x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={startColor} />
-            <stop offset="100%" stopColor={endColor} />
-          </linearGradient>
-        </defs>
-        <circle cx="20" cy="20" r="19" fill={`url(#${gradId})`} stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
-        <rect
-          x="5.5"
-          y="5.5"
-          width="29"
-          height="29"
-          rx="14.5"
-          stroke="rgba(255,255,255,0.16)"
-          strokeWidth="0.9"
-        />
-        <text
-          x="20"
-          y="20.5"
-          textAnchor="middle"
-          dominantBaseline="central"
-          fill="#ffffff"
-          fontSize={fontSize}
-          fontWeight="700"
-          letterSpacing="-0.03em"
-          fontFamily="var(--font-mono)"
-        >
-          {display}
-        </text>
-      </svg>
+      {display}
     </span>
   );
 }

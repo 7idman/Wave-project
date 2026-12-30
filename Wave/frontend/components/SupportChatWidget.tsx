@@ -142,7 +142,7 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
       if (res?.conversation) setConversation(res.conversation);
       if (Array.isArray(res?.messages)) setMessages(res.messages);
     } catch (e: any) {
-      setErr(e?.message || "Unable to route to support queue right now.");
+      setErr(e?.message || "Couldn't connect to our support team right now. Please try again.");
     } finally {
       setEscalating(false);
     }
@@ -150,10 +150,10 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
 
   const statusLabel =
     conversation?.status === "escalated"
-      ? "Live Agent Queue • Admins Alerted"
+      ? "Live support • Team notified"
       : conversation?.status === "resolved"
-        ? "Resolved • Reply to Reopen"
-        : "Wave AI Concierge • Online";
+        ? "Resolved • Reply to reopen"
+        : "Wave Support • Online";
 
   const hasUserSpoken = messages.some((m) => m.sender_type === "user");
 
@@ -193,16 +193,16 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
 
           <div className="support-security-note">
             <ObservatoryIcons.Lock size={12} aria-hidden="true" />
-            <span>AI answers instantly first. Complex issues route to on-duty human admins via push alert.</span>
+            <span>Get instant answers first, or connect directly with our support team anytime.</span>
           </div>
 
           <div className="support-messages" ref={listRef}>
             {messages.length === 0 && (
               <div className="support-welcome">
                 <div className="support-msg ai">
-                  <div className="support-msg-sender">Wave AI Concierge</div>
+                  <div className="support-msg-sender">Wave Support</div>
                   <div className="support-msg-body">
-                    Hello{user?.name ? `, ${user.name.split(" ")[0]}` : ""}. Ask about encrypted KYC, Card &amp; Crypto deposits, 24-hour withdrawal protection, or request a human specialist anytime.
+                    Hi{user?.name ? `, ${user.name.split(" ")[0]}` : ""}. Ask about identity verification, card or crypto deposits, withdrawal protection, or chat with our support team anytime.
                   </div>
                 </div>
                 <div className="support-quick-chips">
@@ -230,7 +230,7 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
                       : m.sender_type === "agent"
                         ? "Wave Support Agent"
                         : m.sender_type === "system"
-                          ? "Routing"
+                          ? "Support Update"
                           : "You")}
                 </div>
                 <div className="support-msg-body">{m.body}</div>
@@ -279,7 +279,7 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
                 disabled={escalating}
               >
                 <ObservatoryIcons.ShieldCheck size={13} aria-hidden="true" />
-                <span>{escalating ? "Alerting Admins…" : "Connect to Human Agent"}</span>
+                <span>{escalating ? "Connecting to team…" : "Connect to Human Agent"}</span>
               </button>
             )}
             {conversation?.status === "escalated" && (
@@ -303,8 +303,8 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
               onChange={(e) => setDraft(e.target.value)}
               placeholder={
                 conversation?.status === "escalated"
-                  ? "Message live Wave support agent…"
-                  : "Ask Wave AI Concierge…"
+                  ? "Message our support team…"
+                  : "Ask Wave Support…"
               }
               aria-label="Support message"
               disabled={sending}
@@ -329,7 +329,7 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
         ) : (
           <ObservatoryIcons.HelpCircle size={18} aria-hidden="true" />
         )}
-        <span>{open ? "Close Support" : "Support • AI & Live"}</span>
+        <span>{open ? "Close" : "Support"}</span>
       </button>
     </div>
   );

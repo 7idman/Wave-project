@@ -73,7 +73,7 @@ export function NotificationsPage({
         {/* Alert Channels */}
         <div className="surface-panel">
           <div className="panel-header">
-            <h2 className="panel-title">Alert Channels</h2>
+            <h2 className="panel-title">Notifications</h2>
             <ObservatoryIcons.Bell size={16} aria-hidden="true" />
           </div>
 
@@ -82,7 +82,7 @@ export function NotificationsPage({
               <div>
                 <div className="setting-label">Security &amp; Sign-In Alerts</div>
                 <div className="setting-desc">
-                  Email notice on unrecognized sessions and IP shifts
+                  Email alerts for new sign-ins or unfamiliar locations
                 </div>
               </div>
               <Toggle
@@ -94,9 +94,9 @@ export function NotificationsPage({
 
             <div className="setting-row">
               <div>
-                <div className="setting-label">Order &amp; Execution Receipts</div>
+                <div className="setting-label">Trade Confirmations</div>
                 <div className="setting-desc">
-                  Confirmations when spot, auto-invest, or transfer fills clear
+                  Alerts when your trades, plans, or transfers complete
                 </div>
               </div>
               <Toggle
@@ -108,9 +108,9 @@ export function NotificationsPage({
 
             <div className="setting-row">
               <div>
-                <div className="setting-label">Balance &amp; Custody Push</div>
+                <div className="setting-label">Balance Alerts</div>
                 <div className="setting-desc">
-                  Browser push notices for deposits and withdrawals
+                  Browser alerts when deposits or withdrawals update
                 </div>
               </div>
               <button
@@ -126,9 +126,9 @@ export function NotificationsPage({
             {isAdmin && (
               <div className="setting-row">
                 <div>
-                  <div className="setting-label">Admin Queue Push</div>
+                  <div className="setting-label">Review Queue Alerts</div>
                   <div className="setting-desc">
-                    Real-time alert when member verification or funding awaits review
+                    Instant alerts when verifications or deposits need review
                   </div>
                 </div>
                 <button
@@ -145,7 +145,7 @@ export function NotificationsPage({
             <div style={{ paddingTop: 14, borderTop: "1px solid var(--border)" }}>
               <button type="button" className="btn btn-primary btn-sm" onClick={onManagePriceAlerts}>
                 <ObservatoryIcons.SlidersHorizontal size={14} aria-hidden="true" />
-                <span>Manage Target Price Alerts</span>
+                <span>Price Alerts</span>
               </button>
             </div>
           </div>
@@ -154,22 +154,22 @@ export function NotificationsPage({
         {/* Platform Bulletins */}
         <div className="surface-panel">
           <div className="panel-header">
-            <h2 className="panel-title">Platform Advisories</h2>
-            <span className="meta-tag">{siteUpdates.length} Posted</span>
+            <h2 className="panel-title">Platform Updates</h2>
+            <span className="meta-tag">{siteUpdates.length} Updates</span>
           </div>
           {notificationLoading ? (
             <PanelLoading rows={3} label="Loading platform updates" />
           ) : siteUpdates.length === 0 ? (
             <EmptyState
               compact
-              title="No active advisories"
-              description="System release notes and maintenance bulletins appear here."
+              title="No updates yet"
+              description="Product news and service updates appear here."
             />
           ) : (
             <div>
               {siteUpdates.map((u) => (
                 <div key={u.id} className="activity-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, minInlineSize: 0 }}>
                     <strong style={{ fontSize: 14, color: "var(--ink)" }}>{u.title}</strong>
                     <span className="text-secondary mono" style={{ fontSize: 12 }}>
                       {new Date(u.created_at).toLocaleDateString()}
@@ -188,7 +188,7 @@ export function NotificationsPage({
       {/* Recent Account Activity */}
       <div className="surface-panel">
         <div className="panel-header">
-          <h2 className="panel-title">Recent Account Events</h2>
+          <h2 className="panel-title">Recent Activity</h2>
           <span className="meta-tag">{activities.length} Events</span>
         </div>
         {notificationLoading ? (
@@ -196,24 +196,24 @@ export function NotificationsPage({
         ) : activities.length === 0 ? (
           <EmptyState
             compact
-            title="No logged events yet"
-            description="Your orders, deposits, profile edits, and alert triggers will appear in chronological order."
+            title="No recent activity"
+            description="Your orders, deposits, profile updates, and alerts will appear here."
           />
         ) : (
           <div>
             {activities.map((a) => (
               <div key={a.id} className="activity-row">
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minInlineSize: 0 }}>
                   <ActivityGlyph type={a.type} />
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: 14, color: "var(--ink)" }}>{a.label}</div>
+                  <div style={{ minInlineSize: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 14, color: "var(--ink)", overflowWrap: "anywhere" }}>{a.label}</div>
                     <div className="text-secondary mono" style={{ fontSize: 12 }}>
                       {new Date(a.created_at).toLocaleString()}
                     </div>
                   </div>
                 </div>
                 {a.amount ? (
-                  <span className="mono" style={{ fontWeight: 600, color: "var(--ink)" }}>
+                  <span className="mono" style={{ fontWeight: 600, color: "var(--ink)", flexShrink: 0 }}>
                     ${Number(a.amount).toLocaleString()}
                   </span>
                 ) : null}
@@ -236,14 +236,14 @@ export function NotificationsPage({
             <EmptyState compact title="No active sessions found" description="Sign in again to register this device." />
           </div>
         ) : (
-          <div className="table-wrapper" tabIndex={0} role="region" aria-label="Authenticated device sessions">
+          <div className="table-wrapper" tabIndex={0} role="region" aria-label="Active devices and sessions">
             <table className="wave-table wave-table-responsive">
-              <caption>Authenticated device sessions</caption>
+              <caption>Active devices and sessions</caption>
               <thead>
                 <tr>
                   <th scope="col">Device</th>
                   <th scope="col">Signed In</th>
-                  <th scope="col">Trust</th>
+                  <th scope="col">Status</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
@@ -257,11 +257,11 @@ export function NotificationsPage({
                     <td data-label="Signed In" className="text-secondary mono" style={{ fontSize: 12 }}>
                       {new Date(s.login_at).toLocaleString()}
                     </td>
-                    <td data-label="Trust">
+                    <td data-label="Status">
                       {s.trusted ? (
                         <span className="status-pill status-pill-ok">Trusted</span>
                       ) : (
-                        <span className="meta-tag">Standard</span>
+                        <span className="meta-tag">Signed in</span>
                       )}
                     </td>
                     <td data-label="Actions">

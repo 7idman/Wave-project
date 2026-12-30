@@ -30,6 +30,11 @@ declare global {
 }
 
 const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+export const DEFAULT_TURNSTILE_SITE_KEY = "0x4AAAAAAEKB6tjawOsoo4ov";
+
+function getSiteKey(): string {
+  return (import.meta.env.VITE_TURNSTILE_SITE_KEY || DEFAULT_TURNSTILE_SITE_KEY).trim();
+}
 
 function loadTurnstileScript(): Promise<void> {
   if (typeof window === "undefined" || typeof document === "undefined") {
@@ -93,7 +98,7 @@ export function preloadTurnstileScript(): Promise<void> {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return Promise.resolve();
   }
-  if (!import.meta.env.VITE_TURNSTILE_SITE_KEY) {
+  if (!getSiteKey()) {
     return Promise.resolve();
   }
   return loadTurnstileScript().catch(() => undefined);
@@ -170,7 +175,7 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
   useEffect(() => {
     let cancelled = false;
     let timeoutId: number | undefined;
-    const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+    const siteKey = getSiteKey();
 
     setReady(false);
     setMissingKey(false);

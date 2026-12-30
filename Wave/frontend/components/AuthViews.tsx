@@ -184,16 +184,55 @@ function TelegramLoginSection({
   );
 }
 
+const AUTH_TYPEWRITER_PHRASES = [
+  "Simple. Private. Built for you.",
+  "Crypto and U.S. stocks together.",
+  "Clear fees on every order.",
+  "Protected transfers, 24/7 support.",
+];
+
 export function AuthViews(p: AuthViewsProps) {
   const [showLoginPw, setShowLoginPw] = useState(false);
   const [showRegPw, setShowRegPw] = useState(false);
   const [localEmailOtp, setLocalEmailOtp] = useState("");
+  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [typedText, setTypedText] = useState(AUTH_TYPEWRITER_PHRASES[0]);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    if (import.meta.env.VITE_TURNSTILE_SITE_KEY) {
-      void preloadTurnstileScript();
-    }
+    void preloadTurnstileScript();
   }, []);
+
+  // Subtle Apple-style typing headline loop on the auth editorial panel
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setTypedText(AUTH_TYPEWRITER_PHRASES[0]);
+      return;
+    }
+    const target = AUTH_TYPEWRITER_PHRASES[phraseIdx];
+    const delay = isDeleting
+      ? 26
+      : typedText === target
+      ? 2100
+      : 48;
+
+    const timer = window.setTimeout(() => {
+      if (!isDeleting && typedText === target) {
+        setIsDeleting(true);
+      } else if (isDeleting && typedText.length === 0) {
+        setIsDeleting(false);
+        setPhraseIdx((i) => (i + 1) % AUTH_TYPEWRITER_PHRASES.length);
+      } else {
+        setTypedText(
+          isDeleting
+            ? target.slice(0, typedText.length - 1)
+            : target.slice(0, typedText.length + 1)
+        );
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [isDeleting, phraseIdx, typedText]);
 
   if (p.routeView === "terms" || p.routeView === "privacy") {
     return (
@@ -239,7 +278,8 @@ export function AuthViews(p: AuthViewsProps) {
       </a>
 
       <aside className="auth-aside" aria-label="Platform Overview">
-        <div>
+        <div className="auth-aside-backdrop" aria-hidden="true" />
+        <div className="auth-aside-inner">
           <a
             href="/"
             className="brand-lockup"
@@ -253,32 +293,34 @@ export function AuthViews(p: AuthViewsProps) {
           </a>
 
           <h2 className="auth-aside-title">
-            {isSignUp
-              ? "Private, verified, and fast execution."
-              : "Welcome back to Wave."}
+            {isSignUp ? "Open your Wave account." : "Welcome back."}
           </h2>
+          <p className="auth-typewriter-line" aria-live="off">
+            <span>{typedText}</span>
+            <span className="auth-typewriter-caret" aria-hidden="true" />
+          </p>
           <p className="auth-aside-desc">
-            Zero-tracking privacy controls, mandatory encrypted KYC vault screening, and instant Card &amp; Crypto funding from one hardened ledger.
+            Manage crypto and U.S. stocks together with clear pricing, private balances, and fast funding.
           </p>
 
           <div className="auth-aside-points">
             <div className="auth-aside-point">
               <ObservatoryIcons.ShieldCheck size={16} className="positive" aria-hidden="true" />
-              <span>Stealth balance masking, TOTP 2FA &amp; Telegram Auth</span>
+              <span>Private balance mode &amp; extra sign-in protection</span>
             </div>
             <div className="auth-aside-point">
               <ObservatoryIcons.Lock size={16} style={{ color: "var(--accent-text)" }} aria-hidden="true" />
-              <span>24-hour withdrawal security hold + mandatory phone OTP</span>
+              <span>24-hour safety pause on outbound withdrawals</span>
             </div>
             <div className="auth-aside-point">
               <ObservatoryIcons.FileCheck2 size={16} style={{ color: "var(--ink-2)" }} aria-hidden="true" />
-              <span>AES-256-GCM KYC vault reviewed directly by compliance</span>
+              <span>Fast, private identity check reviewed by our team</span>
             </div>
           </div>
         </div>
 
         <p className="auth-aside-foot">
-          Protected by automated perimeter screening, encrypted token rotation, and real-time account alerts.
+          Live support available 24/7 whenever you need a hand.
         </p>
       </aside>
 
@@ -473,7 +515,7 @@ export function AuthViews(p: AuthViewsProps) {
                   className="auth-mode-btn"
                   aria-selected={!isSignUp}
                   onMouseEnter={() => {
-                    if (import.meta.env.VITE_TURNSTILE_SITE_KEY) void preloadTurnstileScript();
+                    void preloadTurnstileScript();
                   }}
                   onClick={() => {
                     p.setLoginErr("");
@@ -488,7 +530,7 @@ export function AuthViews(p: AuthViewsProps) {
                   className="auth-mode-btn"
                   aria-selected={isSignUp}
                   onMouseEnter={() => {
-                    if (import.meta.env.VITE_TURNSTILE_SITE_KEY) void preloadTurnstileScript();
+                    void preloadTurnstileScript();
                   }}
                   onClick={() => {
                     p.setLoginErr("");
@@ -827,7 +869,7 @@ export function AuthViews(p: AuthViewsProps) {
                   >
                     <h1 className="auth-heading">Sign In to Wave</h1>
                     <p className="auth-sub">
-                      Enter your verified email and password to access your portfolio.
+                      Sign in to manage your crypto and stock portfolio.
                     </p>
 
                     <div className="field-group">
@@ -1176,10 +1218,10 @@ export function AuthViews(p: AuthViewsProps) {
                     </div>
                     <span id="reg-pw-hint" className="field-hint">
                       {pwLengthOk && pwMixedOk
-                        ? "Strong passphrase confirmed (length and mixed characters met)."
+                        ? "Strong password ready."
                         : pwLengthOk
-                        ? "8+ characters met. Add uppercase letters and numbers for stronger custody security."
-                        : "Minimum 8 characters with uppercase, lowercase, and numeric characters recommended."}
+                        ? "Add uppercase letters and numbers for extra safety."
+                        : "Use at least 8 characters with letters and numbers."}
                     </span>
                   </div>
 

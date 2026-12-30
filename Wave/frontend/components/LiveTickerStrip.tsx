@@ -1,8 +1,6 @@
-import { useState } from "react";
 import type { Price } from "../types";
 import { COINS } from "../data/market";
 import { AssetIcon } from "./PlatformPrimitives";
-import { ObservatoryIcons } from "./ObservatoryIcons";
 
 export interface TickerItemConfig {
   symbol: string;
@@ -36,8 +34,6 @@ export function LiveTickerStrip({
   formatPrice,
   onSelectAsset,
 }: LiveTickerStripProps) {
-  const [paused, setPaused] = useState(false);
-
   const visibleAssets = assets.filter((item) => {
     const p = prices[item.symbol]?.price;
     return typeof p === "number" && p > 0;
@@ -45,7 +41,7 @@ export function LiveTickerStrip({
   const list = visibleAssets.length ? visibleAssets : assets;
 
   const fmt = (val?: number) => {
-    if (typeof val !== "number" || val <= 0) return "Syncing";
+    if (typeof val !== "number" || val <= 0) return "—";
     if (formatPrice) return formatPrice(val);
     return val >= 1000
       ? `$${val.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
@@ -54,23 +50,9 @@ export function LiveTickerStrip({
 
   return (
     <div className="workspace-ticker-shell" aria-label="Live market quotes">
-      <button
-        type="button"
-        className="btn btn-secondary btn-sm ticker-pause-btn"
-        onClick={() => setPaused((p) => !p)}
-        aria-label={paused ? "Play live market ticker" : "Pause live market ticker"}
-        title={paused ? "Resume ticker" : "Pause ticker"}
-      >
-        {paused ? (
-          <ObservatoryIcons.Play size={12} aria-hidden="true" />
-        ) : (
-          <ObservatoryIcons.Pause size={12} aria-hidden="true" />
-        )}
-      </button>
-
-      <div className={`ticker-track-viewport ${paused ? "is-paused" : ""}`}>
+      <div className="ticker-track-viewport">
         <div className="ticker-track-inner">
-          {(paused ? list : [...list, ...list]).map((item, idx) => {
+          {[...list, ...list].map((item, idx) => {
             const quote = prices[item.symbol];
             const chg = quote?.change24h ?? 0;
             const up = chg >= 0;

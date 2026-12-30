@@ -5,7 +5,7 @@ import { StockLogo } from "./StockLogo";
 afterEach(cleanup);
 
 describe("StockLogo", () => {
-  it("renders a zero-network SVG monogram emblem with no external image requests", () => {
+  it("renders high-res offline local PNG logos with zero external HTTP requests", () => {
     const { container, rerender } = render(<StockLogo symbol="AAPL" size={48} />);
     const logo = container.querySelector(".stock-logo") as HTMLElement;
     expect(logo).toBeTruthy();
@@ -13,23 +13,24 @@ describe("StockLogo", () => {
     expect(logo.style.width).toBe("48px");
     expect(logo.style.height).toBe("48px");
 
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.innerHTML).not.toContain("google.com");
+    const img = container.querySelector("img") as HTMLImageElement;
+    expect(img).toBeTruthy();
+    expect(img.getAttribute("src")).toBe("/assets/logos/AAPL.png");
     expect(container.innerHTML).not.toContain("http");
-    expect(container.querySelector("svg")).toBeTruthy();
-    expect(logo.textContent).toBe("AAPL");
 
     rerender(<StockLogo symbol="MSFT" size={48} />);
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector("svg")).toBeTruthy();
-    expect(logo.textContent).toBe("MSFT");
+    const img2 = container.querySelector("img") as HTMLImageElement;
+    expect(img2.getAttribute("src")).toBe("/assets/logos/MSFT.png");
   });
 
-  it("normalizes casing and renders long or custom-colored tickers cleanly", () => {
-    const { container } = render(<StockLogo symbol=" googl " color="#123456" />);
-    const logo = container.querySelector(".stock-logo") as HTMLElement;
+  it("normalizes casing and falls back cleanly for unbundled tickers", () => {
+    const { container, rerender } = render(<StockLogo symbol=" googl " />);
+    expect((container.querySelector("img") as HTMLImageElement).getAttribute("src")).toBe("/assets/logos/GOOGL.png");
+
+    rerender(<StockLogo symbol="xyzq" color="#123456" />);
     expect(container.querySelector("img")).toBeNull();
-    expect(logo.textContent).toBe("GOOGL");
-    expect(logo.style.getPropertyValue("--stock-fallback")).toBe("#123456");
+    const fallback = container.querySelector(".stock-logo") as HTMLElement;
+    expect(fallback.textContent).toBe("XYZQ");
+    expect(fallback.style.backgroundColor).toBe("rgb(18, 52, 86)");
   });
 });

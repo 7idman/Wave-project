@@ -17,7 +17,17 @@
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const { fetchWithTimeout } = require("../utils/http");
 
-async function verifyTurnstileToken(token, remoteIp) {
+function parseExpectedHostnames() {
+  const raw = process.env.TURNSTILE_EXPECTED_HOSTNAMES;
+  if (!raw || typeof raw !== "string") return null;
+  const hostnames = raw
+    .split(",")
+    .map(host => host.trim().toLowerCase())
+    .filter(Boolean);
+  return hostnames.length > 0 ? new Set(hostnames) : null;
+}
+
+async function verifyTurnstileToken(token, remoteIp, options = {}) {
   const secret = process.env.TURNSTILE_SECRET_KEY;
   if (!secret) {
     console.error("TURNSTILE_SECRET_KEY is not set; failing closed, verification rejected.");
@@ -41,6 +51,24 @@ async function verifyTurnstileToken(token, remoteIp) {
     if (!data.success) {
       return { success: false, reason: (data["error-codes"] || []).join(",") || "invalid_token" };
     }
+
+    const expectedHostnames = parseExpectedHostnames();
+    if (expectedHostnames) {
+      const hostname = typeof data.hostname === "string" ? data.hostname.trim().toLowerCase() : "";
+      if (!hostname || !expectedHostnames.has(hostname)) {
+        return { success: false, reason: "hostname_mismatch" };
+      }
+    }
+
+    const expectedAction = typeof options?.expectedAction === "string"
+      ? options.expectedAction.trim()
+      : "";
+    if (expectedAction && data.action !== undefined && data.action !== null && data.action !== "") {
+      if (String(data.action) !== expectedAction) {
+        return { success: false, reason: "action_mismatch" };
+      }
+    }
+
     return { success: true };
   } catch (err) {
     // Network error, timeout, malformed response, etc. — fail closed.

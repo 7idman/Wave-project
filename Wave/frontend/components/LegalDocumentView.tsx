@@ -10,35 +10,35 @@ interface LegalDocumentViewProps {
 
 const TERMS_SECTIONS = [
   {
-    h: "1. Account Eligibility & Custody Scope",
-    t: "Wave provides retail brokerage routing for cryptocurrency spot markets and fractional U.S. equities. You must be 18 or older, reside in an eligible jurisdiction, and maintain accurate phone and identity verification details.",
+    h: "1. Account Eligibility & Services",
+    t: "Wave provides access to cryptocurrency spot markets and fractional U.S. stocks. You must be 18 or older, live in an eligible region, and keep your phone and identity verification details accurate.",
   },
   {
     h: "2. Order Execution & Market Risk",
-    t: "Cryptocurrency and equity prices move continuously. Executed buy, sell, auto-invest, copier, and managed orders settle against live quotes with transparent fee schedules displayed prior to confirmation.",
+    t: "Cryptocurrency and stock prices change continuously. Buy, sell, auto-invest, copier, and managed orders execute at live quotes, with applicable fees shown before you confirm.",
   },
   {
-    h: "3. Security Obligations",
+    h: "3. Keeping Your Account Secure",
     t: "You are responsible for safeguarding credentials, authenticator backup codes, and verified devices. Report unrecognized access immediately via Active Sessions or password reset.",
   },
   {
     h: "4. Withdrawal Verification & Limits",
-    t: "Outbound withdrawals and sensitive account changes require secondary security checks including email confirmation codes, risk OTPs, or TOTP verification before funds are released.",
+    t: "Withdrawals and sensitive account changes require an extra security check—such as an email confirmation code, one-time security code, or authenticator app verification—before funds are released.",
   },
 ];
 
 const PRIVACY_SECTIONS = [
   {
     h: "1. Overview",
-    t: "Wave collects only the data required to operate custody ledgers, route verified trades, prevent unauthorized account access, and meet regulatory KYC/AML record obligations.",
+    t: "Wave collects only the information needed to maintain your account and balances, process your trades, prevent unauthorized access, and meet legal identity-verification requirements.",
   },
   {
     h: "2. Information We Collect",
-    t: "Identity records (full name, date of birth, country), contact channels (verified email and phone number), transaction ledger timestamps, and device/session telemetry.",
+    t: "Identity details (full name, date of birth, country), contact details (verified email and phone number), transaction history, and basic device and sign-in activity.",
   },
   {
     h: "3. How We Use Your Data",
-    t: "Operating multi-asset accounts, verifying withdrawals, alerting you on unrecognized sign-ins, and computing chronological FIFO tax/portfolio reporting.",
+    t: "Running your multi-asset account, verifying withdrawals, alerting you to unrecognized sign-ins, and preparing accurate transaction and portfolio reports.",
   },
   {
     h: "4. Legal Basis & Sharing",
@@ -46,7 +46,7 @@ const PRIVACY_SECTIONS = [
   },
   {
     h: "5. Your Rights & Controls",
-    t: "You can inspect sessions, revoke trusted devices, download plaintext disclosures, or initiate account closure directly within Settings.",
+    t: "You can review active sessions, remove trusted devices, download these documents as plain text, or close your account directly in Settings.",
   },
 ];
 
