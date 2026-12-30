@@ -639,7 +639,8 @@ router.get("/:symbol/history", async (req, res) => {
       [symbol, `-${windowHours} hours`]
     );
     const localPoints = dbRows.filter(p => isPositivePrice(p.price));
-    if (localPoints.length >= 6) {
+    const distinctPrices = new Set(localPoints.map(p => Number(p.price).toFixed(6))).size;
+    if (localPoints.length >= 6 && distinctPrices >= 6) {
       return res.json({ symbol, points: localPoints });
     }
 

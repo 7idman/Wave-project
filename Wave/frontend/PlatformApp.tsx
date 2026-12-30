@@ -7,6 +7,7 @@ import "./styles/app.css";
 const LandingPage = lazy(() => import("./components/LandingPage").then((module) => ({ default: module.LandingPage })));
 const AuthViews = lazy(() => import("./components/AuthViews").then((module) => ({ default: module.AuthViews })));
 import { LegalDocumentView } from "./components/LegalDocumentView";
+import { AmbientLiveBackdrop } from "./components/AmbientLiveBackdrop";
 import { ObservatoryIcons } from "./components/ObservatoryIcons";
 import { api } from "./api/client";
 import type { User, Price, Portfolio, Tx, Strategy, CopierPortfolio, ManagedPortfolio, TierInfo, BalancePoint, WalletAnalytics, InvestmentPlanRecord } from "./types";
@@ -39,7 +40,7 @@ const STOCK_TICKER_ASSETS:TickerItemConfig[]=["AAPL","MSFT","GOOGL","AMZN","TSLA
 
 // Shared across every transaction status badge in this file. 'processing'
 // and 'awaiting_review' are mid-flight states (SMS/email verification in
-// progress, or sitting in front of an admin) — styled the same as
+// progress, or sitting in front of an admin) - styled the same as
 // 'pending' rather than defaulting to the green "success" style that a
 // catch-all else would otherwise give them.
 function txStatusBadge(status:string){
@@ -67,7 +68,7 @@ const PHONE_COUNTRIES=[
 const keyToBytes=(key:string)=>{const pad="=".repeat((4-key.length%4)%4);const raw=atob((key+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));};
 
 /* Count-up animation for stat values. Ramps from its previous value to `value`
-   over ~600ms using requestAnimationFrame — no animation library needed. */
+   over ~600ms using requestAnimationFrame - no animation library needed. */
 
 
 const getSystemTheme=():"Light"|"Dark"=>{
@@ -81,7 +82,7 @@ export default function App(){
   const[accountLoading,setAccountLoading]=useState(false);
   const[showTour,setShowTour]=useState(false);
   const dismissTour=()=>{localStorage.setItem("wave_tour_seen","1");setShowTour(false);};
-  // On first load, if a saved token exists, verify it and restore the session —
+  // On first load, if a saved token exists, verify it and restore the session -
   // this is what fixes "refresh logs me out". Runs once when the app mounts.
   useEffect(()=>{
     let cancelled=false;
@@ -93,7 +94,7 @@ export default function App(){
       if(cancelled) return;
       const u=d.user;
       if(!u){
-        // Backend returned 200 without a user object — treat it like an invalid
+        // Backend returned 200 without a user object - treat it like an invalid
         // session instead of crashing on u.name below, so we fall through to
         // the .catch() and clear the bad token rather than silently breaking.
         const error:any=new Error("Malformed /auth/me response: missing user");
@@ -658,7 +659,7 @@ export default function App(){
     const stateVersion=accountStateVersionRef.current;
     const requestId=++accountRequestIdRef.current;
     accountDataRequestRef.current=(async()=>{
-      // Each account call is independent — one failing won't block the other.
+      // Each account call is independent - one failing won't block the other.
       // Market prices have their own public 20-second poll above.
       try{
         const pf=await api.get("/portfolio");
@@ -879,7 +880,7 @@ export default function App(){
           message:d.message,
         });
         setCopierOtpCode("");
-        toast2(d.message||"Verification required — check your phone for a code.","ℹ");
+        toast2(d.message||"Verification required - check your phone for a code.","ℹ");
         return;
       }
       toast2(d?.message||(copierTransferOpen.mode==="add"?"Funds added to copier":"Funds returned to main cash"));
@@ -933,7 +934,7 @@ export default function App(){
         frequency:opts?.frequency?opts.frequency.replace(/-/g,"").toLowerCase():undefined,
       });
       await Promise.all([loadData(),loadInvestmentPlans()]);
-      toast2(`${label} activated — $${Number(amount.toFixed(2)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} deducted from balance.`,"🟢");
+      toast2(`${label} activated - $${Number(amount.toFixed(2)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} deducted from balance.`,"🟢");
       return d;
     }catch(e:any){
       if(e?.code==="KYC_REQUIRED") setKycOpen(true);
@@ -1030,7 +1031,7 @@ export default function App(){
       if(err.code==="TURNSTILE_REQUIRED"){
         setLoginTurnstileRequired(true);
         setLoginTurnstileToken("");setLoginTurnstileResetTrigger(k=>k+1);
-        setLoginErr(loginTurnstileToken?"Verification failed — please try again.":"Please complete the verification challenge below, then sign in again.");
+        setLoginErr(loginTurnstileToken?"Verification failed - please try again.":"Please complete the verification challenge below, then sign in again.");
       }else if(err.code==="EMAIL_VERIFICATION_REQUIRED"){
         setShowResendVerification(true);
         setEmailVerifyPending(true);
@@ -1055,7 +1056,7 @@ export default function App(){
       setForgotPwSent(true);
     }catch(err:any){
       // The endpoint always responds generically, but a network/5xx error can
-      // still throw here — show it rather than silently failing.
+      // still throw here - show it rather than silently failing.
       toast2(err.message||"Something went wrong. Please try again.","!",false);
     }finally{setForgotPwBusy(false);}
   };
@@ -1127,7 +1128,7 @@ export default function App(){
     }
     setPending2FAToken(null);setPendingRiskOtpToken(null);setPendingMfaToken(null);setPendingMfaFactors([]);setPendingMfaPhoneRecommended(false);
     setTwoFACode("");setMfaEmailCode("");
-    if(usedBackupCode) toast2(`Welcome back, ${nm.split(" ")[0]}! You used a backup code — generate new ones from Settings when you get a chance.`,"⚠");
+    if(usedBackupCode) toast2(`Welcome back, ${nm.split(" ")[0]}! You used a backup code - generate new ones from Settings when you get a chance.`,"⚠");
     else toast2(`Welcome back, ${nm.split(" ")[0]}!`);
   };
 
@@ -1140,7 +1141,7 @@ export default function App(){
       const tempToken=pending2FAToken||pendingRiskOtpToken;
       const d=await api.post(endpoint,{tempToken,code:twoFACode.trim()});
       if(d.requiresSecondFactors){
-        // TOTP checked out — now the SMS + email codes that were just sent
+        // TOTP checked out - now the SMS + email codes that were just sent
         // need to check out too before login actually finishes.
         setPending2FAToken(null);
         setPendingMfaToken(d.tempToken);
@@ -1413,7 +1414,7 @@ export default function App(){
 
   // Add-only balance updates from push: never lets a push event decrease
   // the displayed balance, even if the payload were ever stale or malformed
-  // — worst case is a UI briefly behind reality (fixed by the next normal
+  // - worst case is a UI briefly behind reality (fixed by the next normal
   // fetch), never money appearing to vanish.
   useEffect(()=>{
     if(!("serviceWorker" in navigator)) return;
@@ -1455,7 +1456,7 @@ export default function App(){
       await api.post("/auto-invest/plans",{symbol:autoInvestSymbol,weeklyAmount:amt});
       setAutoInvestAmt("");
       loadAutoInvestPlans();
-      toast2(`Auto-invest set up — $${amt}/week into ${autoInvestSymbol}`);
+      toast2(`Auto-invest set up - $${amt}/week into ${autoInvestSymbol}`);
     }catch(e:any){toast2(e.message,"⚠",false);}
     finally{setAutoInvestLoading(false);}
   };
@@ -1522,7 +1523,7 @@ export default function App(){
     finally{setLoading(false);}
   };
 
-  /* Add phone — two real steps: send code, then verify it. Replaces the
+  /* Add phone - two real steps: send code, then verify it. Replaces the
      old flow which claimed to send a code but actually just saved the
      number and marked it verified with no check at all. */
   const doSendPhoneCode=async()=>{
@@ -1893,7 +1894,7 @@ export default function App(){
   };
 
   /* Country → default currency. Only covers currencies Wave actually supports (see CURRENCY_SYMBOLS);
-     everything else falls back to USD. Applied once at signup — never overwrites a currency the
+     everything else falls back to USD. Applied once at signup - never overwrites a currency the
      user already picked, so returning users' manual choice is never silently reset on login. */
   const EUR_COUNTRIES=new Set(["Austria","Belgium","Croatia","Cyprus","Estonia","Finland","France","Germany","Greece","Ireland","Italy","Latvia","Lithuania","Luxembourg","Malta","Netherlands","Portugal","Slovakia","Slovenia","Spain","Monaco","San Marino","Vatican City","Andorra"]);
   const currencyForCountry=(country?:string):string=>{
@@ -1912,10 +1913,10 @@ export default function App(){
     gold:{icon:"🥇",fg:"#F59E0B",bg:"rgba(245,158,11,.12)"},
     platinum:{icon:"💎",fg:"#67e8f9",bg:"rgba(103,232,249,.12)"},
   };
-  // Matches STOCK_NAMES in backend/services/stocks.js exactly — this is
+  // Matches STOCK_NAMES in backend/services/stocks.js exactly - this is
   // display metadata only, the backend decides which symbols get real
   // price data. Badge colors are computed (STOCK_BADGE_PALETTE below)
-  // rather than hand-picked per symbol — doesn't scale to hand-pick 40+ colors.
+  // rather than hand-picked per symbol - doesn't scale to hand-pick 40+ colors.
   const STOCK_NAMES:Record<string,string>={
     AAPL:"Apple Inc.", MSFT:"Microsoft Corp.", GOOGL:"Alphabet Inc.", AMZN:"Amazon.com Inc.",
     TSLA:"Tesla Inc.", NVDA:"NVIDIA Corp.", META:"Meta Platforms", NFLX:"Netflix Inc.",
@@ -1963,11 +1964,11 @@ export default function App(){
     return `${sym}${short}${suffix}`;
   };
 
-  // Real 24h P&L, derived from each holding's price-feed change24h — reverses the
+  // Real 24h P&L, derived from each holding's price-feed change24h - reverses the
   // percentage to get the dollar move: value * r / (100 + r). Reflects unrealized
   // price movement on *currently held* amounts only; it can't distinguish gains from
   // price movement vs. amount changes from trades made earlier today (would need a
-  // balance_history snapshot table for that). Cash is excluded — it doesn't move.
+  // balance_history snapshot table for that). Cash is excluded - it doesn't move.
   const dayPnl=port.holdings.reduce((sum,h)=>{
     const r=h.change24h||0;
     if(r===-100) return sum; // avoid divide-by-zero on a 100% drop
@@ -2032,7 +2033,7 @@ export default function App(){
     </span>
   );
 
-  /* Profile circle + dropdown — sits beside the balance chip in both topbars */
+  /* Profile circle + dropdown - sits beside the balance chip in both topbars */
   const ProfileMenu=({size=34,fontSize=13}:{size?:number;fontSize?:number})=>{
     const[profileOpen,setProfileOpen]=useState(false);
     const profileRef=useRef<HTMLDivElement>(null);
@@ -2269,6 +2270,7 @@ export default function App(){
   /* ═══════════ APP ═══════════ */
   return(
     <div className="app dashboard-shell">
+      <AmbientLiveBackdrop variant="workspace"/>
       <a href="#main-workspace" className="skip-link">Skip to workspace content</a>
       {signingOut&&<div className="signout-overlay" role="status" aria-live="polite"><div className="signout-spinner"/><div className="signout-label">Signing you out…</div></div>}
       {/* Modals */}
@@ -2385,7 +2387,7 @@ export default function App(){
         </>:<>
           <div className="wave-alert wave-alert-warn" style={{marginBottom:16}}>
             <ObservatoryIcons.ShieldAlert size={16} aria-hidden="true" style={{flexShrink:0,marginTop:2}}/>
-            <span>Save these backup codes somewhere safe. Each one can be used once to sign in if you lose access to your authenticator app — they won't be shown again.</span>
+            <span>Save these backup codes somewhere safe. Each one can be used once to sign in if you lose access to your authenticator app - they won't be shown again.</span>
           </div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:20,fontFamily:"var(--font-mono)",fontSize:14}}>
             {twoFABackupCodes.map(c=><div key={c} style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-xs)",padding:"8px 10px",textAlign:"center",color:"var(--ink)"}}>{c}</div>)}
@@ -2510,12 +2512,12 @@ export default function App(){
         </div>
       </nav>
 
-      {/* Overlay — closes the sidebar on mobile when tapped outside it */}
+      {/* Overlay - closes the sidebar on mobile when tapped outside it */}
       <div className={`overlay ${sbOpen?"open":""}`} onClick={()=>setSbOpen(false)} aria-hidden="true"/>
 
       {/* Main */}
       <main ref={workspaceMainRef} id="main-workspace" className={`product-main ${sbCollapsed?"sb-collapsed":""}`}>
-        {/* Mobile floating glass topbar — decluttered */}
+        {/* Mobile solid topbar matching landing navbar */}
         <header className="product-mobile-topbar">
           <button type="button" className="mmenu-brand" onClick={()=>setSbOpen(true)} aria-label="Open navigation menu">
             <WaveLogo size={20}/>
@@ -2556,7 +2558,7 @@ export default function App(){
           )
         )}
 
-        {/* Desktop floating glass navbar */}
+        {/* Desktop solid navbar matching landing navbar */}
         <header className="product-topbar">
           <div className="product-topbar-intro" style={{display:"flex",alignItems:"center",gap:12}}>
             <div className="product-greeting-block">
@@ -2627,10 +2629,10 @@ export default function App(){
 
         <Modal open={showTour} onClose={dismissTour} title="Welcome to Wave">
           <div style={{fontSize:13,color:"var(--ink-2)",lineHeight:1.7}}>
-            <p><b>Dashboard</b> — your balances, live markets, and holdings at a glance.</p>
-            <p><b>Trade</b> — buy, sell, deposit, or withdraw.</p>
-            <p><b>Portfolio</b> — a full breakdown of everything you hold.</p>
-            <p><b>Settings</b> — manage your profile, security, and preferences.</p>
+            <p><b>Dashboard</b> - your balances, live markets, and holdings at a glance.</p>
+            <p><b>Trade</b> - buy, sell, deposit, or withdraw.</p>
+            <p><b>Portfolio</b> - a full breakdown of everything you hold.</p>
+            <p><b>Settings</b> - manage your profile, security, and preferences.</p>
           </div>
           <button className="btn btn-primary" style={{width:"100%",marginTop:18}} onClick={dismissTour}>Got it</button>
         </Modal>
@@ -2755,11 +2757,11 @@ export default function App(){
 
             <div className="coin-stat-grid">
               {[
-                {label:"Market cap",value:selectedMetrics?.cap||"—"},
-                {label:"24h volume",value:selectedMetrics?.vol||"—"},
-                {label:"Circulating supply",value:selectedMetrics?.supply||"—"},
-                {label:"All-time high",value:selectedMetrics?.ath||"—"},
-                {label:"Market rank",value:selectedMetrics?.rank||"—"},
+                {label:"Market cap",value:selectedMetrics?.cap||"--"},
+                {label:"24h volume",value:selectedMetrics?.vol||"--"},
+                {label:"Circulating supply",value:selectedMetrics?.supply||"--"},
+                {label:"All-time high",value:selectedMetrics?.ath||"--"},
+                {label:"Market rank",value:selectedMetrics?.rank||"--"},
               ].map(item=>(
                 <div className="surface-panel" style={{padding:"14px 16px"}} key={item.label}>
                   <div className="kpi-label">{item.label}</div>
@@ -2794,7 +2796,7 @@ export default function App(){
                   <div className="field-group" style={{marginBottom:0}}>
                     <label htmlFor="trade-asset-select" className="field-label">Asset</label>
                     <select id="trade-asset-select" className="select" value={tcoin} onChange={e=>setTcoin(e.target.value)}>
-                      {Object.entries(COINS).map(([s,m])=><option key={s} value={s}>{s} — {m.name}</option>)}
+                      {Object.entries(COINS).map(([s,m])=><option key={s} value={s}>{s} - {m.name}</option>)}
                     </select>
                   </div>
                   <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:"var(--bg-subtle)",borderRadius:"var(--radius-sm)",border:"1px solid var(--border)"}}>
@@ -2876,9 +2878,9 @@ export default function App(){
                 </div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:12,marginTop:20,paddingTop:16,borderTop:"1px solid var(--border)"}}>
                   {([
-                    ["Market Cap",coinMetrics[tcoin]?.cap||"—"],
-                    ["24h Volume",coinMetrics[tcoin]?.vol||"—"],
-                    ["Circulating",coinMetrics[tcoin]?.supply||"—"],
+                    ["Market Cap",coinMetrics[tcoin]?.cap||"--"],
+                    ["24h Volume",coinMetrics[tcoin]?.vol||"--"],
+                    ["Circulating",coinMetrics[tcoin]?.supply||"--"],
                   ] as const).map(([label,val])=>(
                     <div key={label} style={{background:"var(--bg-subtle)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",padding:"10px 12px"}}>
                       <div className="kpi-label" style={{marginBottom:4}}>{label}</div>
@@ -2898,7 +2900,7 @@ export default function App(){
             <div className="stocks-page-heading">
               <div>
                 <h2 className="section-heading">Stocks</h2>
-                <p className="text-secondary" style={{fontSize:13.5}}>Live quotes for paper trading only — no brokerage execution.</p>
+                <p className="text-secondary" style={{fontSize:13.5}}>Live quotes for paper trading only - no brokerage execution.</p>
               </div>
               <span className="stocks-market-status"><i aria-hidden="true"/> Live market data</span>
             </div>
@@ -2966,8 +2968,8 @@ export default function App(){
                   </div>
                 </div>
                 <div className="order-summary-box">
-                  <div className="order-summary-row"><span className="label">Price</span><span className="val">{prices[selStock]?.price>0?cur(prices[selStock].price):"—"}</span></div>
-                  <div className="order-summary-row"><span className="label">{stockSide==="buy"?"Total Cost":"You Receive"}</span><span className="val">{prices[selStock]?.price>0?cur((parseFloat(stockAmt)||0)*prices[selStock].price):"—"}</span></div>
+                  <div className="order-summary-row"><span className="label">Price</span><span className="val">{prices[selStock]?.price>0?cur(prices[selStock].price):"--"}</span></div>
+                  <div className="order-summary-row"><span className="label">{stockSide==="buy"?"Total Cost":"You Receive"}</span><span className="val">{prices[selStock]?.price>0?cur((parseFloat(stockAmt)||0)*prices[selStock].price):"--"}</span></div>
                 </div>
                 <button type="button" className={`btn btn-lg btn-full ${stockSide==="buy"?"btn-positive":"btn-negative"}`} onClick={doStockTrade} disabled={loading||!prices[selStock]}>
                   {loading?<BusyText>Processing…</BusyText>:`${stockSide==="buy"?"Buy":"Sell"} ${selStock}`}
@@ -3003,7 +3005,7 @@ export default function App(){
                 <div>
                   <h2 className="panel-title">Auto-Invest</h2>
                   <p className="text-secondary" style={{fontSize:13,marginTop:2}}>
-                    Automatically buy a fixed dollar amount of a stock every week. If your balance can't cover it that week, we skip it and let you know — never a partial buy.
+                    Automatically buy a fixed dollar amount of a stock every week. If your balance can't cover it that week, we skip it and let you know - never a partial buy.
                   </p>
                 </div>
               </div>
@@ -3012,7 +3014,7 @@ export default function App(){
                 <div>
                   <label htmlFor="autoinvest-symbol" className="field-label" style={{marginBottom:6}}>Stock</label>
                   <select id="autoinvest-symbol" className="select" value={autoInvestSymbol} onChange={e=>setAutoInvestSymbol(e.target.value)}>
-                    {Object.entries(STOCK_NAMES).map(([sym,name])=><option key={sym} value={sym}>{sym} — {name}</option>)}
+                    {Object.entries(STOCK_NAMES).map(([sym,name])=><option key={sym} value={sym}>{sym} - {name}</option>)}
                   </select>
                 </div>
                 <div>
@@ -3143,7 +3145,7 @@ export default function App(){
                 <>
                   <div className="field-group" style={{marginBottom:0}}>
                     <label htmlFor="transfer-amount-input" className="field-label">
-                      Amount (USD){activeTxMode==="deposit"&&<span className="text-secondary" style={{fontWeight:400}}> — $100 minimum</span>}
+                      Amount (USD){activeTxMode==="deposit"&&<span className="text-secondary" style={{fontWeight:400}}> - $100 minimum</span>}
                     </label>
                     <div className="input-affix-wrap">
                       <input id="transfer-amount-input" className="input-affix-control" type="number" placeholder="0.00" inputMode="decimal" autoComplete="off" value={tamt} onChange={e=>setTamt(e.target.value)}/>
@@ -3571,7 +3573,7 @@ export default function App(){
                             <td data-label="Amount" className={`mono ${tx.type==="withdraw"?"negative":"positive"}`} style={{fontWeight:700}}>
                               {tx.type==="withdraw"?"-":"+"}{cur(tx.total||0)}
                             </td>
-                            <td data-label="Reference" className="mono text-secondary" style={{fontSize:12}}>{tx.reference_id||"—"}</td>
+                            <td data-label="Reference" className="mono text-secondary" style={{fontSize:12}}>{tx.reference_id||"--"}</td>
                             <td data-label="Date" className="mono text-secondary" style={{fontSize:12}}>{(tx.created_at||"").slice(0,10)}</td>
                             <td data-label="Status">
                               <span className={txStatusBadge(tx.status).cls}>{txStatusBadge(tx.status).icon} · {tx.status}</span>
@@ -3609,7 +3611,7 @@ export default function App(){
                   </div>
                   <span className={txStatusBadge(txDetail.status).cls}>{txStatusBadge(txDetail.status).icon} · {txDetail.status}</span>
                 </div>
-                {[["Reference",txDetail.reference_id||"—"],["Date",new Date(txDetail.created_at).toLocaleString()],["Type",txDetail.type],["Amount",cur(txDetail.amount||0)],...(txDetail.fee?[["Fee",cur(txDetail.fee)]]:[]),["Total",cur(txDetail.total||0)]].map(([k,v])=>(
+                {[["Reference",txDetail.reference_id||"--"],["Date",new Date(txDetail.created_at).toLocaleString()],["Type",txDetail.type],["Amount",cur(txDetail.amount||0)],...(txDetail.fee?[["Fee",cur(txDetail.fee)]]:[]),["Total",cur(txDetail.total||0)]].map(([k,v])=>(
                   <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid var(--border)"}}>
                     <span className="text-secondary">{k}</span><span className="mono" style={{fontWeight:600,color:"var(--ink)"}}>{v}</span>
                   </div>
@@ -3859,7 +3861,7 @@ export default function App(){
                   Copy strategies. Stay in control.
                 </h2>
                 <p className="text-secondary" style={{fontSize:14,lineHeight:1.55}}>
-                  Mirror admin-managed strategies proportionally into your own account — every trade recorded here settles live.
+                  Mirror admin-managed strategies proportionally into your own account - every trade recorded here settles live.
                 </p>
               </div>
 
@@ -3884,25 +3886,25 @@ export default function App(){
                             <div>
                               <div className="kpi-label">30d ROI</div>
                               <div className={`mono ${typeof s.roi30d==="number"?(s.roi30d>=0?"positive":"negative"):""}`} style={{fontSize:13.5,fontWeight:700}}>
-                                {typeof s.roi30d==="number"?`${s.roi30d>=0?"+":""}${s.roi30d.toFixed(1)}%`:"—"}
+                                {typeof s.roi30d==="number"?`${s.roi30d>=0?"+":""}${s.roi30d.toFixed(1)}%`:"--"}
                               </div>
                             </div>
                             <div>
                               <div className="kpi-label">Win Rate</div>
                               <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>
-                                {typeof s.winRate==="number"?`${s.winRate.toFixed(0)}%`:"—"}
+                                {typeof s.winRate==="number"?`${s.winRate.toFixed(0)}%`:"--"}
                               </div>
                             </div>
                             <div>
                               <div className="kpi-label">Followers</div>
                               <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>
-                                {typeof s.followerCount==="number"?s.followerCount.toLocaleString():"—"}
+                                {typeof s.followerCount==="number"?s.followerCount.toLocaleString():"--"}
                               </div>
                             </div>
                             <div>
                               <div className="kpi-label">Total AUM</div>
                               <div className="mono" style={{fontSize:13.5,fontWeight:700,color:"var(--ink)"}}>
-                                {typeof s.totalAumUsd==="number"?compactCur(s.totalAumUsd):"—"}
+                                {typeof s.totalAumUsd==="number"?compactCur(s.totalAumUsd):"--"}
                               </div>
                             </div>
                           </div>
@@ -3936,7 +3938,7 @@ export default function App(){
                               </div>
                             )}
                           </div>
-                          <button type="button" className="btn btn-primary btn-sm btn-full" onClick={()=>handleConnectStrategy(s.id,s.name)}>Connect — ${s.fee.toLocaleString()}</button>
+                          <button type="button" className="btn btn-primary btn-sm btn-full" onClick={()=>handleConnectStrategy(s.id,s.name)}>Connect - ${s.fee.toLocaleString()}</button>
                         </div>
                         );
                       })}
@@ -4049,7 +4051,7 @@ export default function App(){
 
                     <div className="surface-panel-flush">
                       <div className="panel-header">
-                        <h4 className="panel-title">{c.strategyName} — copied holdings</h4>
+                        <h4 className="panel-title">{c.strategyName} - copied holdings</h4>
                         <span className="meta-tag">{c.holdings.length} Position{c.holdings.length===1?"":"s"}</span>
                       </div>
                       <div className="table-wrapper" tabIndex={0} role="region" aria-label={`${c.strategyName} copied holdings`}>
@@ -4057,7 +4059,7 @@ export default function App(){
                           <thead><tr><th scope="col">Asset</th><th scope="col">Shares / Units</th><th scope="col">Spot Price</th><th scope="col">Live Value</th></tr></thead>
                           <tbody>
                             {c.holdings.length===0?(
-                              <tr><td colSpan={4} className="text-secondary" style={{textAlign:"center",padding:20}}>No open holdings yet — holdings populate automatically as strategy trades fill.</td></tr>
+                              <tr><td colSpan={4} className="text-secondary" style={{textAlign:"center",padding:20}}>No open holdings yet - holdings populate automatically as strategy trades fill.</td></tr>
                             ):c.holdings.map(h=>(
                               <tr key={h.symbol}>
                                 <th scope="row" data-label="Asset">
@@ -4077,13 +4079,13 @@ export default function App(){
                     </div>
 
                     <div className="surface-panel-flush">
-                      <div className="panel-header"><h4 className="panel-title">{c.strategyName} — mirrored trades</h4></div>
+                      <div className="panel-header"><h4 className="panel-title">{c.strategyName} - mirrored trades</h4></div>
                       <div className="table-wrapper" tabIndex={0} role="region" aria-label={`${c.strategyName} mirrored trades`}>
                         <table className="wave-table wave-table-responsive">
                           <thead><tr><th scope="col">Instrument</th><th scope="col">Direction</th><th scope="col">Amount</th><th scope="col">Value</th><th scope="col">Opened</th></tr></thead>
                           <tbody>
                             {c.trades.length===0
-                              ?<tr><td colSpan={5} className="text-secondary" style={{textAlign:"center",padding:24}}>No trades mirrored yet — trades appear here once the strategy makes a move.</td></tr>
+                              ?<tr><td colSpan={5} className="text-secondary" style={{textAlign:"center",padding:24}}>No trades mirrored yet - trades appear here once the strategy makes a move.</td></tr>
                               :c.trades.map((t,i)=>(
                                 <tr key={i}>
                                   <th scope="row" data-label="Instrument">
@@ -4110,7 +4112,7 @@ export default function App(){
                 <Modal
                   open={!!copierTransferOpen}
                   onClose={()=>{setCopierTransferOpen(null);setCopierOtpPending(null);setCopierOtpCode("");setCopierTransferAmt("");}}
-                  title={copierTransferOpen?.mode==="add"?`Add Funds — ${copierTransferOpen.strategyName}`:`Withdraw to Cash — ${copierTransferOpen?.strategyName||""}`}
+                  title={copierTransferOpen?.mode==="add"?`Add Funds - ${copierTransferOpen.strategyName}`:`Withdraw to Cash - ${copierTransferOpen?.strategyName||""}`}
                 >
                   {copierOtpPending?(
                     <div>
@@ -4199,7 +4201,7 @@ export default function App(){
                 <div className="surface-panel">
                   <div className="panel-header"><h2 className="panel-title">Account Snapshot</h2></div>
                   {managedLoading?<PanelLoading rows={3} label="Loading managed accounts"/>
-                  :myManaged.length===0?<p className="text-secondary" style={{fontSize:13.5}}>No managed account yet — request a consultation to get started.</p>
+                  :myManaged.length===0?<p className="text-secondary" style={{fontSize:13.5}}>No managed account yet - request a consultation to get started.</p>
                   :myManaged.map(m=>[
                     ["Managed value",cur(m.totalValue)],
                     ["Cash",cur(m.cashBalance)],
@@ -4337,7 +4339,7 @@ export default function App(){
                 <div style={{fontSize:12.5,display:"flex",alignItems:"center",gap:6,color:"var(--ink)"}}>
                   <ObservatoryIcons.Lock size={13} aria-hidden="true"/>
                   <span>
-                    <b>{cur(tierInfo.lockedBonus)}</b> in bonus funds — usable for trading now
+                    <b>{cur(tierInfo.lockedBonus)}</b> in bonus funds - usable for trading now
                     {tierInfo.bonusGrants?.length ? `, available to withdraw on ${new Date(tierInfo.bonusGrants[tierInfo.bonusGrants.length-1].unlock_at).toLocaleDateString()}` : "."}
                   </span>
                 </div>
@@ -4354,7 +4356,7 @@ export default function App(){
                   </div>
                 </div>
                 <div className="setting-row">
-                  <div><div className="setting-label">Two-Factor Auth</div><div className="setting-desc">{user?.totpEnabled?"Enabled — an authenticator app is required at login":"Require an authenticator app code at login"}</div></div>
+                  <div><div className="setting-label">Two-Factor Auth</div><div className="setting-desc">{user?.totpEnabled?"Enabled - an authenticator app is required at login":"Require an authenticator app code at login"}</div></div>
                   <Toggle label="Two-factor authentication" on={!!user?.totpEnabled} onToggle={()=>{user?.totpEnabled?setTwoFADisableOpen(true):startTwoFASetup();}}/>
                 </div>
                 {([
@@ -4493,6 +4495,33 @@ export default function App(){
           onSignOutDevice={signOutDevice}
           onRevokeDeviceTrust={revokeDeviceTrust}
           onLogout={doLogout}
+          onDeleteUpdate={async(id)=>{
+            try{
+              await api.delete(`/notifications/updates/${id}`,{});
+              setSiteUpdates(prev=>prev.filter(u=>u.id!==id));
+              toast2("Notification deleted");
+            }catch(e:any){
+              toast2(e.message||"Could not delete notification","⚠",false);
+            }
+          }}
+          onClearAllUpdates={async()=>{
+            try{
+              await api.delete("/notifications/updates",{});
+              setSiteUpdates([]);
+              toast2("Notifications cleared");
+            }catch(e:any){
+              toast2(e.message||"Could not clear notifications","⚠",false);
+            }
+          }}
+          onDeleteActivity={async(id)=>{
+            try{
+              await api.delete(`/notifications/activity/${id}`,{});
+              setActivities(prev=>prev.filter(a=>!(a.source==="activity"&&a.id===id)));
+              toast2("Activity notification deleted");
+            }catch(e:any){
+              toast2(e.message||"Could not delete activity notification","⚠",false);
+            }
+          }}
         />}
       </main>
 

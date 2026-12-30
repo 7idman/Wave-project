@@ -25,6 +25,9 @@ type NotificationsPageProps = {
   onSignOutDevice: (session: LoginEvent) => void;
   onRevokeDeviceTrust: (session: LoginEvent) => void;
   onLogout: () => void;
+  onDeleteUpdate?: (id: number | string) => void;
+  onClearAllUpdates?: () => void;
+  onDeleteActivity?: (id: number | string) => void;
 };
 
 export function NotificationsPage({
@@ -47,6 +50,9 @@ export function NotificationsPage({
   onSignOutDevice,
   onRevokeDeviceTrust,
   onLogout,
+  onDeleteUpdate,
+  onClearAllUpdates,
+  onDeleteActivity,
 }: NotificationsPageProps) {
   const [localTradeAlertsOn, setLocalTradeAlertsOn] = useState<boolean>(() => {
     try {
@@ -156,11 +162,22 @@ export function NotificationsPage({
           </div>
         </div>
 
-        {/* Platform Bulletins */}
+        {/* Platform Updates & Personal Messages */}
         <div className="surface-panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Platform Updates</h2>
-            <span className="meta-tag">{siteUpdates.length} Updates</span>
+          <div className="panel-header" style={{ flexWrap: "wrap", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <h2 className="panel-title">Platform Updates</h2>
+              <span className="meta-tag">{siteUpdates.length} Updates</span>
+            </div>
+            {onClearAllUpdates && siteUpdates.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-danger-ghost btn-sm"
+                onClick={onClearAllUpdates}
+              >
+                Clear All
+              </button>
+            )}
           </div>
           {notificationLoading ? (
             <PanelLoading rows={3} label="Loading platform updates" />
@@ -168,19 +185,38 @@ export function NotificationsPage({
             <EmptyState
               compact
               title="No updates yet"
-              description="Product news and service updates appear here."
+              description="Product news and personal account notices appear here."
             />
           ) : (
             <div>
               {siteUpdates.map((u) => (
-                <div key={u.id} className="activity-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
-                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, minInlineSize: 0 }}>
-                    <strong style={{ fontSize: 14, color: "var(--ink)" }}>{u.title}</strong>
-                    <span className="text-secondary mono" style={{ fontSize: 12 }}>
-                      {new Date(u.created_at).toLocaleDateString()}
-                    </span>
+                <div key={u.id} className="activity-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8, minInlineSize: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minInlineSize: 0 }}>
+                      <strong style={{ fontSize: 14, color: "var(--ink)", overflowWrap: "anywhere" }}>{u.title}</strong>
+                      {u.target_user_id ? (
+                        <span className="status-pill status-pill-ok">Direct</span>
+                      ) : null}
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                      <span className="text-secondary mono" style={{ fontSize: 12 }}>
+                        {new Date(u.created_at).toLocaleDateString()}
+                      </span>
+                      {onDeleteUpdate && (
+                        <button
+                          type="button"
+                          className="btn btn-danger-ghost btn-sm"
+                          style={{ paddingInline: 8 }}
+                          aria-label={`Delete notification: ${u.title}`}
+                          title="Delete notification"
+                          onClick={() => onDeleteUpdate(u.id)}
+                        >
+                          <ObservatoryIcons.Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>
+                  <p className="text-secondary" style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
                     {u.body}
                   </p>
                 </div>
@@ -207,7 +243,7 @@ export function NotificationsPage({
         ) : (
           <div>
             {activities.map((a) => (
-              <div key={a.id} className="activity-row">
+              <div key={`${a.source || "item"}-${a.id}`} className="activity-row">
                 <div style={{ display: "flex", alignItems: "center", gap: 10, minInlineSize: 0 }}>
                   <ActivityGlyph type={a.type} />
                   <div style={{ minInlineSize: 0 }}>
@@ -217,11 +253,25 @@ export function NotificationsPage({
                     </div>
                   </div>
                 </div>
-                {a.amount ? (
-                  <span className="mono" style={{ fontWeight: 600, color: "var(--ink)", flexShrink: 0 }}>
-                    ${Number(a.amount).toLocaleString()}
-                  </span>
-                ) : null}
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                  {a.amount ? (
+                    <span className="mono" style={{ fontWeight: 600, color: "var(--ink)" }}>
+                      ${Number(a.amount).toLocaleString()}
+                    </span>
+                  ) : null}
+                  {onDeleteActivity && a.source === "activity" && (
+                    <button
+                      type="button"
+                      className="btn btn-danger-ghost btn-sm"
+                      style={{ paddingInline: 8 }}
+                      aria-label={`Delete activity: ${a.label}`}
+                      title="Delete activity notification"
+                      onClick={() => onDeleteActivity(a.id)}
+                    >
+                      <ObservatoryIcons.Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

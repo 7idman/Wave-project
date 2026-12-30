@@ -14,35 +14,53 @@ export const FIAT_COIN_SET = new Set(["USD", "EUR", "GBP", "NGN", "CASH"]);
 export const CoinIcon = ({ symbol, size = 32 }: { symbol: string; size?: number }) => {
   const sym = (symbol || "?").toUpperCase();
   const [imgFailed, setImgFailed] = useState(false);
-  const uid = useId().replace(/:/g, "");
-  const gradB = `coin-gb-${sym}-${uid}`;
+
+  if (FIAT_COIN_SET.has(sym) && !imgFailed) {
+    const fileSym = sym === "CASH" ? "USD" : sym;
+    return (
+      <span className="coin-icon-svg coin-icon-png" style={{ width: size, height: size }} aria-hidden="true">
+        <img
+          src={`/assets/logos/${fileSym}.png`}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            borderRadius: "9999px",
+            display: "block",
+          }}
+        />
+      </span>
+    );
+  }
 
   if (FIAT_COIN_SET.has(sym)) {
     const fiatGlyph = sym === "EUR" ? "€" : sym === "GBP" ? "£" : sym === "NGN" ? "₦" : "$";
-    const fillEnd = sym === "EUR" ? "#3B5BDB" : sym === "GBP" ? "#5B4CE6" : sym === "NGN" ? "#0D8A5A" : "#15803D";
-    const fillStart = sym === "EUR" ? "#5C7CFA" : sym === "GBP" ? "#7B6DF6" : sym === "NGN" ? "#16A34A" : "#22C55E";
+    const bg = sym === "EUR" ? "#3B5BDB" : sym === "GBP" ? "#5B4CE6" : sym === "NGN" ? "#0D8A5A" : "#15803D";
     return (
-      <span className="coin-icon-svg" style={{ width: size, height: size }} aria-hidden="true">
-        <svg viewBox="0 0 40 40" width={size} height={size} fill="none">
-          <defs>
-            <linearGradient id={gradB} x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor={fillStart} />
-              <stop offset="100%" stopColor={fillEnd} />
-            </linearGradient>
-          </defs>
-          <circle cx="20" cy="20" r="19" fill={`url(#${gradB})`} stroke="rgba(255,255,255,0.26)" strokeWidth="1" />
-          <text
-            x="20"
-            y="25.5"
-            textAnchor="middle"
-            fill="#ffffff"
-            fontSize="16"
-            fontWeight="700"
-            fontFamily="var(--font-sans)"
-          >
-            {fiatGlyph}
-          </text>
-        </svg>
+      <span
+        className="coin-icon-svg"
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: bg,
+          color: "#ffffff",
+          borderRadius: "9999px",
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontWeight: 700,
+          fontSize: Math.max(11, Math.round(size * 0.45)),
+          flexShrink: 0,
+        }}
+        aria-hidden="true"
+      >
+        {fiatGlyph}
       </span>
     );
   }

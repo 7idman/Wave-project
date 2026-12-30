@@ -268,6 +268,8 @@ async function applyRequest(r,admin,action,note){
         await tx.execute("DELETE FROM refresh_tokens WHERE user_id=?",[uid]);
         await tx.execute("DELETE FROM sessions WHERE user_id=?",[uid]);
         await tx.execute("DELETE FROM push_subscriptions WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM user_dismissed_updates WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM site_updates WHERE target_user_id=?",[uid]);
         await tx.execute("DELETE FROM activity_log WHERE user_id=?",[uid]);
         await tx.execute("DELETE FROM admin_actions WHERE admin_id=?",[uid]);
         await tx.execute("DELETE FROM admin_requests WHERE user_id=?",[uid]);
@@ -525,11 +527,54 @@ router.post("/managed/:userId/allocate",requirePermission("access_admin"),async(
   if(outcome.error)return res.status(400).json({error:outcome.error});
   res.status(201).json({message:`Allocated ${amount} ${symbol} to ${targetUser.email}'s managed account`});
 }catch(err){res.status(500).json({error:err.message});}});
-router.get("/summary",requirePermission("access_admin"),async(req,res)=>{try{const requests=await queryAll("SELECT * FROM admin_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100");const roles=(await queryAll("SELECT role_key,name,permissions,is_owner FROM roles ORDER BY is_owner DESC,name")).map(r=>({...r,permissions:parse(r.permissions)}));const adminRoleRows=await queryAll("SELECT role_key FROM roles WHERE is_owner=1 OR permissions LIKE '%\"access_admin\":true%' ORDER BY role_key");const adminRoles=adminRoleRows.map(r=>r.role_key).filter(Boolean);const members=adminRoles.length ? await queryAll(`SELECT id,email,name,avatar_url,role,account_status,created_at FROM users WHERE role IN (${adminRoles.map(()=>"?").join(",")}) ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`, adminRoles) : [];const updates=await queryAll("SELECT id,title,body,created_at FROM site_updates ORDER BY created_at DESC LIMIT 20");const violations=await queryAll(`SELECT u.id,u.email,u.name,u.account_status,'Multiple rejected admin requests' AS reason,'medium' AS severity FROM users u JOIN admin_requests ar ON ar.user_id=u.id AND ar.status='rejected' GROUP BY u.id HAVING COUNT(ar.id)>=3 UNION ALL SELECT id,email,name,account_status,COALESCE(ban_reason,'Account is terminated') AS reason,'high' AS severity FROM users WHERE account_status='banned'`);const metrics=await computeAdminMetrics();res.json({requests,roles,members,updates,violations,metrics});}catch(err){res.status(500).json({error:err.message});}});
+router.get("/summary",requirePermission("access_admin"),async(req,res)=>{try{const requests=await queryAll("SELECT * FROM admin_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100");const roles=(await queryAll("SELECT role_key,name,permissions,is_owner FROM roles ORDER BY is_owner DESC,name")).map(r=>({...r,permissions:parse(r.permissions)}));const adminRoleRows=await queryAll("SELECT role_key FROM roles WHERE is_owner=1 OR permissions LIKE '%\"access_admin\":true%' ORDER BY role_key");const adminRoles=adminRoleRows.map(r=>r.role_key).filter(Boolean);const members=adminRoles.length ? await queryAll(`SELECT id,email,name,avatar_url,role,account_status,created_at FROM users WHERE role IN (${adminRoles.map(()=>"?").join(",")}) ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`, adminRoles) : [];const updates=await queryAll("SELECT su.id,su.title,su.body,su.target_user_id,u.email AS target_email,su.created_at FROM site_updates su LEFT JOIN users u ON u.id=su.target_user_id ORDER BY su.created_at DESC,su.id DESC LIMIT 40");const violations=await queryAll(`SELECT u.id,u.email,u.name,u.account_status,'Multiple rejected admin requests' AS reason,'medium' AS severity FROM users u JOIN admin_requests ar ON ar.user_id=u.id AND ar.status='rejected' GROUP BY u.id HAVING COUNT(ar.id)>=3 UNION ALL SELECT id,email,name,account_status,COALESCE(ban_reason,'Account is terminated') AS reason,'high' AS severity FROM users WHERE account_status='banned'`);const metrics=await computeAdminMetrics();res.json({requests,roles,members,updates,violations,metrics});}catch(err){res.status(500).json({error:err.message});}});
 router.get("/metrics",requirePermission("access_admin"),async(req,res)=>{try{res.json({metrics:await computeAdminMetrics()});}catch(err){res.status(500).json({error:err.message});}});
 router.get("/users/search",requirePermission("access_admin"),async(req,res)=>{try{const q=String(req.query.q||"").trim();if(!q)return res.json({users:[]});const like=`%${q}%`;const users=await queryAll("SELECT id,email,name,avatar_url,phone,role,account_status,created_at FROM users WHERE email LIKE ? OR name LIKE ? OR phone LIKE ? ORDER BY created_at DESC LIMIT 25",[like,like,like]);res.json({users});}catch(err){res.status(500).json({error:err.message});}});
 router.patch("/requests/:id",requirePermission("manage_requests"),async(req,res)=>{try{const action=req.body.action;if(!["approve","reject"].includes(action))return res.status(400).json({error:"Action must be approve or reject"});const r=await queryOne("SELECT * FROM admin_requests WHERE id=?",[req.params.id]);if(!r)return res.status(404).json({error:"Request not found"});await applyRequest(r,req.user,action,req.body.note);res.json({message:`Request ${action}d`});}catch(err){res.status(err.status||500).json({error:err.message});}});
-router.post("/announcements",requirePermission("manage_announcements"),async(req,res)=>{try{const title=String(req.body.title||"").trim(),body=String(req.body.body||"").trim();if(!title||!body)return res.status(400).json({error:"Title and body are required"});await execute("INSERT INTO site_updates (title,body) VALUES (?,?)",[title,body]);await notifyAdmins({title:"Platform update",body,url:"/"});res.status(201).json({message:"Announcement posted"});}catch(err){res.status(500).json({error:err.message});}});
+router.post("/announcements",requirePermission("manage_announcements"),async(req,res)=>{try{
+  const title=String(req.body.title||"").trim().slice(0,160);
+  const body=String(req.body.body||"").trim().slice(0,2000);
+  const recipientMode=String(req.body.recipientMode||"all").toLowerCase();
+  const targetEmail=String(req.body.targetEmail||"").trim().toLowerCase();
+  const targetUserIdRaw=req.body.targetUserId;
+  if(!title||!body)return res.status(400).json({error:"Title and body are required"});
+
+  let targetUser=null;
+  if(recipientMode==="individual"||targetEmail||targetUserIdRaw){
+    if(targetUserIdRaw){
+      targetUser=await queryOne("SELECT id,email,name FROM users WHERE id=?",[Number(targetUserIdRaw)]);
+    }else if(targetEmail){
+      targetUser=await queryOne("SELECT id,email,name FROM users WHERE lower(email)=?",[targetEmail]);
+    }else{
+      return res.status(400).json({error:"Select an account email to send a private notification."});
+    }
+    if(!targetUser)return res.status(404).json({error:"No user found with that email address."});
+  }
+
+  const inserted=await execute(
+    "INSERT INTO site_updates (title,body,target_user_id) VALUES (?,?,?)",
+    [title,body,targetUser?targetUser.id:null]
+  );
+
+  if(targetUser){
+    try{await notifyUserPush(targetUser.id,{type:"account_notification",title,body,url:"/notifications"});}catch(error){console.warn("Targeted user push failed:",error.message);}
+    await logAdminAction(req.user,"send_user_notification",targetUser.id,title);
+    return res.status(201).json({message:`Notification sent to ${targetUser.email}`,id:inserted.lastInsertRowid,targetEmail:targetUser.email,targetUserId:targetUser.id});
+  }
+
+  await notifyAdmins({title:"Platform update",body,url:"/"});
+  res.status(201).json({message:"Announcement posted to all accounts",id:inserted.lastInsertRowid});
+}catch(err){res.status(500).json({error:err.message});}});
+router.delete("/announcements/:id",requirePermission("manage_announcements"),async(req,res)=>{try{
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:"Invalid notification ID"});
+  const existing=await queryOne("SELECT id,title,target_user_id FROM site_updates WHERE id=?",[id]);
+  if(!existing)return res.status(404).json({error:"Notification not found"});
+  await execute("DELETE FROM user_dismissed_updates WHERE update_id=?",[id]);
+  await execute("DELETE FROM site_updates WHERE id=?",[id]);
+  await logAdminAction(req.user,"delete_notification",existing.target_user_id||req.user.id,existing.title);
+  res.json({message:"Notification deleted",id});
+}catch(err){res.status(500).json({error:err.message});}});
 router.post("/roles",requireOwner,async(req,res)=>{try{const name=String(req.body.name||"").trim();if(!name)return res.status(400).json({error:"Role name required"});const key=slug(name);await execute("INSERT INTO roles (role_key,name,permissions) VALUES (?,?,?)",[key,name,JSON.stringify(req.body.permissions||{})]);res.status(201).json({message:"Role created",role_key:key});}catch(err){res.status(500).json({error:err.message});}});
 router.post("/members",requireOwner,async(req,res)=>{try{const email=String(req.body.email||"").trim().toLowerCase(),role=String(req.body.role||"user");const user=await queryOne("SELECT id,role FROM users WHERE email=?",[email]);if(!user)return res.status(404).json({error:"User must create an account before you can add them"});if(user.role==="owner")return res.status(400).json({error:"Owner role cannot be changed"});const targetRole=await queryOne("SELECT role_key,is_owner FROM roles WHERE role_key=?",[role]);if(!targetRole||targetRole.is_owner)return res.status(400).json({error:"Choose a valid non-owner role"});await execute("UPDATE users SET role=?,updated_at=datetime('now') WHERE id=?",[role,user.id]);res.json({message:"Member role updated"});}catch(err){res.status(500).json({error:err.message});}});
 router.patch("/members/:id/role",requireOwner,async(req,res)=>{try{const role=String(req.body.role||"user"),reason=req.body.reason?String(req.body.reason).slice(0,240):null;const user=await queryOne("SELECT role FROM users WHERE id=?",[req.params.id]);if(!user)return res.status(404).json({error:"User not found"});if(user.role==="owner")return res.status(400).json({error:"Owner role cannot be changed"});const targetRole=await queryOne("SELECT role_key,is_owner FROM roles WHERE role_key=?",[role]);if(!targetRole||targetRole.is_owner)return res.status(400).json({error:"Choose a valid non-owner role"});await execute("UPDATE users SET role=?,updated_at=datetime('now') WHERE id=?",[role,req.params.id]);if(role==="user"){await execute("DELETE FROM push_subscriptions WHERE user_id=?",[req.params.id]);await logAdminAction(req.user,"revoke_admin",req.params.id,reason);await notifyUser(req.params.id,"admin_revoked",`Your admin access was revoked${reason?`: ${reason}`:""}`);}res.json({message:"Role updated"});}catch(err){res.status(500).json({error:err.message});}});

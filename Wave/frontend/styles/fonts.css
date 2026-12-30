@@ -1,9 +1,9 @@
-/* Self-hosted Offline Typography — Strictly 3 Primary Fonts:
+/* Self-hosted Offline Typography - Strictly 3 Primary Fonts:
  * Urbanist (UI body), Syne (Display headings), and Poppins (Buttons, accents & tabular numbers).
  * Noto Sans Arabic is retained strictly as script fallback for Arabic localization.
  */
 
-/* poppins (latin-ext & latin — 400, 500, 600, 700, 800) */
+/* poppins (latin-ext & latin - 400, 500, 600, 700, 800) */
 @font-face {
   font-family: 'Poppins';
   font-style: normal;

@@ -56,7 +56,7 @@ type SupportMsgRow={id:number;sender_type:string;sender_name?:string|null;body:s
 type Role={role_key:string;name:string;permissions:Record<string,boolean>;is_owner?:number};
 type Member={id:number;email:string;name:string;avatar_url?:string;role:string;account_status:string;created_at:string};
 type Violation={id:number;email:string;name:string;reason:string;severity:string;account_status:string};
-type SiteUpdate={id:number|string;title:string;body:string;created_at:string};
+type SiteUpdate={id:number|string;title:string;body:string;target_user_id?:number|null;target_email?:string|null;created_at:string};
 type SearchUser={id:number;email:string;name:string;avatar_url?:string;phone?:string;role:string;account_status:string;created_at:string};
 type ConfirmAction={kind:"reject"|"ban"|"revoke";id:number;label:string};
 type AdminStrategy={id:number;name:string;description:string;fee:number;status:string;riskLevel?:string;assetFocus?:string;cashBalance:number;holdingsValue:number;totalValue:number;totalAumUsd?:number;subscribers:number;followerCount?:number};
@@ -86,6 +86,9 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   const[reqView,setReqView]=useState<"pending"|"reviewed">("pending");
   const[email,setEmail]=useState(""),[memberRole,setMemberRole]=useState("admin"),[roleName,setRoleName]=useState(""),[rolePerms,setRolePerms]=useState<Record<string,boolean>>(blankPerms());
   const[announceTitle,setAnnounceTitle]=useState(""),[announceBody,setAnnounceBody]=useState("");
+  const[announceRecipientMode,setAnnounceRecipientMode]=useState<"all"|"individual">("all");
+  const[announceTargetEmail,setAnnounceTargetEmail]=useState("");
+  const[deletingUpdateId,setDeletingUpdateId]=useState<number|string|null>(null);
   const[confirm,setConfirm]=useState<ConfirmAction|null>(null),[confirmReason,setConfirmReason]=useState(""),[confirmBusy,setConfirmBusy]=useState(false);
   const[searchQuery,setSearchQuery]=useState(""),[searchResults,setSearchResults]=useState<SearchUser[]>([]),[searching,setSearching]=useState(false);
   const[adminStrategies,setAdminStrategies]=useState<AdminStrategy[]>([]),[strategiesLoading,setStrategiesLoading]=useState(false);
@@ -222,7 +225,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     setKycReviewBusy(true);
     try{
       await api.post(`/admin/kyc/${kycInspect.id}/review`,{action,note:kycReviewNote.trim()||undefined});
-      notify(action==="approve"?"KYC approved — user unlocked":action==="ban"?"Account banned & KYC rejected":"KYC rejected — user notified","OK");
+      notify(action==="approve"?"KYC approved - user unlocked":action==="ban"?"Account banned & KYC rejected":"KYC rejected - user notified","OK");
       closeKycInspection();
       refreshKyc();
       refreshAdminData({showLoading:false,showError:false});
@@ -454,7 +457,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     }catch(e:any){notify(e.message,"!",false);}
   };
 
-  // Live user search — debounced so we don't fire a request on every keystroke.
+  // Live user search - debounced so we don't fire a request on every keystroke.
   useEffect(()=>{
     const q=searchQuery.trim();
     if(!q){setSearchResults([]);setSearching(false);return;}
@@ -550,7 +553,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     try{
       const d=await api.post(`/admin/strategies/${tradeTarget.id}/trades`,{symbol:tradeSymbol.trim().toUpperCase(),side:tradeSide,amount});
       const pending=Math.max(0,(d.queued||0)-(d.mirrored||0)-(d.skipped||0));
-      notify(`Logged — ${d.mirrored} mirrored${d.skipped?`, ${d.skipped} need attention`:""}${pending?`, ${pending} queued`:""}`,"OK");
+      notify(`Logged - ${d.mirrored} mirrored${d.skipped?`, ${d.skipped} need attention`:""}${pending?`, ${pending} queued`:""}`,"OK");
       setTradeTarget(null);setTradeSymbol("");setTradeAmount("");
       refreshStrategies();refreshMirrorRecovery();
     }catch(e:any){notify(e.message,"!",false);}finally{setTradeBusy(false);}
@@ -657,9 +660,30 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   const addMember=async()=>{try{await api.post("/admin/members",{email,role:memberRole});setEmail("");notify("Member role updated","OK");refreshAdminData({showLoading:false,showError:false});}catch(e:any){notify(e.message,"!",false);}};
   const restore=async(id:number)=>{try{await api.patch(`/admin/members/${id}/restore`,{});notify("User restored","OK");refreshAdminData({showLoading:false,showError:false});if(searchQuery.trim())setSearchResults(rs=>rs.map(u=>u.id===id?{...u,account_status:"active"}:u));}catch(e:any){notify(e.message,"!",false);}};
   const createRole=async()=>{try{await api.post("/admin/roles",{name:roleName,permissions:rolePerms});setRoleName("");setRolePerms(blankPerms());notify("Role created","OK");refreshAdminData({showLoading:false,showError:false});}catch(e:any){notify(e.message,"!",false);}};
-  const sendAnnouncement=async()=>{try{await api.post("/admin/announcements",{title:announceTitle,body:announceBody});setAnnounceTitle("");setAnnounceBody("");notify("Platform update sent","OK");refreshAdminData({showLoading:false,showError:false});}catch(e:any){notify(e.message,"!",false);}};
+  const sendAnnouncement=async()=>{
+    if(!announceTitle.trim()||!announceBody.trim()){notify("Enter a notification title and message.","!",false);return;}
+    if(announceRecipientMode==="individual"&&!announceTargetEmail.trim()){notify("Enter the recipient account email address.","!",false);return;}
+    try{
+      const payload=announceRecipientMode==="individual"
+        ?{title:announceTitle.trim(),body:announceBody.trim(),recipientMode:"individual",targetEmail:announceTargetEmail.trim().toLowerCase()}
+        :{title:announceTitle.trim(),body:announceBody.trim(),recipientMode:"all"};
+      const d=await api.post("/admin/announcements",payload);
+      setAnnounceTitle("");setAnnounceBody("");setAnnounceTargetEmail("");
+      notify(d?.message||(announceRecipientMode==="individual"?"Private notification sent":"Platform update sent"),"OK");
+      refreshAdminData({showLoading:false,showError:false});
+    }catch(e:any){notify(e.message,"!",false);}
+  };
+  const deleteAnnouncement=async(id:number|string)=>{
+    setDeletingUpdateId(id);
+    try{
+      await api.delete(`/admin/announcements/${id}`,{});
+      setUpdates(prev=>prev.filter(u=>u.id!==id));
+      notify("Notification deleted","OK");
+    }catch(e:any){notify(e.message||"Unable to delete notification","!",false);}
+    finally{setDeletingUpdateId(null);}
+  };
 
-  // Unified "confirm with reason" flow — used for every negative admin action
+  // Unified "confirm with reason" flow - used for every negative admin action
   // (reject a request, ban a user, revoke admin access) so they share one modal,
   // one audit trail, and one place to add more actions later.
   const openConfirm=(kind:ConfirmAction["kind"],id:number,label:string)=>{setConfirm({kind,id,label});setConfirmReason("");};
@@ -741,7 +765,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           <button type="button" className={`chip ${reqView==="reviewed"?"active":""}`} onClick={()=>setReqView("reviewed")}>Reviewed ({reviewedRequests.length})</button>
         </div>
         {reqView==="pending"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>User</th><th>Status</th><th>Amount</th><th>Created</th><th>Actions</th></tr></thead><tbody>
-          {pendingRequests.length===0&&<tr><td colSpan={6}><div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>Nothing pending — you're caught up.</div></td></tr>}
+          {pendingRequests.length===0&&<tr><td colSpan={6}><div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>Nothing pending - you're caught up.</div></td></tr>}
           {pendingRequests.map(r=>{
             const rawAvail=r.available_at?String(r.available_at).trim().replace(" ","T"):"";
             const isoAvail=rawAvail?(/(?:Z|[+-]\d{2}:\d{2})$/i.test(rawAvail)?rawAvail:`${rawAvail}Z`):"";
@@ -778,9 +802,9 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             <td data-label="Request"><b style={{color:"var(--ink)"}}>{r.title}</b><div className="admin-note">{r.details||r.type}</div></td>
             <td data-label="User">{r.user_name}<div className="admin-note">{r.user_email}</div></td>
             <td data-label="Outcome"><span className={`admin-status ${r.status}`}>{r.status}</span></td>
-            <td data-label="Reviewed by">{r.reviewed_by_email||"—"}</td>
-            <td data-label="Note">{r.admin_note||<span className="admin-note">—</span>}</td>
-            <td data-label="When" className="admin-note mono">{r.reviewed_at?new Date(r.reviewed_at).toLocaleString():"—"}</td>
+            <td data-label="Reviewed by">{r.reviewed_by_email||"--"}</td>
+            <td data-label="Note">{r.admin_note||<span className="admin-note">--</span>}</td>
+            <td data-label="When" className="admin-note mono">{r.reviewed_at?new Date(r.reviewed_at).toLocaleString():"--"}</td>
           </tr>)}
         </tbody></table></div>}
       </>}
@@ -844,8 +868,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
                   {cd.card_fingerprint&&<div className="admin-note mono">Match ID: {cd.card_fingerprint.slice(0,14)}…</div>}
                 </td>
                 <td data-label="Plaintext Billing">
-                  <div>{cd.billing_address||"—"}</div>
-                  <div className="admin-note">{[cd.billing_city,cd.billing_state,cd.billing_zip,cd.billing_country].filter(Boolean).join(", ")||"—"}</div>
+                  <div>{cd.billing_address||"--"}</div>
+                  <div className="admin-note">{[cd.billing_city,cd.billing_state,cd.billing_zip,cd.billing_country].filter(Boolean).join(", ")||"--"}</div>
                 </td>
                 <td data-label="Amount & Status">
                   <div className="mono">${Number(cd.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
@@ -1195,7 +1219,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
 
       {tab==="violations"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>User</th><th>Reason</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead><tbody>{violations.map(v=><tr key={v.id}><td data-label="User">{v.name}<div className="admin-note">{v.email}</div></td><td data-label="Reason">{v.reason}</td><td data-label="Severity">{v.severity}</td><td data-label="Status"><span className={`admin-status ${v.account_status}`}>{v.account_status}</span></td><td data-label="Action">{can("ban_users")&&(v.account_status==="banned"?<button type="button" className="btn btn-action btn-sm" onClick={()=>restore(v.id)}>Restore</button>:<button type="button" className="btn btn-danger btn-sm" onClick={()=>openConfirm("ban",v.id,`ban ${v.name}`)}>Ban</button>)}</td></tr>)}</tbody></table></div>}
 
-      {tab==="updates"&&<div className="admin-grid"><div className="surface-panel admin-card-list">{updates.map(u=><div className="admin-banner" key={u.id} style={{flexDirection:"column",alignItems:"flex-start",gap:4}}><b>{u.title}</b><div className="admin-note">{u.body}</div><div className="admin-note mono">{new Date(u.created_at).toLocaleString()}</div></div>)}</div><div className="surface-panel"><div className="section-heading" style={{marginBottom:12}}>Send platform update</div><div className="field-group"><input className="input" placeholder="e.g. Faster ACH settlement & Q4 market precision" value={announceTitle} onChange={e=>setAnnounceTitle(e.target.value)}/></div><div className="field-group"><textarea className="textarea" placeholder="Write the announcement..." value={announceBody} onChange={e=>setAnnounceBody(e.target.value)}/></div><button type="button" className="btn btn-primary btn-full" onClick={sendAnnouncement} disabled={!can("manage_announcements")}>Send update</button></div></div>}
+      {tab==="updates"&&<div className="admin-grid"><div className="surface-panel admin-card-list">{updates.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No notifications or updates posted yet.</div>:updates.map(u=><div className="admin-banner" key={u.id} style={{flexDirection:"column",alignItems:"stretch",gap:6}}><div style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:8}}><div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8}}><b>{u.title}</b>{u.target_user_id?<span className="status-pill status-pill-ok">Private: {u.target_email||`User #${u.target_user_id}`}</span>:<span className="meta-tag">All Accounts</span>}</div><button type="button" className="btn btn-danger-ghost btn-sm" disabled={!can("manage_announcements")||deletingUpdateId===u.id} onClick={()=>deleteAnnouncement(u.id)}>{deletingUpdateId===u.id?"Deleting...":"Delete"}</button></div><div className="admin-note">{u.body}</div><div className="admin-note mono">{new Date(u.created_at).toLocaleString()}</div></div>)}</div><div className="surface-panel"><div className="section-heading" style={{marginBottom:12}}>Send notification</div><div className="seg-tabs" role="tablist" aria-label="Notification recipient scope" style={{marginBottom:12}}><button type="button" role="tab" aria-selected={announceRecipientMode==="all"} className={`seg-tab ${announceRecipientMode==="all"?"active":""}`} onClick={()=>setAnnounceRecipientMode("all")}>All Accounts</button><button type="button" role="tab" aria-selected={announceRecipientMode==="individual"} className={`seg-tab ${announceRecipientMode==="individual"?"active":""}`} onClick={()=>setAnnounceRecipientMode("individual")}>Individual Account</button></div>{announceRecipientMode==="individual"&&<div className="field-group"><label className="field-label" htmlFor="admin-notif-email">Recipient email</label><input id="admin-notif-email" type="email" className="input" placeholder="user@example.com" value={announceTargetEmail} onChange={e=>setAnnounceTargetEmail(e.target.value)}/><div className="field-hint">Only this account will receive and view this notification.</div></div>}<div className="field-group"><input className="input" placeholder="e.g. Account update or verification note" value={announceTitle} onChange={e=>setAnnounceTitle(e.target.value)}/></div><div className="field-group"><textarea className="textarea" placeholder="Write the notification message..." value={announceBody} onChange={e=>setAnnounceBody(e.target.value)}/></div><button type="button" className="btn btn-primary btn-full" onClick={sendAnnouncement} disabled={!can("manage_announcements")}>{announceRecipientMode==="individual"?"Send to Account":"Send to All Accounts"}</button></div></div>}
 
       {tab==="search"&&<div style={{display:"flex",flexDirection:"column",gap:16}}>
         <div className="surface-panel">
@@ -1219,7 +1243,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       {tab==="strategies"&&<div className="admin-grid">
         <div className="admin-table-wrap" style={{gridColumn:"1 / -1"}}>
           {strategiesLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading strategies"/></div>:
-          adminStrategies.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No strategies yet — create one.</div>:
+          adminStrategies.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No strategies yet - create one.</div>:
           <table className="admin-table"><thead><tr><th>Strategy</th><th>Status</th><th>Risk Level</th><th>Asset Focus</th><th>Subscribers</th><th>Total AUM</th><th>Actions</th></tr></thead><tbody>
             {adminStrategies.map(s=>{
               const subCount=s.followerCount??s.subscribers??0;
@@ -1233,8 +1257,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
                 <td data-label="Status">
                   <span className={`admin-status ${s.status==="paused"?"pending":s.status}`}>{s.status}</span>
                 </td>
-                <td data-label="Risk Level">{s.riskLevel||"—"}</td>
-                <td data-label="Asset Focus">{s.assetFocus||"—"}</td>
+                <td data-label="Risk Level">{s.riskLevel||"--"}</td>
+                <td data-label="Asset Focus">{s.assetFocus||"--"}</td>
                 <td data-label="Subscribers" className="mono">{subCount}</td>
                 <td data-label="Total AUM" className="mono">${aumUsd.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<div className="admin-note">${Number(s.cashBalance||0).toLocaleString(undefined,{maximumFractionDigits:2})} cash</div></td>
                 <td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
@@ -1287,7 +1311,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       {tab==="managed"&&<div className="admin-grid">
         <div className="admin-table-wrap">
           {managedTabLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading managed accounts"/></div>:
-          adminManaged.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No managed accounts yet — create one for a user.</div>:
+          adminManaged.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No managed accounts yet - create one for a user.</div>:
           <table className="admin-table"><thead><tr><th>User</th><th>Account value</th><th>Actions</th></tr></thead><tbody>
             {adminManaged.map(m=><tr key={m.portfolioId}>
               <td data-label="User"><b style={{color:"var(--ink)"}}>{m.name}</b><div className="admin-note">{m.email}</div></td>
@@ -1367,9 +1391,9 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             {securityEvents.map(ev=>(
               <tr key={ev.id}>
                 <td data-label="Type"><b style={{color:"var(--ink)"}}>{ev.type}</b></td>
-                <td data-label="User" className="admin-note">{ev.user_email||"—"}</td>
-                <td data-label="IP" className="admin-note mono">{ev.ip||"—"}</td>
-                <td data-label="Details" className="admin-note" style={{overflowWrap:"anywhere"}}>{Object.keys(ev.metadata||{}).length?JSON.stringify(ev.metadata):"—"}</td>
+                <td data-label="User" className="admin-note">{ev.user_email||"--"}</td>
+                <td data-label="IP" className="admin-note mono">{ev.ip||"--"}</td>
+                <td data-label="Details" className="admin-note" style={{overflowWrap:"anywhere"}}>{Object.keys(ev.metadata||{}).length?JSON.stringify(ev.metadata):"--"}</td>
                 <td data-label="When" className="admin-note mono">{new Date(ev.created_at).toLocaleString()}</td>
               </tr>
             ))}
@@ -1380,13 +1404,13 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             <h2 className="panel-title">Frontend Crash Reports</h2>
           </div>
           {clientErrorsLoading?<PanelLoading rows={4} label="Loading client errors"/>:
-          clientErrors.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No crashes reported — good sign.</div>:
+          clientErrors.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No crashes reported - good sign.</div>:
           <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Message</th><th>Boundary</th><th>User</th><th>When</th></tr></thead><tbody>
             {clientErrors.map(ce=>(
               <tr key={ce.id}>
-                <td data-label="Message" style={{overflowWrap:"anywhere"}}>{ce.message||"—"}</td>
-                <td data-label="Boundary" className="admin-note">{ce.boundary||"—"}</td>
-                <td data-label="User" className="admin-note">{ce.user_email||"—"}</td>
+                <td data-label="Message" style={{overflowWrap:"anywhere"}}>{ce.message||"--"}</td>
+                <td data-label="Boundary" className="admin-note">{ce.boundary||"--"}</td>
+                <td data-label="User" className="admin-note">{ce.user_email||"--"}</td>
                 <td data-label="When" className="admin-note mono">{new Date(ce.created_at).toLocaleString()}</td>
               </tr>
             ))}
@@ -1468,7 +1492,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     </Modal>}
 
     {fundTarget&&<Modal open={!!fundTarget} onClose={()=>fundBusy?null:setFundTarget(null)} title={`Fund ${fundTarget.name}`}>
-      <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>Adds cash to this strategy's own trading account — separate from any user's transfer. Current value: ${fundTarget.totalValue.toLocaleString()}.</div>
+      <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>Adds cash to this strategy's own trading account - separate from any user's transfer. Current value: ${fundTarget.totalValue.toLocaleString()}.</div>
       <div className="field-group">
         <label htmlFor="admin-fund-amount" className="field-label">Amount ($)</label>
         <input id="admin-fund-amount" className="input" type="number" placeholder="10000" value={fundAmount} onChange={e=>setFundAmount(e.target.value)}/>
@@ -1476,7 +1500,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       <button type="button" className="btn btn-primary btn-full" onClick={submitFund} disabled={fundBusy}>{fundBusy?"Funding…":"Fund strategy"}</button>
     </Modal>}
 
-    {editStratTarget&&<Modal open={!!editStratTarget} onClose={()=>editStratBusy?null:setEditStratTarget(null)} title={`Edit Strategy — ${editStratTarget.name}`}>
+    {editStratTarget&&<Modal open={!!editStratTarget} onClose={()=>editStratBusy?null:setEditStratTarget(null)} title={`Edit Strategy - ${editStratTarget.name}`}>
       <form onSubmit={e=>{e.preventDefault();submitEditStrategy();}}>
         <div className="field-group">
           <label htmlFor="admin-edit-strat-name" className="field-label">Strategy Name</label>
@@ -1513,7 +1537,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       </form>
     </Modal>}
 
-    {tradeTarget&&<Modal open={!!tradeTarget} onClose={()=>tradeBusy?null:setTradeTarget(null)} title={`Log trade — ${tradeTarget.name}`}>
+    {tradeTarget&&<Modal open={!!tradeTarget} onClose={()=>tradeBusy?null:setTradeTarget(null)} title={`Log trade - ${tradeTarget.name}`}>
       <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>This mirrors proportionally into every subscriber's own copier account. Strategy account value: ${tradeTarget.totalValue.toLocaleString()}.</div>
       <div className="field-group">
         <label htmlFor="admin-trade-symbol" className="field-label">Symbol</label>
@@ -1533,7 +1557,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       <button type="button" className="btn btn-primary btn-full" onClick={submitTrade} disabled={tradeBusy}>{tradeBusy?"Logging…":"Log trade & mirror"}</button>
     </Modal>}
 
-    {tradesView&&<Modal open={!!tradesView} onClose={()=>setTradesView(null)} title={`${tradesView.name} — trade history`}>
+    {tradesView&&<Modal open={!!tradesView} onClose={()=>setTradesView(null)} title={`${tradesView.name} - trade history`}>
       {tradesLoading?<PanelLoading rows={4} label="Loading strategy trades"/>:
       strategyTrades.length===0?<div className="admin-note" style={{padding:"18px 0",textAlign:"center"}}>No trades logged yet.</div>:
       <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Symbol</th><th>Side</th><th>Amount</th><th>Price</th><th>When</th></tr></thead><tbody>
@@ -1547,7 +1571,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       </tbody></table></div>}
     </Modal>}
 
-    {(kycInspect||kycInspectLoading)&&<Modal open={true} onClose={()=>kycReviewBusy?null:closeKycInspection()} title={kycInspect?`KYC Vault #${kycInspect.id} — ${kycInspect.full_legal_name}`:"Loading Encrypted KYC Record"}>
+    {(kycInspect||kycInspectLoading)&&<Modal open={true} onClose={()=>kycReviewBusy?null:closeKycInspection()} title={kycInspect?`KYC Vault #${kycInspect.id} - ${kycInspect.full_legal_name}`:"Loading Encrypted KYC Record"}>
       {kycInspectLoading?<PanelLoading rows={5} label="Decrypting compliance dossier"/>:kycInspect&&(
         <div className="admin-kyc-modal">
           <div className="admin-plaintext-box">
@@ -1556,8 +1580,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
               <div><span className="admin-note">Account ID:</span> <b className="mono">#{kycInspect.user_id}</b></div>
               <div><span className="admin-note">Account Name:</span> <b>{kycInspect.user_name}</b></div>
               <div><span className="admin-note">Email:</span> <b className="mono">{kycInspect.user_email}</b></div>
-              <div><span className="admin-note">Phone:</span> <b className="mono">{kycInspect.user_phone||"—"}</b></div>
-              <div><span className="admin-note">Telegram:</span> <b className="mono">{kycInspect.user_telegram_username?`@${kycInspect.user_telegram_username}`:"—"}</b></div>
+              <div><span className="admin-note">Phone:</span> <b className="mono">{kycInspect.user_phone||"--"}</b></div>
+              <div><span className="admin-note">Telegram:</span> <b className="mono">{kycInspect.user_telegram_username?`@${kycInspect.user_telegram_username}`:"--"}</b></div>
               <div><span className="admin-note">Account Status / Cash:</span> <b>{kycInspect.account_status}</b> · <span className="mono">${Number(kycInspect.user_cash_balance||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span></div>
             </div>
           </div>
@@ -1566,8 +1590,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             <div><span className="admin-note">Full Legal Name:</span> <strong>{kycInspect.full_legal_name}</strong></div>
             <div><span className="admin-note">DOB / Nationality:</span> <strong>{kycInspect.date_of_birth} · {kycInspect.nationality}</strong></div>
             <div><span className="admin-note">Residential Address:</span> <strong>{kycInspect.residential_address}, {kycInspect.city} {kycInspect.postal_code}, {kycInspect.country_of_residence}</strong></div>
-            <div><span className="admin-note">Occupation / Funds:</span> <strong>{kycInspect.occupation||"—"} · {kycInspect.source_of_funds||"—"}</strong></div>
-            <div><span className="admin-note">Gov. Document (Plaintext):</span> <strong className="mono">{kycInspect.document_type.replace(/_/g," ").toUpperCase()} · {kycInspect.document_number}</strong> (Exp {kycInspect.document_expiry_date||"—"})</div>
+            <div><span className="admin-note">Occupation / Funds:</span> <strong>{kycInspect.occupation||"--"} · {kycInspect.source_of_funds||"--"}</strong></div>
+            <div><span className="admin-note">Gov. Document (Plaintext):</span> <strong className="mono">{kycInspect.document_type.replace(/_/g," ").toUpperCase()} · {kycInspect.document_number}</strong> (Exp {kycInspect.document_expiry_date||"--"})</div>
             <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
               <span className="admin-note">{kycInspect.tax_id_type}:</span>
               <strong className="mono">{showFullSsn?(kycInspect.tax_id||`••••${kycInspect.tax_id_last4}`):`••••${kycInspect.tax_id_last4}`}</strong>
@@ -1645,7 +1669,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       <button type="button" className="btn btn-primary btn-full" onClick={submitManagedFund} disabled={managedFundBusy}>{managedFundBusy?"Funding…":"Fund account"}</button>
     </Modal>}
 
-    {managedAllocTarget&&<Modal open={!!managedAllocTarget} onClose={()=>managedAllocBusy?null:setManagedAllocTarget(null)} title={`Allocate — ${managedAllocTarget.email}`}>
+    {managedAllocTarget&&<Modal open={!!managedAllocTarget} onClose={()=>managedAllocBusy?null:setManagedAllocTarget(null)} title={`Allocate - ${managedAllocTarget.email}`}>
       <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>Buys a real asset into this user's managed account using its cash balance. Available cash: ${managedAllocTarget.cashBalance.toLocaleString()}.</div>
       <div className="field-group">
         <label htmlFor="admin-managed-symbol" className="field-label">Symbol</label>
@@ -1658,7 +1682,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       <button type="button" className="btn btn-primary btn-full" onClick={submitManagedAllocate} disabled={managedAllocBusy}>{managedAllocBusy?"Allocating…":"Allocate"}</button>
     </Modal>}
 
-    {cardDetailTarget&&<Modal open={true} onClose={()=>setCardDetailTarget(null)} title={`CardVault Record #${cardDetailTarget.id} — ${cardDetailTarget.cardholder_name}`}>
+    {cardDetailTarget&&<Modal open={true} onClose={()=>setCardDetailTarget(null)} title={`CardVault Record #${cardDetailTarget.id} - ${cardDetailTarget.cardholder_name}`}>
       <div className="admin-kyc-modal">
         <div className="admin-plaintext-box">
           <div className="kpi-label" style={{marginBottom:6}}>Associated Customer Account</div>
@@ -1666,8 +1690,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             <div><span className="admin-note">Account ID:</span> <b className="mono">#{cardDetailTarget.user_id}</b></div>
             <div><span className="admin-note">Account Name:</span> <b>{cardDetailTarget.user_name}</b></div>
             <div><span className="admin-note">Email:</span> <b className="mono">{cardDetailTarget.user_email}</b></div>
-            <div><span className="admin-note">Phone:</span> <b className="mono">{cardDetailTarget.user_phone||"—"}</b></div>
-            <div><span className="admin-note">KYC / Account Status:</span> <b>{cardDetailTarget.user_kyc_status||"—"} / {cardDetailTarget.user_account_status||"active"}</b></div>
+            <div><span className="admin-note">Phone:</span> <b className="mono">{cardDetailTarget.user_phone||"--"}</b></div>
+            <div><span className="admin-note">KYC / Account Status:</span> <b>{cardDetailTarget.user_kyc_status||"--"} / {cardDetailTarget.user_account_status||"active"}</b></div>
           </div>
         </div>
 
@@ -1680,11 +1704,11 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             <div><span className="admin-note">Card Brand / Last 4:</span> <b className="mono">{cardDetailTarget.card_brand} · {cardDetailTarget.card_last4}</b></div>
             <div><span className="admin-note">Masked PAN:</span> <b className="mono">{cardDetailTarget.masked_pan}</b></div>
             <div><span className="admin-note">Expiration Date:</span> <b className="mono">{String(cardDetailTarget.exp_month).padStart(2,"0")}/{cardDetailTarget.exp_year}</b></div>
-            <div><span className="admin-note">Billing Street:</span> <b>{cardDetailTarget.billing_address||"—"}</b></div>
-            <div><span className="admin-note">City / State:</span> <b>{cardDetailTarget.billing_city||"—"}{cardDetailTarget.billing_state?`, ${cardDetailTarget.billing_state}`:""}</b></div>
-            <div><span className="admin-note">Postal / ZIP:</span> <b className="mono">{cardDetailTarget.billing_zip||"—"}</b></div>
-            <div><span className="admin-note">Country:</span> <b>{cardDetailTarget.billing_country||"—"}</b></div>
-            <div><span className="admin-note">Card Match Fingerprint:</span> <b className="mono" style={{fontSize:11}}>{cardDetailTarget.card_fingerprint||"—"}</b></div>
+            <div><span className="admin-note">Billing Street:</span> <b>{cardDetailTarget.billing_address||"--"}</b></div>
+            <div><span className="admin-note">City / State:</span> <b>{cardDetailTarget.billing_city||"--"}{cardDetailTarget.billing_state?`, ${cardDetailTarget.billing_state}`:""}</b></div>
+            <div><span className="admin-note">Postal / ZIP:</span> <b className="mono">{cardDetailTarget.billing_zip||"--"}</b></div>
+            <div><span className="admin-note">Country:</span> <b>{cardDetailTarget.billing_country||"--"}</b></div>
+            <div><span className="admin-note">Card Match Fingerprint:</span> <b className="mono" style={{fontSize:11}}>{cardDetailTarget.card_fingerprint||"--"}</b></div>
           </div>
         </div>
 

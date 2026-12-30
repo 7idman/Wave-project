@@ -54,7 +54,7 @@ export const RANGE_HOURS: Record<Range, number> = { "1H": 1, "1D": 24, "1W": 168
 const API_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "") || "/api";
 
 function fmtCompactUsd(n?: number | null): string {
-  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return "—";
+  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return "--";
   if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
   if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
   if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}M`;
@@ -62,7 +62,7 @@ function fmtCompactUsd(n?: number | null): string {
 }
 
 function fmtCompactSupply(n?: number | null): string {
-  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return "—";
+  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return "--";
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
   if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
   return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -71,11 +71,11 @@ function fmtCompactSupply(n?: number | null): string {
 function normalizeMetricEntry(entry: Record<string, any>): LiveCoinMetrics {
   if (typeof entry.cap === "string" || typeof entry.vol === "string") {
     return {
-      cap: entry.cap || "—",
-      vol: entry.vol || "—",
-      supply: entry.supply || "—",
-      rank: entry.rank || "—",
-      ath: entry.ath || "—",
+      cap: entry.cap || "--",
+      vol: entry.vol || "--",
+      supply: entry.supply || "--",
+      rank: entry.rank || "--",
+      ath: entry.ath || "--",
     };
   }
   const athNum = typeof entry.ath === "number" ? entry.ath : null;
@@ -83,11 +83,11 @@ function normalizeMetricEntry(entry: Record<string, any>): LiveCoinMetrics {
     cap: fmtCompactUsd(entry.market_cap ?? entry.marketCap),
     vol: fmtCompactUsd(entry.total_volume ?? entry.volume24h),
     supply: fmtCompactSupply(entry.circulating_supply ?? entry.circulatingSupply),
-    rank: entry.market_cap_rank ?? entry.rank ? `#${entry.market_cap_rank ?? entry.rank}` : "—",
+    rank: entry.market_cap_rank ?? entry.rank ? `#${entry.market_cap_rank ?? entry.rank}` : "--",
     ath:
       athNum !== null && athNum > 0
         ? `$${athNum.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
-        : "—",
+        : "--",
   };
 }
 

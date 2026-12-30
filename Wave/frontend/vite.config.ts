@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    // Force Vite to use ONE copy of React — prevents recharts "invalid hook" error
+    // Force Vite to use ONE copy of React - prevents recharts "invalid hook" error
     dedupe: ['react', 'react-dom'],
   },
   build: {

@@ -327,7 +327,7 @@ describe("Wave Observatory Redesigned Views", () => {
     expect(screen.getByRole("button", { name: /^Copy$/i })).toBeTruthy();
   });
 
-  it("renders high-res offline PNG emblems for crypto, SVG for fiat, and deterministic non-random charts", () => {
+  it("renders high-res offline PNG emblems for crypto and fiat, and deterministic non-random charts", () => {
     const { container } = render(
       <>
         {["BTC", "ETH", "SOL", "ADA", "LINK", "USDT", "USDC", "USD"].map((sym) => (
@@ -337,8 +337,8 @@ describe("Wave Observatory Redesigned Views", () => {
       </>
     );
 
-    expect(container.querySelectorAll(".coin-icon-svg img").length).toBe(7);
-    expect(container.querySelectorAll(".coin-icon-svg svg").length).toBe(2);
+    expect(container.querySelectorAll(".coin-icon-svg img").length).toBe(9);
+    expect(container.querySelectorAll(".coin-icon-svg svg").length).toBe(0);
     expect(container.querySelector(".coin-icon-circle")).toBeNull();
 
     const a = buildHonestChart(60000, 4.5, "1D");

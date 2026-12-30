@@ -618,7 +618,7 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
       if (nextIdx >= challengesRef.current.length) {
         setProgressSafe(100);
         setWrongDirWarn(false);
-        setFeedbackSafe("All checks complete — saving your selfie…");
+        setFeedbackSafe("All checks complete - saving your selfie…");
         void finalizeVerification("live_gesture_v1");
         return;
       }
@@ -806,17 +806,17 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
       prevGrayRef.current = new Uint8Array(gray);
 
       if (mean < 30) {
-        setLightingSafe("It's a bit dark — face a light source or brighten your screen.");
+        setLightingSafe("It's a bit dark - face a light source or brighten your screen.");
         setWrongDirWarn(false);
         return;
       }
       if (mean > 238) {
-        setLightingSafe("Too much glare — move away from bright backlight.");
+        setLightingSafe("Too much glare - move away from bright backlight.");
         setWrongDirWarn(false);
         return;
       }
       if (stdDev < 11) {
-        setLightingSafe("Camera looks covered or blank — position your face in the oval.");
+        setLightingSafe("Camera looks covered or blank - position your face in the oval.");
         setWrongDirWarn(false);
         return;
       }
@@ -1128,7 +1128,7 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
             setFeedbackSafe("Hold still for a moment…");
           } else {
             progressRef.current = Math.min(100, progressRef.current + 10);
-            setFeedbackSafe("Good hold — keep still");
+            setFeedbackSafe("Good hold - keep still");
           }
         }
 
@@ -1215,7 +1215,7 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
           setWrongDirWarn(graceOver);
           setFeedbackSafe(
             graceOver
-              ? "Turn slightly left — you moved right"
+              ? "Turn slightly left - you moved right"
               : "Now turn your head left, past center"
           );
         } else if (verticalDom) {
@@ -1232,7 +1232,7 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
           setWrongDirWarn(false);
           const cap = sustainedFramesRef.current >= 4 ? 100 : 84;
           progressRef.current = Math.min(cap, progressRef.current + 20);
-          setFeedbackSafe("Good left turn — hold briefly");
+          setFeedbackSafe("Good left turn - hold briefly");
         } else if (effDx <= -0.025 * ANALYSIS_W && !likelyOcclusion && hasLiveStepMotion) {
           sustainedFramesRef.current = Math.max(0, sustainedFramesRef.current - 1);
           progressRef.current = Math.min(24, Math.max(0, progressRef.current - 1));
@@ -1266,7 +1266,7 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
           setWrongDirWarn(graceOver);
           setFeedbackSafe(
             graceOver
-              ? "Turn slightly right — you moved left"
+              ? "Turn slightly right - you moved left"
               : "Now turn your head right, past center"
           );
         } else if (verticalDom) {
@@ -1283,7 +1283,7 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
           setWrongDirWarn(false);
           const cap = sustainedFramesRef.current >= 4 ? 100 : 84;
           progressRef.current = Math.min(cap, progressRef.current + 20);
-          setFeedbackSafe("Good right turn — hold briefly");
+          setFeedbackSafe("Good right turn - hold briefly");
         } else if (effDx >= 0.025 * ANALYSIS_W && !likelyOcclusion && hasLiveStepMotion) {
           sustainedFramesRef.current = Math.max(0, sustainedFramesRef.current - 1);
           progressRef.current = Math.min(24, Math.max(0, progressRef.current - 1));
@@ -1313,7 +1313,7 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
           setWrongDirWarn(graceOver);
           setFeedbackSafe(
             graceOver
-              ? "Nod gently down — avoid turning sideways"
+              ? "Nod gently down - avoid turning sideways"
               : "Look back toward center, then nod gently down"
           );
         } else if (nodPhaseRef.current === "await_down") {
@@ -1326,9 +1326,9 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
             }
             if (nodDownFramesRef.current >= 2) {
               nodPhaseRef.current = "await_up";
-              setFeedbackSafe("Nice nod — now lift your head back up");
+              setFeedbackSafe("Nice nod - now lift your head back up");
             } else {
-              setFeedbackSafe("Good — tilt your chin down slightly");
+              setFeedbackSafe("Good - tilt your chin down slightly");
             }
           } else {
             nodDownFramesRef.current = 0;
@@ -1341,7 +1341,7 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
           const returnedNeutral = effDy <= 0.035 * ANALYSIS_H;
           if (returnedNeutral) {
             progressRef.current = Math.min(100, progressRef.current + 24);
-            setFeedbackSafe("Nice nod — almost done");
+            setFeedbackSafe("Nice nod - almost done");
           } else if (verticalDom) {
             nodDownFramesRef.current++;
             if (nodDownFramesRef.current >= 6) {
@@ -1349,7 +1349,7 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
             } else {
               progressRef.current = Math.min(82, progressRef.current + 6);
             }
-            setFeedbackSafe("Great — lift your head back to center");
+            setFeedbackSafe("Great - lift your head back to center");
           } else {
             progressRef.current = Math.max(40, progressRef.current - 2);
             setFeedbackSafe("Now lift your head back to center");
@@ -1373,10 +1373,10 @@ export const LiveGestureLiveness: React.FC<LiveGestureLivenessProps> = ({
           setFeedbackSafe("Level your head straight at the camera");
         } else if (boxMotion >= 4.5) {
           progressRef.current = Math.max(0, progressRef.current - 5);
-          setFeedbackSafe("Good hold — keep still");
+          setFeedbackSafe("Good hold - keep still");
         } else {
           progressRef.current = Math.min(100, progressRef.current + 11);
-          setFeedbackSafe("Good hold — keep still");
+          setFeedbackSafe("Good hold - keep still");
         }
       }
 

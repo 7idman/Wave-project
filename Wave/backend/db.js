@@ -361,10 +361,17 @@ async function initSchema() {
       updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
     `CREATE TABLE IF NOT EXISTS site_updates (
-      id         INTEGER PRIMARY KEY AUTOINCREMENT,
-      title      TEXT NOT NULL,
-      body       TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      title          TEXT NOT NULL,
+      body           TEXT NOT NULL,
+      target_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE TABLE IF NOT EXISTS user_dismissed_updates (
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      update_id  INTEGER NOT NULL REFERENCES site_updates(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, update_id)
     )`,
     `CREATE TABLE IF NOT EXISTS activity_log (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -887,9 +894,11 @@ async function initSchema() {
     ["transactions", "metadata", "ALTER TABLE transactions ADD COLUMN metadata TEXT"],
     ["kyc_submissions", "liveness_metadata", "ALTER TABLE kyc_submissions ADD COLUMN liveness_metadata TEXT"],
     ["kyc_submissions", "liveness_proof_enc", "ALTER TABLE kyc_submissions ADD COLUMN liveness_proof_enc TEXT"],
+    ["site_updates", "target_user_id", "ALTER TABLE site_updates ADD COLUMN target_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE"],
   ];
 
   const indexMigrations = [
+    "CREATE INDEX IF NOT EXISTS idx_site_updates_target_created ON site_updates(target_user_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_http_sessions_expires ON http_sessions(expires_at)",
     "CREATE INDEX IF NOT EXISTS idx_stock_refresh_jobs_status_claimed ON stock_refresh_jobs(status, claimed_at, id)",
     "CREATE INDEX IF NOT EXISTS idx_stock_refresh_jobs_created ON stock_refresh_jobs(created_at, id)",

@@ -100,7 +100,7 @@ export function ReferralsPage({
             </div>
           ) : (
             <p className="text-secondary" style={{ fontSize: 13 }}>
-              Unable to load your referral code — try refreshing your session.
+              Unable to load your referral code - try refreshing your session.
             </p>
           )}
         </div>

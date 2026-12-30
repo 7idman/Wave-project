@@ -7,6 +7,61 @@ import { StockLogo } from "./StockLogo";
 import { HydrographicPlot } from "./HydrographicPlot";
 import { useLandingMotion } from "./MotionPrimitives";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
+import { AmbientLiveBackdrop } from "./AmbientLiveBackdrop";
+
+// Populate with verified regulatory registrations and audit certificate IDs once issued.
+export const VERIFIED_REGULATORY_LICENSES: Array<{
+  issuer: string;
+  licenseName: string;
+  registrationId: string;
+  jurisdiction: string;
+  url?: string;
+}> = [];
+
+const SECURITY_STANDARDS = [
+  {
+    name: "Cloudflare Edge & Turnstile",
+    badge: "Active",
+    badgeKind: "ok" as const,
+    detail: "Bot defense, encrypted edge routing, and challenge protection guarding sign-in and account creation.",
+    icon: "Globe" as const,
+  },
+  {
+    name: "TLS 1.3 & AES-256 Storage",
+    badge: "Active",
+    badgeKind: "ok" as const,
+    detail: "Encrypted data in transit and encrypted vault storage protecting sensitive identity verification files.",
+    icon: "Lock" as const,
+  },
+  {
+    name: "Live KYC, AML & Phone OTP",
+    badge: "Active",
+    badgeKind: "ok" as const,
+    detail: "Multi-step identity checks combining government ID review, phone verification, and live camera gesture checks.",
+    icon: "ShieldCheck" as const,
+  },
+  {
+    name: "PCI-DSS Handling Practices",
+    badge: "Alignment",
+    badgeKind: "meta" as const,
+    detail: "Card security codes (CVV) are discarded immediately and full card numbers are never kept in plaintext.",
+    icon: "FileCheck2" as const,
+  },
+  {
+    name: "SOC 2 Security Controls",
+    badge: "Framework",
+    badgeKind: "meta" as const,
+    detail: "Role-based staff permissions, full admin audit logs, and 24-hour withdrawal review holds across sensitive actions.",
+    icon: "Shield" as const,
+  },
+  {
+    name: "ISO/IEC 27001 Principles",
+    badge: "Framework",
+    badgeKind: "meta" as const,
+    detail: "Session device controls, TOTP two-factor authentication, backup codes, and least-privilege secret handling.",
+    icon: "CheckCircle2" as const,
+  },
+];
 
 const FEATURED_STOCKS = [
   { symbol: "NVDA", name: "NVIDIA Corp." },
@@ -217,6 +272,7 @@ export function LandingPage({
 
   return (
     <div ref={landingRef} className="landing-shell">
+      <AmbientLiveBackdrop />
       <a href="#landing-main" className="skip-link">
         Skip to main content
       </a>
@@ -414,9 +470,14 @@ export function LandingPage({
       </header>
 
       <main id="landing-main">
-        {/* Hero — compact above-the-fold layout showing headline, chart & markets immediately */}
+        {/* Hero - classic fluted layout with above-the-fold live chart and markets */}
         <section id="top" className="landing-hero" aria-labelledby="hero-h1">
-          <div className="landing-container">
+          <div className="hero-fractal-backdrop" aria-hidden="true">
+            <div className="hero-red-glow" />
+            <div className="hero-fractal-flutes" />
+            <div className="hero-fractal-prism" />
+          </div>
+          <div className="landing-container" style={{ position: "relative", zIndex: 2 }}>
             <div className="hero-header-grid">
               <div className="hero-title-col">
                 <h1 id="hero-h1" className="hero-display-title">
@@ -428,6 +489,20 @@ export function LandingPage({
                 <p className="hero-lead-copy">
                   Buy, track, and grow your money in one clean app. Quick sign-up, clear fees on every order, and round-the-clock support.
                 </p>
+                <div className="hero-pillars" aria-label="Platform highlights">
+                  <span className="hero-pillar-pill">
+                    <ObservatoryIcons.ShieldCheck size={13} aria-hidden="true" />
+                    <span>Private balances</span>
+                  </span>
+                  <span className="hero-pillar-pill">
+                    <ObservatoryIcons.Lock size={13} aria-hidden="true" />
+                    <span>24h withdrawal pause</span>
+                  </span>
+                  <span className="hero-pillar-pill">
+                    <ObservatoryIcons.Sparkles size={13} aria-hidden="true" />
+                    <span>24/7 live support</span>
+                  </span>
+                </div>
                 <div className="hero-cta-cluster">
                   <button
                     type="button"
@@ -459,14 +534,14 @@ export function LandingPage({
                     label: primaryHeroSymbol,
                     price: primaryHeroPrice.price ?? 0,
                     change24h: primaryHeroPrice.change24h ?? 0,
-                    priceLabel: primaryHeroPrice.price > 0 ? formatCurrency(primaryHeroPrice.price) : "—",
+                    priceLabel: primaryHeroPrice.price > 0 ? formatCurrency(primaryHeroPrice.price) : "--",
                   }}
                   secondary={{
                     symbol: secondaryHeroSymbol,
                     label: secondaryHeroSymbol,
                     price: secondaryHeroPrice.price ?? 0,
                     change24h: secondaryHeroPrice.change24h ?? 0,
-                    priceLabel: secondaryHeroPrice.price > 0 ? formatCurrency(secondaryHeroPrice.price) : "—",
+                    priceLabel: secondaryHeroPrice.price > 0 ? formatCurrency(secondaryHeroPrice.price) : "--",
                   }}
                   onSelectSymbol={(sym) => {
                     const isCrypto = Boolean(COINS[sym]);
@@ -534,10 +609,10 @@ export function LandingPage({
                             </span>
                           </span>
                           <span className="hero-market-price tabular-nums">
-                            {hasPrice ? formatCurrency(item.priceUsd) : "—"}
+                            {hasPrice ? formatCurrency(item.priceUsd) : "--"}
                           </span>
                           <span className={`hero-market-chg tabular-nums ${up ? "positive" : "negative"}`}>
-                            {hasPrice ? `${up ? "+" : ""}${item.change24h.toFixed(2)}%` : "—"}
+                            {hasPrice ? `${up ? "+" : ""}${item.change24h.toFixed(2)}%` : "--"}
                           </span>
                         </button>
                       </li>
@@ -614,7 +689,7 @@ export function LandingPage({
                         assetType={item.assetType === "crypto" ? "crypto" : "stock"}
                       />
                       <span style={{ fontWeight: 700 }}>{item.symbol}</span>
-                      <span className="tabular-nums">{hasPrice ? formatCurrency(item.priceUsd) : "—"}</span>
+                      <span className="tabular-nums">{hasPrice ? formatCurrency(item.priceUsd) : "--"}</span>
                       {hasPrice && (
                         <span className={`tabular-nums ${up ? "positive" : "negative"}`} style={{ fontWeight: 600 }}>
                           {up ? "+" : ""}
@@ -716,7 +791,7 @@ export function LandingPage({
                     <ObservatoryIcons.Send size={16} aria-hidden="true" />
                     <div>
                       <div className="custody-layer-title">Easy, Secure Sign-In</div>
-                      <div className="custody-layer-meta">Sign in with Email, Google, or Telegram</div>
+                      <div className="custody-layer-meta">Sign in with Email or Telegram</div>
                     </div>
                     <span className="status-pill status-pill-ok">Protected</span>
                   </div>
@@ -866,7 +941,7 @@ export function LandingPage({
                             <span className="meta-tag">{row.assetType}</span>
                           </td>
                           <td data-label="Price" className="tabular-nums" style={{ fontWeight: 600 }}>
-                            {hasPrice ? formatCurrency(row.priceUsd) : "—"}
+                            {hasPrice ? formatCurrency(row.priceUsd) : "--"}
                           </td>
                           <td data-label="24h Change">
                             {hasPrice ? (
@@ -882,7 +957,7 @@ export function LandingPage({
                                 </span>
                               </span>
                             ) : (
-                              <span className="muted">—</span>
+                              <span className="muted">--</span>
                             )}
                           </td>
                           <td data-label="Action" onClick={(e) => e.stopPropagation()}>
@@ -947,6 +1022,59 @@ export function LandingPage({
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* Security Standards & Compliance Readiness */}
+        <section id="certifications" className="landing-section landing-section-subtle" aria-labelledby="certs-heading">
+          <div className="landing-container">
+            <div className="section-head-row">
+              <div>
+                <h2 id="certs-heading" className="section-title-display">
+                  Security standards &amp; compliance
+                </h2>
+                <p className="section-sub-lead">
+                  Active technical protections and industry security frameworks safeguarding every Wave account.
+                </p>
+              </div>
+            </div>
+
+            <div className="cert-grid">
+              {SECURITY_STANDARDS.map((item) => {
+                const Icon = ObservatoryIcons[item.icon];
+                return (
+                  <article key={item.name} className="cert-card">
+                    <div className="cert-card-head">
+                      <span className="cert-icon-wrap" aria-hidden="true">
+                        <Icon size={18} />
+                      </span>
+                      <span className={item.badgeKind === "ok" ? "status-pill status-pill-ok" : "meta-tag"}>
+                        {item.badge}
+                      </span>
+                    </div>
+                    <h3 className="cert-card-title">{item.name}</h3>
+                    <p className="cert-card-desc">{item.detail}</p>
+                  </article>
+                );
+              })}
+            </div>
+
+            {VERIFIED_REGULATORY_LICENSES.length > 0 && (
+              <div className="cert-verified-row" aria-label="Verified regulatory registrations">
+                {VERIFIED_REGULATORY_LICENSES.map((lic) => (
+                  <div key={`${lic.issuer}-${lic.registrationId}`} className="cert-license-pill">
+                    <ObservatoryIcons.ShieldCheck size={15} className="positive" aria-hidden="true" />
+                    <span>
+                      <strong>{lic.issuer}</strong> {lic.licenseName} ({lic.jurisdiction}) ID: {lic.registrationId}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <p className="cert-footnote">
+              Wave enforces the active security controls listed above and aligns platform operations with widely recognized industry standards. Third-party audit certificates and regional regulatory license numbers will be published here with verifiable IDs once issued.
+            </p>
           </div>
         </section>
 

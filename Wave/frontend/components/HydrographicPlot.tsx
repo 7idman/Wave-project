@@ -61,8 +61,8 @@ function buildPolyline(vals: number[], minY: number, maxY: number): { path: stri
 }
 
 export function HydrographicPlot({
-  primary = { symbol: "BTC", label: "BTC", change24h: 0, priceLabel: "—" },
-  secondary = { symbol: "NVDA", label: "NVDA", change24h: 0, priceLabel: "—" },
+  primary = { symbol: "BTC", label: "BTC", change24h: 0, priceLabel: "--" },
+  secondary = { symbol: "NVDA", label: "NVDA", change24h: 0, priceLabel: "--" },
   onSelectSymbol,
 }: HydrographicPlotProps) {
   const [range, setRange] = useState<"1D" | "1W" | "1M">("1D");

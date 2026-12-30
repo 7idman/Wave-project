@@ -246,7 +246,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
     setCameraError("");
     notify(
       result.metadata.method === "live_gesture_v1"
-        ? "Live gesture check passed — selfie and gesture proof captured."
+        ? "Live gesture check passed - selfie and gesture proof captured."
         : "Selfie captured cleanly from live camera.",
       "ok"
     );
@@ -504,7 +504,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
           <div className="kyc-status-alert kyc-status-pending">
             <ObservatoryIcons.Clock size={15} aria-hidden="true" />
             <div>
-              <strong>Under Review</strong> — Submitted{" "}
+              <strong>Under Review</strong> - Submitted{" "}
               {kycSummary?.submission?.createdAt || "recently"}. Submitting again will update your verification.
             </div>
           </div>
@@ -514,7 +514,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
           <div className="kyc-status-alert kyc-status-rejected">
             <ObservatoryIcons.AlertTriangle size={15} aria-hidden="true" />
             <div>
-              <strong>Action Required: Verification Needs Another Look</strong> —{" "}
+              <strong>Action Required: Verification Needs Another Look</strong> -{" "}
               {kycSummary?.kycRejectionReason ||
                 kycSummary?.submission?.reviewNote ||
                 "Please upload clear, uncropped documents matching your legal identity."}
@@ -753,7 +753,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
                   </div>
                   <div className="fg">
                     <label htmlFor="kyc-tax-id">
-                      {requiresUsSsn ? "Social Security Number (SSN — 9 digits)" : "National ID / NIN / Tax ID"}
+                      {requiresUsSsn ? "Social Security Number (SSN - 9 digits)" : "National ID / NIN / Tax ID"}
                     </label>
                     <input
                       id="kyc-tax-id"
@@ -769,9 +769,9 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
                 </div>
 
                 <div className="kyc-slots-grid">
-                  {renderDocSlot("id_front", `${currentDocMeta.label} — Front`, "Clear photo with all 4 corners visible")}
+                  {renderDocSlot("id_front", `${currentDocMeta.label} - Front`, "Clear photo with all 4 corners visible")}
                   {needsBack &&
-                    renderDocSlot("id_back", `${currentDocMeta.label} — Back`, "Back side clearly visible")}
+                    renderDocSlot("id_back", `${currentDocMeta.label} - Back`, "Back side clearly visible")}
                   {renderDocSlot(
                     "address_proof",
                     "Proof of Residential Address",

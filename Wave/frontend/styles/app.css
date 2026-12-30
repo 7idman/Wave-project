@@ -173,19 +173,19 @@
     gap: 10px;
   }
 
-  /* Hero — clean flat editorial simplicity, full above-the-fold fit */
+  /* Hero - fluted layout matching the original design with clean spacing */
   .landing-hero {
     position: relative;
     z-index: 1;
     overflow: hidden;
-    padding-block: clamp(16px, 2vw, 24px) clamp(18px, 2.4vw, 28px);
+    padding-block: clamp(28px, 3.6vw, 48px) clamp(26px, 3.2vw, 42px);
     border-block-end: 1px solid var(--border);
     background-color: var(--bg);
   }
 
   .landing-container {
     position: relative;
-    z-index: 1;
+    z-index: 2;
     inline-size: min(var(--container-max), 100%);
     margin-inline: auto;
     padding-inline: clamp(16px, 3vw, 32px);
@@ -194,18 +194,18 @@
   .hero-header-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    margin-block-end: clamp(12px, 1.6vw, 18px);
+    gap: 18px;
+    margin-block-end: clamp(20px, 2.8vw, 32px);
   }
 
   .hero-display-title {
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: clamp(1.95rem, 1.3rem + 2vw, 3.05rem);
-    line-height: 1.07;
+    font-size: clamp(2.15rem, 1.35rem + 2.45vw, 3.45rem);
+    line-height: 1.05;
     letter-spacing: -0.03em;
     color: var(--ink);
-    max-inline-size: 18ch;
+    max-inline-size: 16ch;
   }
 
   .hero-aside-copy {
@@ -586,7 +586,7 @@
     color: var(--ink-3);
   }
 
-  /* Proof Metrics Strip (Ruled Typographic Grid — No Nested Cards) */
+  /* Proof Metrics Strip (Ruled Typographic Grid - No Nested Cards) */
   .landing-metrics-band {
     position: relative;
     z-index: 1;
@@ -1064,7 +1064,7 @@
     line-height: 1.65;
   }
 
-  /* Footer — right/bottom padding clears floating Support FAB */
+  /* Footer - right/bottom padding clears floating Support FAB */
   .landing-footer {
     position: relative;
     z-index: 1;
@@ -1798,24 +1798,23 @@
 
   .product-mobile-topbar {
     position: sticky;
-    inset-block-start: 10px;
+    inset-block-start: 0;
     z-index: 40;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin: 10px 12px 0;
-    padding: 8px 14px;
-    border-radius: var(--radius-pill);
-    background-color: var(--surface-overlay);
-    backdrop-filter: blur(24px) saturate(140%);
-    -webkit-backdrop-filter: blur(24px) saturate(140%);
-    border: 1px solid var(--border-strong);
-    box-shadow: var(--shadow-sm);
+    inline-size: 100%;
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 0;
+    background-color: var(--surface-solid);
+    border: 0;
+    border-block-end: 1px solid var(--border);
+    box-shadow: none;
     transition:
       background-color var(--duration-base) var(--ease-standard),
-      border-color var(--duration-base) var(--ease-standard),
-      box-shadow var(--duration-base) var(--ease-standard);
+      border-color var(--duration-base) var(--ease-standard);
   }
 
   .mmenu-brand {
@@ -3400,29 +3399,24 @@
 
     .product-topbar {
       position: sticky;
-      inset-block-start: 14px;
+      inset-block-start: 0;
       z-index: 35;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      margin: 14px clamp(20px, 2.5vw, 32px) 0;
-      min-block-size: var(--topbar-height);
-      padding: 8px 20px;
-      border-radius: var(--radius-pill);
-      background-color: var(--surface-overlay);
-      backdrop-filter: blur(24px) saturate(140%);
-      -webkit-backdrop-filter: blur(24px) saturate(140%);
-      border: 1px solid var(--border-strong);
-      box-shadow: var(--shadow-sm);
+      inline-size: 100%;
+      margin: 0;
+      min-block-size: 58px;
+      padding: 10px clamp(20px, 2.5vw, 32px);
+      border-radius: 0;
+      background-color: var(--surface-solid);
+      border: 0;
+      border-block-end: 1px solid var(--border);
+      box-shadow: none;
       transition:
         border-color var(--duration-base) var(--ease-standard),
-        box-shadow var(--duration-base) var(--ease-standard),
         background-color var(--duration-base) var(--ease-standard);
-    }
-
-    .product-topbar:hover {
-      border-color: var(--accent-border);
     }
 
     .workspace-content-frame {
@@ -4518,4 +4512,144 @@
   .hero-fractal-prism {
     filter: none;
   }
+}
+
+/* ==========================================================================
+   8. Ambient Live Backdrop (Global), Security Standards Grid & Legal TOC
+   ========================================================================== */
+.ambient-live-workspace {
+  opacity: 0.42;
+}
+
+:root[data-theme="dark"] .ambient-live-workspace {
+  opacity: 0.36;
+}
+
+.landing-shell > .auth-live-bg {
+  opacity: 0.45;
+}
+
+:root[data-theme="dark"] .landing-shell > .auth-live-bg {
+  opacity: 0.42;
+}
+
+.landing-section {
+  background-color: transparent;
+}
+
+.landing-section-subtle {
+  background-color: color-mix(in srgb, var(--bg-subtle) 82%, transparent);
+}
+
+.cert-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px;
+}
+
+.cert-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.cert-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cert-icon-wrap {
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg-subtle);
+  color: var(--accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cert-card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.cert-card-desc {
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+  margin: 0;
+}
+
+.cert-verified-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.cert-license-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent-border);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+
+.cert-footnote {
+  margin-top: 16px;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--ink-3);
+  max-inline-size: 76ch;
+}
+
+.legal-reader {
+  position: relative;
+  z-index: 2;
+  inline-size: min(880px, 100%);
+  margin-inline: auto;
+  padding: 28px clamp(16px, 3vw, 32px) 64px;
+}
+
+.legal-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.legal-toc-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background-color: var(--bg-subtle);
+  color: var(--ink-2);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.legal-toc-chip:hover {
+  border-color: var(--accent-border);
+  color: var(--ink);
 }

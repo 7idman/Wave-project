@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Turnstile, preloadTurnstileScript } from "./Turnstile";
 import { LegalDocumentView, type LegalDocKind } from "./LegalDocumentView";
 import { ObservatoryIcons, WaveLogo } from "./ObservatoryIcons";
+import { AmbientLiveBackdrop } from "./AmbientLiveBackdrop";
 
 export interface PhoneCountry {
   code: string;
@@ -237,6 +238,7 @@ export function AuthViews(p: AuthViewsProps) {
   if (p.routeView === "terms" || p.routeView === "privacy") {
     return (
       <div className="landing-shell">
+        <AmbientLiveBackdrop />
         <LegalDocumentView
           kind={p.routeView as LegalDocKind}
           onBack={() => p.onChangeRoute("landing")}
@@ -273,12 +275,7 @@ export function AuthViews(p: AuthViewsProps) {
 
   return (
     <div className="auth-shell">
-      <div className="auth-live-bg" aria-hidden="true">
-        <div className="auth-live-image" />
-        <div className="auth-live-orb auth-live-orb-a" />
-        <div className="auth-live-orb auth-live-orb-b" />
-        <div className="auth-live-orb auth-live-orb-c" />
-      </div>
+      <AmbientLiveBackdrop />
       <a href="#auth-main-panel" className="skip-link">
         Skip to authentication form
       </a>
@@ -359,7 +356,7 @@ export function AuthViews(p: AuthViewsProps) {
               <ObservatoryIcons.Compass size={16} aria-hidden="true" />
               <div style={{ fontSize: "0.82rem" }}>
                 <strong>Saved quote preview:</strong> {p.prefillOrder.amountUsd || "1000.00"} USD in{" "}
-                <span className="mono">{p.prefillOrder.symbol}</span> — sign in or create an account to settle.
+                <span className="mono">{p.prefillOrder.symbol}</span>: sign in or create an account to settle.
               </div>
             </div>
           )}

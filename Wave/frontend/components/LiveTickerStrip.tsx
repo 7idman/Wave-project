@@ -41,7 +41,7 @@ export function LiveTickerStrip({
   const list = visibleAssets.length ? visibleAssets : assets;
 
   const fmt = (val?: number) => {
-    if (typeof val !== "number" || val <= 0) return "—";
+    if (typeof val !== "number" || val <= 0) return "--";
     if (formatPrice) return formatPrice(val);
     return val >= 1000
       ? `$${val.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
