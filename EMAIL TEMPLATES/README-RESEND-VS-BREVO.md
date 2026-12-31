@@ -1,6 +1,6 @@
 # Wave Email Templates: Resend vs Brevo Recommendation Guide
 
-This folder contains the complete, production-ready HTML email suite for **Wave** (`https://waveenergies.site`): 24 minimalist editorial templates styled with Wave's exact fonts (`Syne`, `Urbanist`, `Poppins`) and Light-theme palette, crisp brand logo assets (`assets/wave-logo-light.png` for light email headers, `assets/wave-logo.png` for dark surfaces, and `assets/wave-logo.svg`), and an offline interactive gallery preview (`index.html`).
+This folder contains the complete, production-ready HTML email suite for **Wave** (`https://waveenergies.site`): 40 minimalist editorial templates styled with Wave's exact fonts (`Syne`, `Urbanist`, `Poppins`) and Light-theme palette, crisp brand logo assets (`assets/wave-logo-light.png` for light email headers, `assets/wave-logo.png` for dark surfaces, and `assets/wave-logo.svg`), and an offline interactive gallery preview (`index.html`).
 
 ---
 
@@ -156,6 +156,29 @@ Use an `escapeHtml` helper (already defined in `Wave/backend/services/email.js`)
 
 ---
 
+## Additional Templates (25 to 40)
+
+| File | Trigger | Key Variables |
+| --- | --- | --- |
+| `25-kyc-action-required.html` | KYC resubmission needed | `{{FIRST_NAME}}`, `{{REFERENCE_ID}}`, `{{REJECTION_REASON}}`, `{{KYC_URL}}` |
+| `26-phone-number-verified.html` | Phone number verified | `{{FIRST_NAME}}`, `{{PHONE_LAST4}}`, `{{MASKED_PHONE}}`, `{{VERIFY_CHANNEL}}`, `{{EVENT_TIME}}`, `{{SETTINGS_URL}}` |
+| `27-telegram-account-linked.html` | Telegram Sign-In linked | `{{FIRST_NAME}}`, `{{TELEGRAM_USERNAME}}`, `{{EVENT_TIME}}`, `{{SETTINGS_URL}}` |
+| `28-deposit-received-pending.html` | Deposit received (pending review) | `{{FIRST_NAME}}`, `{{DEPOSIT_AMOUNT}}`, `{{DEPOSIT_METHOD}}`, `{{REFERENCE_ID}}`, `{{LEDGER_URL}}` |
+| `29-withdrawal-completed-released.html` | Withdrawal released post-24h hold | `{{FIRST_NAME}}`, `{{WITHDRAW_AMOUNT}}`, `{{DESTINATION_MASKED}}`, `{{PAYOUT_METHOD}}`, `{{REFERENCE_ID}}`, `{{EVENT_TIME}}`, `{{LEDGER_URL}}` |
+| `30-withdrawal-cancelled-rejected.html` | Withdrawal cancelled / returned | `{{FIRST_NAME}}`, `{{WITHDRAW_AMOUNT}}`, `{{REFERENCE_ID}}`, `{{REASON_NOTE}}`, `{{SUPPORT_URL}}` |
+| `31-card-verification-needed.html` | Card deposit review (masked) | `{{FIRST_NAME}}`, `{{CARD_BRAND}}`, `{{CARD_LAST4}}`, `{{DEPOSIT_AMOUNT}}`, `{{BILLING_CITY}}`, `{{REVIEW_STATUS}}`, `{{REFERENCE_ID}}`, `{{LEDGER_URL}}` |
+| `32-vip-renewal-reminder.html` | VIP Monthly renewal reminder | `{{FIRST_NAME}}`, `{{RENEWAL_DATE}}`, `{{RENEWAL_PRICE}}`, `{{WITHDRAWAL_FEE_PCT}}`, `{{VIP_URL}}` |
+| `33-vip-membership-expired-revoked.html` | VIP membership ended | `{{FIRST_NAME}}`, `{{PREVIOUS_TIER}}`, `{{STANDARD_FEE_PCT}}`, `{{EVENT_DATE}}`, `{{MANAGED_URL}}` |
+| `34-account-restored-unbanned.html` | Account access restored | `{{FIRST_NAME}}`, `{{EVENT_TIME}}`, `{{REFERENCE_ID}}`, `{{DASHBOARD_URL}}` |
+| `35-consultation-request-confirmed.html` | Consultation request received | `{{FIRST_NAME}}`, `{{REQUEST_ID}}`, `{{TOPIC_SUMMARY}}`, `{{RESPONSE_WINDOW}}`, `{{MANAGED_URL}}` |
+| `36-scheduled-maintenance-notice.html` | Scheduled maintenance window | `{{FIRST_NAME}}`, `{{MAINT_DATE}}`, `{{START_TIME}}`, `{{END_TIME}}`, `{{IMPACT_SUMMARY}}`, `{{APP_URL}}` |
+| `37-investment-plan-activated.html` | Investment plan activated | `{{FIRST_NAME}}`, `{{PLAN_NAME}}`, `{{PLAN_TIER}}`, `{{PLAN_AMOUNT}}`, `{{PLAN_FREQUENCY}}`, `{{NEXT_RUN_DATE}}`, `{{PLANS_URL}}` |
+| `38-investment-plan-redeemed.html` | Investment plan redeemed | `{{FIRST_NAME}}`, `{{PLAN_NAME}}`, `{{RETURNED_AMOUNT}}`, `{{EVENT_TIME}}`, `{{WALLET_URL}}` |
+| `39-copier-weekly-activity.html` | Weekly Signal Copier activity recap | `{{FIRST_NAME}}`, `{{STRATEGY_COUNT}}`, `{{TRADE_COUNT}}`, `{{WEEK_RANGE}}`, `{{COPIER_CASH}}`, `{{COPIER_URL}}` |
+| `40-new-device-trusted.html` | Trusted device added | `{{FIRST_NAME}}`, `{{DEVICE_NAME}}`, `{{IP_ADDRESS}}`, `{{EVENT_TIME}}`, `{{SECURITY_URL}}` |
+
+---
+
 ## Interactive Offline Preview
 
-Open `index.html` directly in Chrome, Edge, or Safari to browse all 24 templates with realistic sample data, switch between **Desktop (640px)** and **Mobile (375px)** viewports, inspect the required placeholders, and copy raw template HTML in one click.
+Open `index.html` directly in Chrome, Edge, or Safari to browse all 40 templates with realistic sample data, switch between **Desktop (640px)** and **Mobile (375px)** viewports, inspect the required placeholders, and copy raw template HTML in one click.
