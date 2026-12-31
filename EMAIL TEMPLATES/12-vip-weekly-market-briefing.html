@@ -7,190 +7,161 @@
   <meta name="x-apple-disable-message-reformatting">
   <meta name="color-scheme" content="light">
   <meta name="supported-color-schemes" content="light">
-  <title>Wave VIP Weekly Market Briefing</title>
+  <title>Weekly Market Briefing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Syne:wght@600;700;800&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style type="text/css">
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Syne:wght@600;700;800&family=Urbanist:wght@400;500;600;700&display=swap');
     body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}
     table,td{mso-table-lspace:0pt;mso-table-rspace:0pt;}
     img{-ms-interpolation-mode:bicubic;border:0;outline:none;text-decoration:none;}
     @media only screen and (max-width:620px){
-      .email-container{width:100% !important;}
-      .outer-pad{padding:16px 10px !important;}
-      .header-pad{padding:18px 20px !important;}
-      .content-pad{padding:24px 20px !important;}
-      .stack-col{display:block !important;width:100% !important;text-align:left !important;padding-top:8px !important;}
-      .otp-code{font-size:28px !important;letter-spacing:6px !important;padding:14px 16px !important;}
+      .email-sheet{width:100% !important;border-radius:16px !important;}
+      .outer-pad{padding:14px 10px !important;}
+      .head-pad{padding:22px 24px 18px 24px !important;}
+      .body-pad{padding:30px 24px 28px 24px !important;}
+      .foot-pad{padding:20px 24px 26px 24px !important;}
+      .hero-h1{font-size:25px !important;}
+      .otp-digits{font-size:32px !important;letter-spacing:0.18em !important;}
       .cta-btn{display:block !important;text-align:center !important;}
+      .btn-gap{display:none !important;width:0 !important;}
       .mover-label{width:76px !important;}
     }
   </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f4f6f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#374151;">
-  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f4f6f5;opacity:0;">This week's mood: {{MARKET_MOOD}}. Top movers visual, plain-English takeaway, and Signal Copier summary.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f6f5" style="width:100%;background-color:#f4f6f5;">
+<body style="margin:0;padding:0;background-color:#f6f8f7;font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f1419;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f6f8f7;opacity:0;">Market mood: {{MARKET_MOOD}}. Live movers, Signal Copier activity, and plain-English summary.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f6f8f7" style="width:100%;background-color:#f6f8f7;">
     <tr>
-      <td align="center" class="outer-pad" style="padding:28px 16px;">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="email-container" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8e5;border-radius:16px;overflow:hidden;border-collapse:separate;">
+      <td align="center" class="outer-pad" style="padding:36px 16px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="email-sheet" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e7ebe9;border-radius:20px;overflow:hidden;border-collapse:separate;">
           <tr>
-            <td bgcolor="#0b0e0c" class="header-pad" style="background-color:#0b0e0c;padding:20px 28px;border-bottom:3px solid #39FF14;">
+            <td class="head-pad" style="padding:26px 40px 20px 40px;border-bottom:1px solid #ecefee;background-color:#ffffff;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
                 <tr>
                   <td align="left" valign="middle">
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td valign="middle" style="padding-right:11px;">
-                          <img src="{{LOGO_URL}}" width="36" height="36" alt="Wave" style="display:block;width:36px;height:36px;border-radius:8px;">
+                        <td valign="middle" style="padding-right:10px;">
+                          <img src="{{LOGO_URL}}" width="26" height="26" alt="Wave" style="display:block;width:26px;height:26px;">
                         </td>
-                        <td valign="middle" style="font-size:20px;font-weight:800;letter-spacing:-0.02em;color:#ffffff;line-height:1;">Wave</td>
+                        <td valign="middle" style="font-family:'Syne','Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:18px;font-weight:700;letter-spacing:-0.025em;color:#0f1419;line-height:1;">Wave</td>
                       </tr>
                     </table>
                   </td>
-                  <td align="right" valign="middle">
-                    <span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:#132116;border:1px solid #244729;font-size:10px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:#39FF14;">VIP Briefing</span>
-                  </td>
+                  <td align="right" valign="middle" style="font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#64748b;">VIP Briefing</td>
                 </tr>
               </table>
             </td>
           </tr>
           <tr>
-            <td class="content-pad" style="padding:32px 32px 28px 32px;background-color:#ffffff;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 18px 0;">
-  <tr>
-    <td valign="middle">
-      <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:#0b0e0c;border:1px solid #244729;font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#39FF14;">Market Mood: {{MARKET_MOOD}}</span>
-    </td>
-    <td align="right" valign="middle" class="stack-col" style="font-size:12px;font-weight:700;color:#64748b;">Weekly Desk Note</td>
-  </tr>
-</table>
-<h1 style="margin:0 0 12px 0;font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#0f1419;">Your weekly market briefing</h1>
-<p style="margin:0 0 14px 0;font-size:15px;line-height:1.62;color:#374151;">Hi {{FIRST_NAME}}, here is your plain-English digest across crypto and U.S. equities for the week ahead.</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:18px 0;background-color:#effaf1;border:1px solid #b7e4bf;border-radius:12px;">
-  <tr>
-    <td style="padding:14px 16px;font-size:13px;line-height:1.55;color:#1f3a25;">
-      <div style="font-weight:800;color:#067A1A;margin-bottom:4px;font-size:13px;">Plain-English takeaway</div>Large-cap crypto and AI-linked U.S. equities held firm on steady liquidity, while rate expectations kept defensive sectors range-bound. Position sizing and patience matter more than chasing breakout candles.
-    </td>
-  </tr>
-</table>
-<div style="margin:22px 0 8px 0;font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#0f1419;">Top Movers (7-Day Visual)</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 20px 0;background-color:#f8faf9;border:1px solid #e2e8e5;border-radius:12px;border-collapse:separate;overflow:hidden;">
-<tr>
-  <td class="mover-label" style="padding:11px 10px 11px 14px;width:110px;vertical-align:middle;border-bottom:1px solid #e6ece8;">
-    <div style="font-size:13px;font-weight:800;color:#0f1419;line-height:1.2;">SOL</div>
-    <div style="font-size:11px;color:#64748b;line-height:1.3;">Solana</div>
-  </td>
-  <td style="padding:11px 8px;vertical-align:middle;border-bottom:1px solid #e6ece8;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#e8eeea;border-radius:999px;overflow:hidden;">
-      <tr>
-        <td width="92%" bgcolor="#16a34a" style="width:92%;height:12px;background-color:#16a34a;border-radius:999px;font-size:0;line-height:0;">&nbsp;</td>
-        <td style="height:12px;font-size:0;line-height:0;">&nbsp;</td>
-      </tr>
-    </table>
-  </td>
-  <td align="right" style="padding:11px 14px 11px 8px;width:72px;font-size:13px;font-weight:800;color:#067A1A;vertical-align:middle;white-space:nowrap;border-bottom:1px solid #e6ece8;">+14.8%</td>
-</tr>
-<tr>
-  <td class="mover-label" style="padding:11px 10px 11px 14px;width:110px;vertical-align:middle;border-bottom:1px solid #e6ece8;">
-    <div style="font-size:13px;font-weight:800;color:#0f1419;line-height:1.2;">NVDA</div>
-    <div style="font-size:11px;color:#64748b;line-height:1.3;">NVIDIA</div>
-  </td>
-  <td style="padding:11px 8px;vertical-align:middle;border-bottom:1px solid #e6ece8;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#e8eeea;border-radius:999px;overflow:hidden;">
-      <tr>
-        <td width="68%" bgcolor="#22c55e" style="width:68%;height:12px;background-color:#22c55e;border-radius:999px;font-size:0;line-height:0;">&nbsp;</td>
-        <td style="height:12px;font-size:0;line-height:0;">&nbsp;</td>
-      </tr>
-    </table>
-  </td>
-  <td align="right" style="padding:11px 14px 11px 8px;width:72px;font-size:13px;font-weight:800;color:#067A1A;vertical-align:middle;white-space:nowrap;border-bottom:1px solid #e6ece8;">+9.4%</td>
-</tr>
-<tr>
-  <td class="mover-label" style="padding:11px 10px 11px 14px;width:110px;vertical-align:middle;border-bottom:1px solid #e6ece8;">
-    <div style="font-size:13px;font-weight:800;color:#0f1419;line-height:1.2;">BTC</div>
-    <div style="font-size:11px;color:#64748b;line-height:1.3;">Bitcoin</div>
-  </td>
-  <td style="padding:11px 8px;vertical-align:middle;border-bottom:1px solid #e6ece8;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#e8eeea;border-radius:999px;overflow:hidden;">
-      <tr>
-        <td width="48%" bgcolor="#39FF14" style="width:48%;height:12px;background-color:#39FF14;border-radius:999px;font-size:0;line-height:0;">&nbsp;</td>
-        <td style="height:12px;font-size:0;line-height:0;">&nbsp;</td>
-      </tr>
-    </table>
-  </td>
-  <td align="right" style="padding:11px 14px 11px 8px;width:72px;font-size:13px;font-weight:800;color:#067A1A;vertical-align:middle;white-space:nowrap;border-bottom:1px solid #e6ece8;">+6.2%</td>
-</tr>
-<tr>
-  <td class="mover-label" style="padding:11px 10px 11px 14px;width:110px;vertical-align:middle;border-bottom:1px solid #e6ece8;">
-    <div style="font-size:13px;font-weight:800;color:#0f1419;line-height:1.2;">SPY</div>
-    <div style="font-size:11px;color:#64748b;line-height:1.3;">S&amp;P 500</div>
-  </td>
-  <td style="padding:11px 8px;vertical-align:middle;border-bottom:1px solid #e6ece8;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#e8eeea;border-radius:999px;overflow:hidden;">
-      <tr>
-        <td width="20%" bgcolor="#64748b" style="width:20%;height:12px;background-color:#64748b;border-radius:999px;font-size:0;line-height:0;">&nbsp;</td>
-        <td style="height:12px;font-size:0;line-height:0;">&nbsp;</td>
-      </tr>
-    </table>
-  </td>
-  <td align="right" style="padding:11px 14px 11px 8px;width:72px;font-size:13px;font-weight:800;color:#374151;vertical-align:middle;white-space:nowrap;border-bottom:1px solid #e6ece8;">+1.7%</td>
-</tr>
-<tr>
-  <td class="mover-label" style="padding:11px 10px 11px 14px;width:110px;vertical-align:middle;">
-    <div style="font-size:13px;font-weight:800;color:#0f1419;line-height:1.2;">TSLA</div>
-    <div style="font-size:11px;color:#64748b;line-height:1.3;">Tesla</div>
-  </td>
-  <td style="padding:11px 8px;vertical-align:middle;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#e8eeea;border-radius:999px;overflow:hidden;">
-      <tr>
-        <td width="30%" bgcolor="#dc2626" style="width:30%;height:12px;background-color:#dc2626;border-radius:999px;font-size:0;line-height:0;">&nbsp;</td>
-        <td style="height:12px;font-size:0;line-height:0;">&nbsp;</td>
-      </tr>
-    </table>
-  </td>
-  <td align="right" style="padding:11px 14px 11px 8px;width:72px;font-size:13px;font-weight:800;color:#991b1b;vertical-align:middle;white-space:nowrap;">-3.9%</td>
-</tr>
-</table>
-<div style="margin:18px 0 8px 0;font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#0f1419;">Active Signal Copier Summary</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:20px 0;background-color:#f8faf9;border:1px solid #e2e8e5;border-radius:12px;border-collapse:separate;overflow:hidden;">
-<tr>
-    <td style="padding:11px 16px;font-size:13px;line-height:1.45;color:#64748b;font-weight:600;width:40%;vertical-align:top;border-bottom:1px solid #e6ece8;">Wave Momentum Core</td>
-    <td style="padding:11px 16px;font-size:13px;line-height:1.45;color:#0f1419;font-weight:700;text-align:right;vertical-align:top;word-break:break-word;border-bottom:1px solid #e6ece8;">3 closed trades &middot; 2 wins &middot; Disciplined stops</td>
-  </tr>
-<tr>
-    <td style="padding:11px 16px;font-size:13px;line-height:1.45;color:#64748b;font-weight:600;width:40%;vertical-align:top;border-bottom:1px solid #e6ece8;">BTC/ETH Swing</td>
-    <td style="padding:11px 16px;font-size:13px;line-height:1.45;color:#0f1419;font-weight:700;text-align:right;vertical-align:top;word-break:break-word;border-bottom:1px solid #e6ece8;">1 open position &middot; Low leverage &middot; Active</td>
-  </tr>
-<tr>
-    <td style="padding:11px 16px;font-size:13px;line-height:1.45;color:#64748b;font-weight:600;width:40%;vertical-align:top;">Cash Buffer Guidance</td>
-    <td style="padding:11px 16px;font-size:13px;line-height:1.45;color:#0f1419;font-weight:700;text-align:right;vertical-align:top;word-break:break-word;">Keep 15% to 20% dry powder for pullback entries</td>
-  </tr>
-</table>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 12px 0;">
-  <tr>
-    <td align="center" bgcolor="#39FF14" style="background-color:#39FF14;border-radius:999px;">
-      <a href="{{VIP_URL}}" target="_blank" class="cta-btn" style="display:inline-block;padding:14px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:800;line-height:1;color:#050505;text-decoration:none;border-radius:999px;background-color:#39FF14;letter-spacing:0.01em;">Read Full VIP Briefing</a>
-    </td>
-  </tr>
-</table>
-<p style="margin:0 0 4px 0;font-size:12px;line-height:1.5;color:#64748b;">Or copy and paste this link into your browser:<br><a href="{{VIP_URL}}" target="_blank" style="color:#067A1A;text-decoration:underline;word-break:break-all;">{{VIP_URL}}</a></p>
-<p style="margin:0 0 14px 0;font-size:15px;line-height:1.62;color:#374151;font-size:12px;color:#64748b;margin-top:16px;">Disclaimer: This briefing is prepared solely for informational and educational purposes. It does not constitute investment, legal, or tax advice. Digital assets and equities carry market risk.</p>
+            <td style="padding:0 40px;font-size:0;line-height:0;">
+              <table role="presentation" width="40" cellpadding="0" cellspacing="0" border="0" style="width:40px;">
+                <tr>
+                  <td bgcolor="#39FF14" style="height:2px;background-color:#39FF14;font-size:0;line-height:0;">&nbsp;</td>
+                </tr>
+              </table>
             </td>
           </tr>
           <tr>
-            <td style="padding:18px 32px;background-color:#f8faf9;border-top:1px solid #e2e8e5;text-align:center;">
-              <p style="margin:0;font-size:12px;line-height:1.6;color:#64748b;">
-                <strong style="color:#0f1419;">Wave</strong> &middot; Crypto &amp; U.S. Stocks Multi-Asset Platform
-              </p>
-              <p style="margin:6px 0 0 0;font-size:12px;line-height:1.6;color:#64748b;">
-                <a href="https://waveenergies.site" target="_blank" style="color:#067A1A;text-decoration:none;font-weight:600;">waveenergies.site</a>
-                &nbsp;&middot;&nbsp;
-                <a href="https://waveenergies.site/support" target="_blank" style="color:#067A1A;text-decoration:none;">Help Center</a>
-                &nbsp;&middot;&nbsp;
-                <a href="https://waveenergies.site/security" target="_blank" style="color:#067A1A;text-decoration:none;">Security</a>
-                &nbsp;&middot;&nbsp;
-                <a href="https://waveenergies.site/privacy" target="_blank" style="color:#067A1A;text-decoration:none;">Privacy</a>
-              </p>
-              <p style="margin:8px 0 0 0;font-size:12px;line-height:1.5;color:#64748b;">You receive this digest because you are an active Wave VIP member.</p>
+            <td class="body-pad" style="padding:36px 40px 34px 40px;background-color:#ffffff;">
+<div style="margin:0 0 10px 0;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#067A1A;">Market Mood: {{MARKET_MOOD}}</div>
+<h1 style="margin:0 0 14px 0;font-family:'Syne','Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:29px;line-height:1.12;font-weight:700;letter-spacing:-0.03em;color:#0f1419;">{{BRIEFING_HEADLINE}}</h1>
+<p style="margin:0 0 16px 0;font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15.5px;line-height:1.62;color:#4b5563;">Hi {{FIRST_NAME}}, {{BRIEFING_SUMMARY}}</p>
+<div style="margin:26px 0 6px 0;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#64748b;">Top Movers (24h Snapshot)</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-top:1px solid #e7ebe9;border-collapse:collapse;">
+  <tr>
+    <td class="mover-label" style="padding:12px 10px 12px 0;width:104px;border-bottom:1px solid #ecefee;vertical-align:middle;">
+      <div style="font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;font-weight:600;color:#0f1419;line-height:1.2;">{{MOVER_1_SYMBOL}}</div>
+      <div style="font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:11.5px;color:#64748b;line-height:1.3;">{{MOVER_1_NAME}}</div>
+    </td>
+    <td style="padding:12px 10px;border-bottom:1px solid #ecefee;vertical-align:middle;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#eef2ef;border-radius:9999px;overflow:hidden;">
+        <tr>
+          <td width="{{MOVER_1_BAR_WIDTH}}" bgcolor="#39FF14" style="width:{{MOVER_1_BAR_WIDTH}};height:6px;background-color:#39FF14;border-radius:9999px;font-size:0;line-height:0;">&nbsp;</td>
+          <td style="height:6px;font-size:0;line-height:0;">&nbsp;</td>
+        </tr>
+      </table>
+    </td>
+    <td align="right" style="padding:12px 10px 12px 0;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums;color:#4b5563;border-bottom:1px solid #ecefee;white-space:nowrap;vertical-align:middle;">{{MOVER_1_PRICE}}</td>
+    <td align="right" style="padding:12px 0;width:68px;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;color:#067A1A;border-bottom:1px solid #ecefee;white-space:nowrap;vertical-align:middle;">{{MOVER_1_CHANGE}}</td>
+  </tr>
+  <tr>
+    <td class="mover-label" style="padding:12px 10px 12px 0;width:104px;border-bottom:1px solid #ecefee;vertical-align:middle;">
+      <div style="font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;font-weight:600;color:#0f1419;line-height:1.2;">{{MOVER_2_SYMBOL}}</div>
+      <div style="font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:11.5px;color:#64748b;line-height:1.3;">{{MOVER_2_NAME}}</div>
+    </td>
+    <td style="padding:12px 10px;border-bottom:1px solid #ecefee;vertical-align:middle;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#eef2ef;border-radius:9999px;overflow:hidden;">
+        <tr>
+          <td width="{{MOVER_2_BAR_WIDTH}}" bgcolor="#39FF14" style="width:{{MOVER_2_BAR_WIDTH}};height:6px;background-color:#39FF14;border-radius:9999px;font-size:0;line-height:0;">&nbsp;</td>
+          <td style="height:6px;font-size:0;line-height:0;">&nbsp;</td>
+        </tr>
+      </table>
+    </td>
+    <td align="right" style="padding:12px 10px 12px 0;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums;color:#4b5563;border-bottom:1px solid #ecefee;white-space:nowrap;vertical-align:middle;">{{MOVER_2_PRICE}}</td>
+    <td align="right" style="padding:12px 0;width:68px;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;color:#067A1A;border-bottom:1px solid #ecefee;white-space:nowrap;vertical-align:middle;">{{MOVER_2_CHANGE}}</td>
+  </tr>
+  <tr>
+    <td class="mover-label" style="padding:12px 10px 12px 0;width:104px;border-bottom:1px solid #ecefee;vertical-align:middle;">
+      <div style="font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;font-weight:600;color:#0f1419;line-height:1.2;">{{MOVER_3_SYMBOL}}</div>
+      <div style="font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:11.5px;color:#64748b;line-height:1.3;">{{MOVER_3_NAME}}</div>
+    </td>
+    <td style="padding:12px 10px;border-bottom:1px solid #ecefee;vertical-align:middle;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#eef2ef;border-radius:9999px;overflow:hidden;">
+        <tr>
+          <td width="{{MOVER_3_BAR_WIDTH}}" bgcolor="#dc2626" style="width:{{MOVER_3_BAR_WIDTH}};height:6px;background-color:#dc2626;border-radius:9999px;font-size:0;line-height:0;">&nbsp;</td>
+          <td style="height:6px;font-size:0;line-height:0;">&nbsp;</td>
+        </tr>
+      </table>
+    </td>
+    <td align="right" style="padding:12px 10px 12px 0;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums;color:#4b5563;border-bottom:1px solid #ecefee;white-space:nowrap;vertical-align:middle;">{{MOVER_3_PRICE}}</td>
+    <td align="right" style="padding:12px 0;width:68px;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;color:#b91c1c;border-bottom:1px solid #ecefee;white-space:nowrap;vertical-align:middle;">{{MOVER_3_CHANGE}}</td>
+  </tr>
+</table>
+<div style="margin:26px 0 6px 0;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#64748b;">Signal Copier Activity</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:24px 0;border-top:1px solid #e7ebe9;border-collapse:collapse;">
+  <tr>
+    <td style="padding:13px 12px 13px 0;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:11px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:#64748b;border-bottom:1px solid #ecefee;vertical-align:top;width:38%;">{{COPIER_1_NAME}}</td>
+    <td align="right" style="padding:13px 0 13px 12px;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;color:#0f1419;border-bottom:1px solid #ecefee;vertical-align:top;word-break:break-word;">{{COPIER_1_STATS}}</td>
+  </tr>
+  <tr>
+    <td style="padding:13px 12px 13px 0;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:11px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:#64748b;border-bottom:1px solid #ecefee;vertical-align:top;width:38%;">{{COPIER_2_NAME}}</td>
+    <td align="right" style="padding:13px 0 13px 12px;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;color:#0f1419;border-bottom:1px solid #ecefee;vertical-align:top;word-break:break-word;">{{COPIER_2_STATS}}</td>
+  </tr>
+</table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 14px 0;">
+  <tr>
+    <td align="center" bgcolor="#39FF14" style="background-color:#39FF14;border-radius:9999px;">
+      <a href="{{VIP_URL}}" target="_blank" class="cta-btn" style="display:inline-block;padding:13px 28px;font-family:'Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13.5px;font-weight:600;letter-spacing:-0.01em;line-height:1;color:#050505;text-decoration:none;border-radius:9999px;background-color:#39FF14;">Open Visual Briefing</a>
+    </td>
+  </tr>
+</table>
+<p style="margin:0;font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12px;line-height:1.55;color:#64748b;">Or open directly: <a href="{{VIP_URL}}" target="_blank" style="color:#067A1A;text-decoration:underline;word-break:break-all;">{{VIP_URL}}</a></p>
+<p style="margin:18px 0 0 0;font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13.5px;line-height:1.6;color:#64748b;">Data reflects recorded live Wave price snapshots and activity counts only. Past movement does not guarantee future results.</p>
+            </td>
+          </tr>
+          <tr>
+            <td class="foot-pad" style="padding:22px 40px 28px 40px;background-color:#fbfcfb;border-top:1px solid #ecefee;text-align:left;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
+                <tr>
+                  <td style="font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12px;line-height:1.6;color:#64748b;">
+                    <strong style="font-family:'Syne','Poppins','Urbanist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f1419;font-weight:700;">Wave</strong>
+                    &nbsp;&middot;&nbsp;
+                    <a href="https://waveenergies.site" target="_blank" style="color:#4b5563;text-decoration:none;">waveenergies.site</a>
+                    &nbsp;&middot;&nbsp;
+                    <a href="https://waveenergies.site/support" target="_blank" style="color:#4b5563;text-decoration:none;">Support</a>
+                    &nbsp;&middot;&nbsp;
+                    <a href="https://waveenergies.site/security" target="_blank" style="color:#4b5563;text-decoration:none;">Security</a>
+                    &nbsp;&middot;&nbsp;
+                    <a href="https://waveenergies.site/privacy" target="_blank" style="color:#4b5563;text-decoration:none;">Privacy</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:8px 0 0 0;font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:11.5px;line-height:1.5;color:#64748b;">You receive this briefing as an active Wave VIP member.</p>
               
-              <p style="margin:10px 0 0 0;font-size:11px;line-height:1.5;color:#64748b;">Security reminder: Wave will never ask for your password, 2FA secret, or one-time code. &copy; 2026 Wave.</p>
+              <p style="margin:10px 0 0 0;font-family:'Urbanist','Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:11px;line-height:1.5;color:#94a3b8;">Wave will never ask for your password, 2FA secret, or one-time code. &copy; 2026 Wave Markets.</p>
             </td>
           </tr>
         </table>

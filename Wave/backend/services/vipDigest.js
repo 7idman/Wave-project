@@ -208,47 +208,61 @@ function buildDigestContent(metrics, tierScope, aiBriefing = null) {
 
   const takeawayHtml = takeaways.length
     ? `
-      <div style="margin-top:22px">
-        <h2 style="font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin:0 0 10px">Plain-English Takeaways</h2>
+      <div style="margin-top:26px">
+        <div style="font-family:'Poppins','Urbanist',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#64748b;margin:0 0 12px">Plain-English Takeaways</div>
         ${takeaways.map((t) => `
-          <div style="border-left:3px solid #39FF14;background:#f9fafb;padding:10px 12px;margin:0 0 8px;border-radius:0 6px 6px 0">
-            <div style="font-size:13px;font-weight:700;color:#0b0e0c;margin-bottom:2px">${escapeHtml(stripEmDash(t.title))}</div>
-            <div style="font-size:13px;color:#374151;line-height:1.5">${escapeHtml(stripEmDash(t.plainText))}</div>
+          <div style="border-left:2px solid #39FF14;padding:2px 0 2px 14px;margin:0 0 14px">
+            <div style="font-family:'Poppins','Urbanist',sans-serif;font-size:12.5px;font-weight:600;color:#0f1419;margin-bottom:2px">${escapeHtml(stripEmDash(t.title))}</div>
+            <div style="font-family:'Urbanist','Poppins',sans-serif;font-size:13.5px;color:#4b5563;line-height:1.58">${escapeHtml(stripEmDash(t.plainText))}</div>
           </div>`).join("")}
       </div>`
     : "";
 
   const html = `<!doctype html>
-<html>
-  <body style="margin:0;padding:0;background:#f4f6f5;font-family:Inter,Arial,Helvetica,sans-serif;color:#111827">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f6f5;padding:24px 12px">
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Syne:wght@600;700;800&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+  </head>
+  <body style="margin:0;padding:0;background:#f6f8f7;font-family:'Urbanist','Poppins',-apple-system,sans-serif;color:#0f1419">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f8f7;padding:32px 14px">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e7ebe9;border-radius:20px;overflow:hidden;border-collapse:separate">
             <tr>
-              <td style="background:#0b0e0c;border-bottom:3px solid #39FF14;padding:22px 28px">
-                <div style="font-size:12px;font-weight:800;letter-spacing:0.16em;color:#39FF14;text-transform:uppercase">WAVE &middot; ${escapeHtml(scopeLabel)}</div>
-                <h1 style="margin:8px 0 4px;font-size:21px;line-height:1.3;color:#ffffff;font-weight:700">${escapeHtml(headline)}</h1>
-                <div style="font-size:12px;color:#9ca3af">Live Market Snapshot &middot; ${escapeHtml(dateLabel)}</div>
+              <td style="padding:24px 36px 18px;border-bottom:1px solid #ecefee;background:#ffffff">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td style="font-family:'Syne','Poppins',sans-serif;font-size:18px;font-weight:700;letter-spacing:-0.025em;color:#0f1419">Wave</td>
+                    <td align="right" style="font-family:'Poppins','Urbanist',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#64748b">${escapeHtml(scopeLabel)} &middot; ${escapeHtml(dateLabel)}</td>
+                  </tr>
+                </table>
               </td>
             </tr>
             <tr>
-              <td style="padding:26px 28px;background:#ffffff">
+              <td style="padding:0 36px;font-size:0;line-height:0">
+                <div style="width:40px;height:2px;background:#39FF14"></div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px 36px 28px;background:#ffffff">
+                <h1 style="margin:0 0 12px;font-family:'Syne','Poppins',sans-serif;font-size:27px;line-height:1.15;letter-spacing:-0.03em;color:#0f1419;font-weight:700">${escapeHtml(headline)}</h1>
                 ${renderMoodPill(mood)}
-                <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#1f2937">${escapeHtml(eli5Summary)}</p>
+                <p style="margin:0 0 24px;font-family:'Urbanist','Poppins',sans-serif;font-size:15px;line-height:1.65;color:#4b5563">${escapeHtml(eli5Summary)}</p>
 
-                <h2 style="font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin:0 0 4px">Top Crypto Movers (24h)</h2>
+                <div style="font-family:'Poppins','Urbanist',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#64748b;margin:0 0 6px">Top Crypto Movers (24h)</div>
                 ${renderMoverBars(metrics.topCrypto, "No live crypto prices recorded.")}
 
-                <h2 style="font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin:22px 0 4px">Top U.S. Stock Movers (24h)</h2>
+                <div style="font-family:'Poppins','Urbanist',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#64748b;margin:24px 0 6px">Top U.S. Stock Movers (24h)</div>
                 ${renderMoverBars(metrics.topStocks, "No live U.S. stock prices recorded.")}
 
-                <h2 style="font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin:22px 0 6px">Active Signal Copiers</h2>
+                <div style="font-family:'Poppins','Urbanist',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#64748b;margin:24px 0 6px">Active Signal Copiers</div>
                 ${renderStrategyRows(metrics.topStrategies)}
 
                 ${takeawayHtml}
 
-                <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.55">
+                <div style="margin-top:26px;padding-top:16px;border-top:1px solid #ecefee;color:#64748b;font-size:12px;line-height:1.55">
                   ${escapeHtml(disclaimer)}
                 </div>
               </td>

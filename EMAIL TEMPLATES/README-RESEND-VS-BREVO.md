@@ -1,6 +1,6 @@
 # Wave Email Templates: Resend vs Brevo Recommendation Guide
 
-This folder contains the complete, production-ready HTML email suite for **Wave** (`https://waveenergies.site`): 16 cohesive templates, crisp brand logo assets (`assets/wave-logo.png` and `assets/wave-logo.svg`), and an offline interactive gallery preview (`index.html`).
+This folder contains the complete, production-ready HTML email suite for **Wave** (`https://waveenergies.site`): 24 minimalist editorial templates styled with Wave's exact fonts (`Syne`, `Urbanist`, `Poppins`) and Light-theme palette, crisp brand logo assets (`assets/wave-logo-light.png` for light email headers, `assets/wave-logo.png` for dark surfaces, and `assets/wave-logo.svg`), and an offline interactive gallery preview (`index.html`).
 
 ---
 
@@ -73,12 +73,12 @@ Gmail strips inline `<svg>` elements and blocks `data:` URIs in most clients. Ev
 <img src="{{LOGO_URL}}" width="36" height="36" alt="Wave" ... />
 ```
 
-1. Upload `assets/wave-logo.png` (256x256 PNG, crisp high-DPI asset rendered at 36x36 CSS pixels) to a public HTTPS URL with no auth or hotlink restrictions. Recommended paths:
-   - Static frontend public folder: `https://waveenergies.site/assets/wave-logo.png` (if deployed from Next.js `public/assets/wave-logo.png`)
+1. Host `assets/wave-logo-light.png` (256x256 transparent dark-ink PNG, rendered cleanly at 26x26 CSS pixels on pure white headers) at a public HTTPS URL with no auth or hotlink restrictions. It is already copied into `Wave/frontend/public/assets/wave-logo-light.png`, so Vite serves it automatically at:
+   - `https://waveenergies.site/assets/wave-logo-light.png` (primary Light email header logo; keep `assets/wave-logo.png` for dark surfaces)
    - Or Cloudinary/CDN URL returned by your asset host
 2. Confirm the URL returns HTTP `200`, `Content-Type: image/png`, and stays fast worldwide.
 3. Always substitute `{{LOGO_URL}}` with that absolute `https://` URL before calling `resend.emails.send(...)`.
-4. Note: `index.html` automatically replaces `{{LOGO_URL}}` with `assets/wave-logo.png` so previews work 100% offline.
+4. Note: `index.html` automatically replaces `{{LOGO_URL}}` with `assets/wave-logo-light.png` so previews work 100% offline.
 
 ---
 
@@ -127,7 +127,7 @@ function renderTemplate(filename, vars) {
   const filePath = path.join(__dirname, "EMAIL TEMPLATES", filename);
   let html = fs.readFileSync(filePath, "utf8");
   const merged = {
-    LOGO_URL: process.env.WAVE_LOGO_URL || "https://waveenergies.site/assets/wave-logo.png",
+    LOGO_URL: process.env.WAVE_LOGO_URL || "https://waveenergies.site/assets/wave-logo-light.png",
     ...vars,
   };
   for (const [key, value] of Object.entries(merged)) {
@@ -141,6 +141,21 @@ Use an `escapeHtml` helper (already defined in `Wave/backend/services/email.js`)
 
 ---
 
+## Additional Templates (17 to 24)
+
+| File | Trigger | Key Variables |
+| --- | --- | --- |
+| `17-two-factor-enabled-disabled.html` | 2FA enabled / turned off | `{{FIRST_NAME}}`, `{{TWO_FA_ACTION}}`, `{{DEVICE_NAME}}`, `{{EVENT_TIME}}`, `{{SECURITY_URL}}` |
+| `18-password-changed-confirmation.html` | Password updated | `{{FIRST_NAME}}`, `{{DEVICE_NAME}}`, `{{IP_ADDRESS}}`, `{{EVENT_TIME}}`, `{{SECURITY_URL}}` |
+| `19-trade-order-confirmation.html` | Crypto / U.S. stock order filled | `{{FIRST_NAME}}`, `{{ORDER_ID}}`, `{{ORDER_SIDE}}`, `{{ASSET_CLASS}}`, `{{ASSET_SYMBOL}}`, `{{ASSET_QUANTITY}}`, `{{UNIT_PRICE}}`, `{{ORDER_FEE}}`, `{{ORDER_TOTAL}}`, `{{PORTFOLIO_URL}}` |
+| `20-recurring-auto-invest-execution.html` | Recurring plan executed | `{{FIRST_NAME}}`, `{{PLAN_NAME}}`, `{{ASSET_SYMBOL}}`, `{{AMOUNT_INVESTED}}`, `{{PLAN_FREQUENCY}}`, `{{NEXT_RUN_DATE}}`, `{{PLANS_URL}}` |
+| `21-signal-copier-trade-mirror.html` | Signal Copier trade mirrored | `{{FIRST_NAME}}`, `{{STRATEGY_NAME}}`, `{{TRADE_SIDE}}`, `{{ASSET_SYMBOL}}`, `{{MIRRORED_AMOUNT}}`, `{{EXECUTION_PRICE}}`, `{{REMAINING_CASH}}`, `{{COPIER_URL}}` |
+| `22-support-agent-reply.html` | Live support agent reply | `{{FIRST_NAME}}`, `{{TICKET_ID}}`, `{{AGENT_NAME}}`, `{{REPLY_SNIPPET}}`, `{{SUPPORT_URL}}` |
+| `23-managed-account-withdrawal-notice.html` | Managed account withdrawal/update | `{{FIRST_NAME}}`, `{{PORTFOLIO_ID}}`, `{{MANAGED_ACTION}}`, `{{ACTION_AMOUNT}}`, `{{REMAINING_BALANCE}}`, `{{EVENT_TIME}}`, `{{MANAGED_URL}}` |
+| `24-monthly-account-statement.html` | Monthly statement ready | `{{FIRST_NAME}}`, `{{STATEMENT_PERIOD}}`, `{{OPENING_BALANCE}}`, `{{NET_DEPOSITS}}`, `{{ENDING_BALANCE}}`, `{{HISTORY_URL}}` |
+
+---
+
 ## Interactive Offline Preview
 
-Open `index.html` directly in Chrome, Edge, or Safari to browse all 16 templates with realistic sample data, switch between **Desktop (640px)** and **Mobile (375px)** viewports, inspect the required placeholders, and copy raw template HTML in one click.
+Open `index.html` directly in Chrome, Edge, or Safari to browse all 24 templates with realistic sample data, switch between **Desktop (640px)** and **Mobile (375px)** viewports, inspect the required placeholders, and copy raw template HTML in one click.
