@@ -81,7 +81,7 @@ export function StrategyProfileView({
       <section className="surface-panel strategy-profile-hero">
         <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", minInlineSize: 0 }}>
           <div className="strategy-avatar-chip" style={{ inlineSize: 64, blockSize: 64, fontSize: "1.2rem" }}>
-            {strategy.avatarUrl ? <img src={strategy.avatarUrl} alt={strategy.name} /> : initials}
+            {strategy.avatarUrl ? <img src={strategy.avatarUrl} width={64} height={64} loading="lazy" decoding="async" alt={strategy.name} /> : initials}
           </div>
           <div style={{ minInlineSize: 0, flex: "1 1 220px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

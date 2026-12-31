@@ -884,6 +884,7 @@ export function AuthViews(p: AuthViewsProps) {
                   </form>
                 ) : (
                   <form
+                    autoComplete="off"
                     onSubmit={(e) => {
                       e.preventDefault();
                       p.onSubmitLogin();
@@ -903,7 +904,7 @@ export function AuthViews(p: AuthViewsProps) {
                         name="email"
                         type="email"
                         className="input"
-                        autoComplete="username"
+                        autoComplete="off"
                         autoCapitalize="none"
                         spellCheck={false}
                         required
@@ -936,7 +937,7 @@ export function AuthViews(p: AuthViewsProps) {
                           type={showLoginPw ? "text" : "password"}
                           className="input"
                           style={{ paddingInlineEnd: 44 }}
-                          autoComplete="current-password"
+                          autoComplete="off"
                           required
                           value={p.pw}
                           onChange={(e) => p.setPw(e.target.value)}

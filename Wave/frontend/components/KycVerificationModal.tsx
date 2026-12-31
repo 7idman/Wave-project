@@ -596,7 +596,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
             <div className="kyc-doc-slot-hint">{hint}</div>
           </div>
           {doc && (
-            <span className="pill green">
+            <span className="status-pill status-pill-ok">
               <ObservatoryIcons.CheckCircle2 size={12} aria-hidden="true" />
               <span>{doc.capturedVia === "camera" ? "Camera" : "Ready"}</span>
             </span>
@@ -982,7 +982,7 @@ export const KycVerificationModal: React.FC<KycVerificationModalProps> = ({
                             : "Live camera photo attached"}
                         </div>
                       </div>
-                      <span className="pill green">
+                      <span className="status-pill status-pill-ok">
                         <ObservatoryIcons.CheckCircle2 size={12} aria-hidden="true" />
                         <span>Verified</span>
                       </span>

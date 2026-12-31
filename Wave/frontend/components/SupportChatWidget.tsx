@@ -115,13 +115,18 @@ const VISITOR_KEY = "wave_support_visitor_token";
 
 function getOrCreateVisitorToken(): string {
   try {
-    const existing = localStorage.getItem(VISITOR_KEY);
+    localStorage.removeItem(VISITOR_KEY);
+  } catch {
+    /* ignore */
+  }
+  try {
+    const existing = sessionStorage.getItem(VISITOR_KEY);
     if (existing && existing.length >= 8) return existing;
     const generated =
       typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? `wv_${crypto.randomUUID().replace(/-/g, "")}`
         : `wv_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-    localStorage.setItem(VISITOR_KEY, generated);
+    sessionStorage.setItem(VISITOR_KEY, generated);
     return generated;
   } catch {
     return `wv_session_${Date.now()}`;
@@ -169,11 +174,11 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
     }
   }, [open, user?.id]);
 
-  // Poll live agent replies when escalated and chat dialog is open
+  // Poll live agent replies when escalated, chat dialog is open, and tab is visible
   useEffect(() => {
     if (!open || conversation?.status !== "escalated") return;
     const timer = window.setInterval(() => {
-      loadConversation();
+      if (document.visibilityState === "visible") loadConversation();
     }, 6000);
     return () => window.clearInterval(timer);
   }, [open, conversation?.status]);
@@ -473,7 +478,7 @@ export const SupportChatWidget: React.FC<SupportChatWidgetProps> = ({ user, isAu
             />
             <button type="submit" className="btn btn-primary btn-sm" disabled={sending || (!draft.trim() && !pendingMedia)}>
               <ObservatoryIcons.Send size={14} aria-hidden="true" />
-              <span className="sr-only">Send</span>
+              <span className="visually-hidden">Send</span>
             </button>
           </form>
         </section>

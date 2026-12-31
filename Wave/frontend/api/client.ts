@@ -1,7 +1,31 @@
 const API_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "") || "/api";
 const apiUrl = (path: string) => `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
-let accessToken: string | null = localStorage.getItem("wave_access");
-let refreshToken: string | null = localStorage.getItem("wave_refresh");
+const readToken = (key: string): string | null => {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const writeToken = (key: string, value: string) => {
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {
+    /* ignore storage errors in restricted browsing modes */
+  }
+};
+const purgeLegacyLocalTokens = () => {
+  try {
+    localStorage.removeItem("wave_access");
+    localStorage.removeItem("wave_refresh");
+  } catch {
+    /* ignore */
+  }
+};
+purgeLegacyLocalTokens();
+
+let accessToken: string | null = readToken("wave_access");
+let refreshToken: string | null = readToken("wave_refresh");
 let refreshInFlight: Promise<boolean> | null = null;
 const REQUEST_TIMEOUT_MS=15000;
 
@@ -10,8 +34,11 @@ type ApiError = Error & { code?: string; status?: number };
 const clearStoredTokens=()=>{
   accessToken=null;
   refreshToken=null;
-  localStorage.removeItem("wave_access");
-  localStorage.removeItem("wave_refresh");
+  try{
+    sessionStorage.removeItem("wave_access");
+    sessionStorage.removeItem("wave_refresh");
+  }catch{}
+  purgeLegacyLocalTokens();
 };
 
 const makeError=(message:string,code?:string,status?:number):ApiError=>{
@@ -95,7 +122,7 @@ const refreshAccessToken=():Promise<boolean>=>{
       const data=await readResponse(response);
       if(response.ok&&typeof data.accessToken==="string"&&data.accessToken){
         accessToken=data.accessToken;
-        localStorage.setItem("wave_access",data.accessToken);
+        writeToken("wave_access",data.accessToken);
         return true;
       }
       if(response.status===400||response.status===401||response.status===403){
@@ -184,8 +211,9 @@ export const api={
   setTokens:(access:string,refresh:string)=>{
     accessToken=access;
     refreshToken=refresh;
-    localStorage.setItem("wave_access",access);
-    localStorage.setItem("wave_refresh",refresh);
+    writeToken("wave_access",access);
+    writeToken("wave_refresh",refresh);
+    purgeLegacyLocalTokens();
   },
   clearTokens:clearStoredTokens,
   request,

@@ -175,15 +175,52 @@ function formatStoredDevice(raw = "") {
   return looksLikeRawUa ? parseDevice(value) : value;
 }
 
-/** Creates a session row for this login and returns its id */
-async function createSession(userId, req, deviceId) {
+function sessionDeviceKey(row) {
+  if (row?.device_id) return `id:${row.device_id}`;
+  return `fp:${formatStoredDevice(row?.device)}|${row?.ip || ""}`;
+}
+
+/** Creates a session row for this login, superseding prior active rows for the same device */
+async function createSession(userId, req, deviceId, { hasStableDeviceId } = {}) {
   const device = parseDevice(req.headers["user-agent"]);
-  const ip     = req.ip;
-  const r = await execute(
-    "INSERT INTO sessions (user_id, device, ip, device_id) VALUES (?, ?, ?, ?)",
-    [userId, device, ip, deviceId || null]
-  );
-  return r.lastInsertRowid;
+  const ip     = req.ip || null;
+  const stableDeviceId = hasStableDeviceId !== undefined
+    ? Boolean(hasStableDeviceId && deviceId)
+    : Boolean(deviceId && req.cookies?.wave_device_id === deviceId);
+
+  return withTransaction(async tx => {
+    const activeRows = await tx.queryAll(
+      "SELECT id, device, ip, device_id FROM sessions WHERE user_id = ? AND logout_at IS NULL",
+      [userId]
+    );
+    const staleIds = activeRows
+      .filter(row => {
+        if (stableDeviceId) {
+          return row.device_id === deviceId
+            || (!row.device_id && formatStoredDevice(row.device) === device && (row.ip || "") === (ip || ""));
+        }
+        return formatStoredDevice(row.device) === device && (row.ip || "") === (ip || "");
+      })
+      .map(row => row.id);
+
+    if (staleIds.length > 0) {
+      const placeholders = staleIds.map(() => "?").join(",");
+      await tx.execute(
+        `UPDATE sessions SET logout_at = datetime('now') WHERE user_id = ? AND logout_at IS NULL AND id IN (${placeholders})`,
+        [userId, ...staleIds]
+      );
+      await tx.execute(
+        `DELETE FROM refresh_tokens WHERE user_id = ? AND session_id IN (${placeholders})`,
+        [userId, ...staleIds]
+      );
+    }
+
+    const r = await tx.execute(
+      "INSERT INTO sessions (user_id, device, ip, device_id) VALUES (?, ?, ?, ?)",
+      [userId, device, ip, deviceId || null]
+    );
+    return r.lastInsertRowid;
+  });
 }
 
 function safeParseJsonArray(raw) {
@@ -658,7 +695,7 @@ router.post("/login", async (req, res) => {
 
     email = email.trim().toLowerCase(); // same normalization as register — see note above
 
-    const { deviceId } = getOrSetDeviceId(req, res);
+    const { deviceId, isNewCookie } = getOrSetDeviceId(req, res);
 
     // Progressive protection ladder:
     //   normal attempt -> repeated failures -> Turnstile required -> cooldown
@@ -760,7 +797,7 @@ router.post("/login", async (req, res) => {
     }
 
     await trustDevice(user.id, deviceId, parseDevice(req.headers["user-agent"]));
-    const sessionId    = await createSession(user.id, req, deviceId);
+    const sessionId    = await createSession(user.id, req, deviceId, { hasStableDeviceId: !isNewCookie });
     const accessToken  = signAccessToken(user.id, sessionId);
     const refreshToken = await signRefreshToken(user.id, sessionId);
     maybeSendNewDeviceEmail(user, req, deviceTrusted);
@@ -839,32 +876,50 @@ router.post("/logout", async (req, res) => {
 
     if (refreshToken || (bearerSub != null && bearerSid != null)) {
       await withTransaction(async tx => {
+        const endSessionAndDevice = async (uid, sid) => {
+          const target = await tx.queryOne(
+            "SELECT id, device_id FROM sessions WHERE id = ? AND user_id = ?",
+            [sid, uid]
+          );
+          if (target?.device_id) {
+            const matching = await tx.queryAll(
+              "SELECT id FROM sessions WHERE user_id = ? AND logout_at IS NULL AND (id = ? OR device_id = ?)",
+              [uid, sid, target.device_id]
+            );
+            const ids = Array.from(new Set([Number(sid), ...matching.map(m => Number(m.id))]));
+            const placeholders = ids.map(() => "?").join(",");
+            await tx.execute(
+              `UPDATE sessions SET logout_at = datetime('now') WHERE user_id = ? AND logout_at IS NULL AND id IN (${placeholders})`,
+              [uid, ...ids]
+            );
+            await tx.execute(
+              `DELETE FROM refresh_tokens WHERE user_id = ? AND session_id IN (${placeholders})`,
+              [uid, ...ids]
+            );
+            return;
+          }
+          await tx.execute(
+            "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
+            [sid, uid]
+          );
+          await tx.execute(
+            "DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?",
+            [sid, uid]
+          );
+        };
+
         if (refreshToken) {
           const stored = await tx.queryOne(
             "SELECT session_id, user_id FROM refresh_tokens WHERE token = ?",
             [refreshToken]
           );
           if (stored?.session_id != null) {
-            await tx.execute(
-              "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
-              [stored.session_id, stored.user_id]
-            );
-            await tx.execute(
-              "DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?",
-              [stored.session_id, stored.user_id]
-            );
+            await endSessionAndDevice(stored.user_id, stored.session_id);
           }
           await tx.execute("DELETE FROM refresh_tokens WHERE token = ?", [refreshToken]);
         }
         if (bearerSub != null && bearerSid != null) {
-          await tx.execute(
-            "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
-            [bearerSid, bearerSub]
-          );
-          await tx.execute(
-            "DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?",
-            [bearerSid, bearerSub]
-          );
+          await endSessionAndDevice(bearerSub, bearerSid);
         }
       });
     }
@@ -886,9 +941,9 @@ router.get("/google/callback",
       if (req.user.account_status === "banned") {
         return res.redirect(`${clientURL}/signin?error=account_terminated`);
       }
-      const { deviceId } = getOrSetDeviceId(req, res);
+      const { deviceId, isNewCookie } = getOrSetDeviceId(req, res);
       await trustDevice(req.user.id, deviceId, parseDevice(req.headers["user-agent"]));
-      const sessionId     = await createSession(req.user.id, req, deviceId);
+      const sessionId     = await createSession(req.user.id, req, deviceId, { hasStableDeviceId: !isNewCookie });
       const accessToken   = signAccessToken(req.user.id, sessionId);
       const refreshToken  = await signRefreshToken(req.user.id, sessionId);
       res.redirect(`${clientURL}/auth/callback?access=${encodeURIComponent(accessToken)}&refresh=${encodeURIComponent(refreshToken)}`);
@@ -960,7 +1015,7 @@ router.post("/telegram", async (req, res) => {
       return res.status(401).json({ error: "Telegram verification failed or expired. Please try again." });
     }
 
-    const { deviceId } = getOrSetDeviceId(req, res);
+    const { deviceId, isNewCookie } = getOrSetDeviceId(req, res);
     let user = await queryOne("SELECT * FROM users WHERE telegram_id = ?", [verified.telegramId]);
     let isNew = false;
 
@@ -1026,7 +1081,7 @@ router.post("/telegram", async (req, res) => {
     }
 
     await trustDevice(user.id, deviceId, parseDevice(req.headers["user-agent"]));
-    const sessionId = await createSession(user.id, req, deviceId);
+    const sessionId = await createSession(user.id, req, deviceId, { hasStableDeviceId: !isNewCookie });
     const accessToken = signAccessToken(user.id, sessionId);
     const refreshToken = await signRefreshToken(user.id, sessionId);
     await logSecurityEvent("TELEGRAM_LOGIN_SUCCESS", { userId: user.id, ip: req.ip });
@@ -1161,38 +1216,55 @@ router.get("/sessions", authenticate, async (req, res) => {
       req.sessionId !== null && req.sessionId !== undefined && Number.isInteger(Number(req.sessionId))
         ? Number(req.sessionId)
         : null;
-    const rows = await queryAll(
-      `SELECT s.id, s.device, s.ip, s.login_at, s.device_id
-       FROM sessions s
-       WHERE s.user_id = ?
-         AND s.logout_at IS NULL
-         AND (
-           s.id = ?
-           OR NOT EXISTS (
-             SELECT 1 FROM refresh_tokens rt
-             WHERE rt.session_id = s.id AND rt.user_id = s.user_id
+    const [rows, trustedRows] = await Promise.all([
+      queryAll(
+        `SELECT s.id, s.device, s.ip, s.login_at, s.device_id
+         FROM sessions s
+         WHERE s.user_id = ?
+           AND s.logout_at IS NULL
+           AND (
+             s.id = ?
+             OR NOT EXISTS (
+               SELECT 1 FROM refresh_tokens rt
+               WHERE rt.session_id = s.id AND rt.user_id = s.user_id
+             )
+             OR EXISTS (
+               SELECT 1 FROM refresh_tokens rt
+               WHERE rt.session_id = s.id AND rt.user_id = s.user_id AND rt.expires_at > datetime('now')
+             )
            )
-           OR EXISTS (
-             SELECT 1 FROM refresh_tokens rt
-             WHERE rt.session_id = s.id AND rt.user_id = s.user_id AND rt.expires_at > datetime('now')
-           )
-         )
-       ORDER BY CASE WHEN s.id = ? THEN 0 ELSE 1 END, s.login_at DESC, s.id DESC
-       LIMIT 20`,
-      [req.user.id, currentSid, currentSid]
-    );
-    const trustedRows = await queryAll(
-      "SELECT device_id, expires_at FROM trusted_devices WHERE user_id = ? AND expires_at > datetime('now')",
-      [req.user.id]
-    );
+         ORDER BY CASE WHEN s.id = ? THEN 0 ELSE 1 END, s.login_at DESC, s.id DESC
+         LIMIT 100`,
+        [req.user.id, currentSid, currentSid]
+      ),
+      queryAll(
+        "SELECT device_id, expires_at FROM trusted_devices WHERE user_id = ? AND expires_at > datetime('now')",
+        [req.user.id]
+      ),
+    ]);
     const trustedSet = new Set(trustedRows.map(t => String(t.device_id)));
-    const sessions = rows.map(s => ({
-      id:       s.id,
-      device:   formatStoredDevice(s.device),
-      login_at: s.login_at,
-      current:  currentSid !== null && currentSid === Number(s.id),
-      trusted:  Boolean(s.device_id && trustedSet.has(String(s.device_id))),
-    }));
+    const deduped = new Map();
+    for (const s of rows) {
+      const key = sessionDeviceKey(s);
+      const existing = deduped.get(key);
+      if (existing) {
+        existing.sessionCount += 1;
+        continue;
+      }
+      deduped.set(key, {
+        id:           s.id,
+        device:       formatStoredDevice(s.device),
+        ip:           s.ip || null,
+        login_at:     s.login_at,
+        loginAt:      s.login_at,
+        current:      currentSid !== null && currentSid === Number(s.id),
+        trusted:      Boolean(s.device_id && trustedSet.has(String(s.device_id))),
+        sessionCount: 1,
+      });
+    }
+    const sessions = Array.from(deduped.values())
+      .slice(0, 20)
+      .map(({ sessionCount, ...rest }) => (sessionCount > 1 ? { ...rest, sessionCount } : rest));
     res.json({ sessions });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1226,16 +1298,42 @@ async function endUserSession(req, res) {
       return res.status(400).json({ error: "Invalid session id" });
 
     const outcome = await withTransaction(async tx => {
-      const result = await tx.execute(
-        "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
+      const target = await tx.queryOne(
+        "SELECT id, device, ip, device_id, logout_at FROM sessions WHERE id = ? AND user_id = ?",
         [sessionId, req.user.id]
       );
-      const ownsSession = result.rowsAffected > 0
-        ? true
-        : Boolean(await tx.queryOne("SELECT id FROM sessions WHERE id = ? AND user_id = ?", [sessionId, req.user.id]));
-      if (ownsSession) {
+      if (!target) return { ended: false };
+      if (target.logout_at != null) {
         await tx.execute("DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?", [sessionId, req.user.id]);
+        return { ended: false };
       }
+
+      const activeRows = await tx.queryAll(
+        "SELECT id, device, ip, device_id FROM sessions WHERE user_id = ? AND logout_at IS NULL",
+        [req.user.id]
+      );
+      const targetDevice = formatStoredDevice(target.device);
+      const targetIp = target.ip || "";
+      const idsToEnd = activeRows
+        .filter(row => {
+          if (Number(row.id) === sessionId) return true;
+          if (target.device_id) return row.device_id === target.device_id;
+          return !row.device_id
+            && formatStoredDevice(row.device) === targetDevice
+            && (row.ip || "") === targetIp;
+        })
+        .map(row => row.id);
+
+      if (!idsToEnd.length) return { ended: false };
+      const placeholders = idsToEnd.map(() => "?").join(",");
+      const result = await tx.execute(
+        `UPDATE sessions SET logout_at = datetime('now') WHERE user_id = ? AND logout_at IS NULL AND id IN (${placeholders})`,
+        [req.user.id, ...idsToEnd]
+      );
+      await tx.execute(
+        `DELETE FROM refresh_tokens WHERE user_id = ? AND session_id IN (${placeholders})`,
+        [req.user.id, ...idsToEnd]
+      );
       return { ended: result.rowsAffected > 0 };
     });
     if (!outcome.ended) return res.status(404).json({ error: "Active device not found" });

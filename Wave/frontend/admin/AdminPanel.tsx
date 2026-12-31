@@ -402,7 +402,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     return withdrawals.filter(w=>normalizeWithdrawalStatus(w.status)===withdrawalsFilter);
   },[withdrawals,withdrawalsFilter]);
   const refreshAdminData=async({showLoading=true,showError=true}:{showLoading?:boolean;showError?:boolean}={})=>{if(showLoading) setLoading(true);else setSyncing(true);if(showError) setError("");try{const d=await api.get("/admin/summary");setRequests(d.requests||[]);setRoles(d.roles||[]);setMembers(d.members||[]);setViolations(d.violations||[]);setUpdates(d.updates||[]);if(d.metrics) setMetrics(d.metrics);setLastSynced(new Date());}catch(e:any){if(showError) setError(e.message||"Admin access unavailable");}finally{if(showLoading) setLoading(false);else setSyncing(false);}};
-  useEffect(()=>{refreshAdminData();const id=setInterval(()=>refreshAdminData({showLoading:false,showError:false}),30000);return()=>clearInterval(id);},[]);
+  useEffect(()=>{refreshAdminData();const id=setInterval(()=>{if(document.visibilityState==="visible") refreshAdminData({showLoading:false,showError:false});},30000);return()=>clearInterval(id);},[]);
 
   const refreshDeposits=async()=>{
     setDepositsLoading(true);
@@ -741,7 +741,11 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   useEffect(()=>{
     if(tab!=="support") return;
     refreshSupportInbox();
+  },[tab]);
+  useEffect(()=>{
+    if(tab!=="support") return;
     const id=setInterval(()=>{
+      if(document.visibilityState!=="visible") return;
       refreshSupportInbox();
       if(activeConv) openSupportThread(activeConv);
     },8000);
@@ -1004,14 +1008,25 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     const poll=async()=>{
       try{
         const data=await api.get("/admin/stocks/refresh/latest");
-        if(!cancelled)setStockRefresh(data.job||null);
+        if(!cancelled){
+          const job=data.job||null;
+          setStockRefresh(job);
+          if(job?.status!=="running"&&job?.status!=="queued"&&handle!==null){
+            window.clearInterval(handle);
+            handle=null;
+          }
+        }
       }catch(error:any){
-        if(!cancelled&&error?.status===404)setStockRefresh(null);
+        if(!cancelled&&error?.status===404){
+          setStockRefresh(null);
+          if(handle!==null){window.clearInterval(handle);handle=null;}
+        }
       }
     };
+    let handle:number|null=null;
     poll();
-    const handle=window.setInterval(poll,3000);
-    return()=>{cancelled=true;window.clearInterval(handle);};
+    handle=window.setInterval(()=>{if(document.visibilityState==="visible") poll();},3000);
+    return()=>{cancelled=true;if(handle!==null) window.clearInterval(handle);};
   },[tab]);
   const startStockRefresh=async()=>{
     setStockRefreshBusy(true);

@@ -9,7 +9,7 @@
 const router = require("express").Router();
 const crypto = require("crypto");
 const { queryOne, queryAll, execute, withTransaction } = require("../db");
-const { valuePortfolio } = require("../services/portfolioValuation");
+const { valuePortfolios } = require("../services/portfolioValuation");
 const { dollarsFromCents } = require("../utils/money");
 const { requireKycVerified } = require("../middleware/kyc");
 
@@ -74,6 +74,7 @@ function computeStrategyMetrics(tradesAsc, priceMap) {
   let maxDrawdownPct = 0;
   const rawCurve = [];
 
+  const symbolsWithSells = new Set(validTrades.filter(t => t.side === "sell").map(t => t.symbol));
   const thirtyDaysCutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
   let recentInvested = 0;
   let recentRealizedOrMarked = 0;
@@ -122,7 +123,7 @@ function computeStrategyMetrics(tradesAsc, priceMap) {
     }
 
     // Track unrealized buy mark-to-market when no sells occurred yet for that leg
-    if (t.side === "buy" && currentPrice !== price && validTrades.every(other => other.side !== "sell" || other.symbol !== t.symbol)) {
+    if (t.side === "buy" && currentPrice !== price && !symbolsWithSells.has(t.symbol)) {
       evaluatedOutcomes += 1;
       if (currentPrice > price) wins += 1;
     }
@@ -368,29 +369,55 @@ router.get("/my", async (req, res) => {
       [userId]
     );
 
-    const portfolios = [];
-    for (const row of rows) {
-      const value = await valuePortfolio(row.portfolio_id);
-      const contributedRow = await queryOne(
-        `SELECT COALESCE(SUM(
-           CASE
-             WHEN direction = 'to_portfolio' THEN amount_cents
-             WHEN direction = 'from_portfolio' THEN -amount_cents
-             ELSE 0
-           END
-         ), 0) AS total
+    if (!rows.length) return res.json({ portfolios: [] });
+
+    const portfolioIds = rows.map(r => r.portfolio_id);
+    const placeholders = portfolioIds.map(() => "?").join(",");
+    const [valuesByPortfolio, contributedRows, tradeRows] = await Promise.all([
+      valuePortfolios(portfolioIds),
+      queryAll(
+        `SELECT portfolio_id,
+                COALESCE(SUM(
+                  CASE
+                    WHEN direction = 'to_portfolio' THEN amount_cents
+                    WHEN direction = 'from_portfolio' THEN -amount_cents
+                    ELSE 0
+                  END
+                ), 0) AS total
          FROM internal_transfers
-         WHERE portfolio_id = ? AND status = 'completed'`,
-        [row.portfolio_id]
-      );
-      const contributed = dollarsFromCents(Number(contributedRow.total));
-      const trades = await queryAll(
-        `SELECT st.symbol, st.side, stm.mirrored_amount, stm.mirrored_price, stm.created_at
-         FROM strategy_trade_mirrors stm JOIN strategy_trades st ON st.id = stm.strategy_trade_id
-         WHERE stm.portfolio_id = ? ORDER BY stm.created_at DESC, stm.id DESC LIMIT 50`,
-        [row.portfolio_id]
-      );
-      portfolios.push({
+         WHERE portfolio_id IN (${placeholders}) AND status = 'completed'
+         GROUP BY portfolio_id`,
+        portfolioIds
+      ),
+      queryAll(
+        `SELECT portfolio_id, symbol, side, mirrored_amount, mirrored_price, created_at
+         FROM (
+           SELECT stm.portfolio_id, st.symbol, st.side, stm.mirrored_amount, stm.mirrored_price, stm.created_at,
+                  ROW_NUMBER() OVER (PARTITION BY stm.portfolio_id ORDER BY stm.created_at DESC, stm.id DESC) AS rn
+           FROM strategy_trade_mirrors stm
+           JOIN strategy_trades st ON st.id = stm.strategy_trade_id
+           WHERE stm.portfolio_id IN (${placeholders})
+         )
+         WHERE rn <= 50
+         ORDER BY portfolio_id ASC, created_at DESC`,
+        portfolioIds
+      ),
+    ]);
+
+    const contributedByPortfolio = new Map(contributedRows.map(r => [Number(r.portfolio_id), Number(r.total || 0)]));
+    const tradesByPortfolio = new Map();
+    for (const t of tradeRows) {
+      const pid = Number(t.portfolio_id);
+      if (!tradesByPortfolio.has(pid)) tradesByPortfolio.set(pid, []);
+      tradesByPortfolio.get(pid).push(t);
+    }
+
+    const portfolios = rows.map(row => {
+      const pid = Number(row.portfolio_id);
+      const value = valuesByPortfolio.get(pid) || { cashBalance: 0, holdingsValue: 0, totalValue: 0, holdings: [] };
+      const contributed = dollarsFromCents(contributedByPortfolio.get(pid) || 0);
+      const trades = tradesByPortfolio.get(pid) || [];
+      return {
         portfolioId: row.portfolio_id,
         strategyId: row.strategy_id,
         strategyName: row.strategy_name,
@@ -415,8 +442,8 @@ router.get("/my", async (req, res) => {
           value: t.mirrored_amount * t.mirrored_price,
           createdAt: t.created_at,
         })),
-      });
-    }
+      };
+    });
 
     res.json({ portfolios });
   } catch (err) {

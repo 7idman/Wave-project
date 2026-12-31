@@ -5,7 +5,7 @@ const { sendPasswordResetEmail, sendEmail }=require("../services/email");
 const { sendWeeklyVipDigest }=require("../services/vipDigest");
 const { requirePermission, requireOwner }=require("../middleware/auth");
 const { notifyAdmins, configured, notifyUserPush }=require("../services/push");
-const { valuePortfolio }=require("../services/portfolioValuation");
+const { valuePortfolio, valuePortfolios }=require("../services/portfolioValuation");
 const { checkReferralBonus }=require("../services/referrals");
 const { applyDepositBonus }=require("../services/promotions");
 const {
@@ -572,7 +572,40 @@ router.post("/strategies/:id/auto-trade-now",requirePermission("access_admin"),a
   });
 }catch(err){res.status(500).json({error:err.message});}});
 
-router.get("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const strategies=await queryAll("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus,avatar_url,trader_handle,auto_trade_enabled,auto_interval_minutes,last_auto_trade_at,auto_trade_profile FROM strategies ORDER BY id DESC");const enriched=[];for(const s of strategies){const value=await valuePortfolio(s.portfolio_id);const subCountRow=await queryOne("SELECT COUNT(*) as c FROM portfolios WHERE type='copier' AND strategy_id=?",[s.id]);enriched.push({id:s.id,name:s.name,description:s.description,fee:s.fee,status:s.status,riskLevel:s.risk_level||"Balanced",assetFocus:s.asset_focus||"Crypto & U.S. Equities",avatarUrl:s.avatar_url||null,traderHandle:s.trader_handle||null,autoTradeEnabled:Boolean(s.auto_trade_enabled),autoIntervalMinutes:Number(s.auto_interval_minutes||15),lastAutoTradeAt:s.last_auto_trade_at||null,autoTradeProfile:s.auto_trade_profile||"balanced",cashBalance:value?.cashBalance??0,holdingsValue:value?.holdingsValue??0,totalValue:value?.totalValue??0,subscribers:subCountRow.c});}res.json({strategies:enriched});}catch(err){res.status(500).json({error:err.message});}});
+router.get("/strategies",requirePermission("access_admin"),async(req,res)=>{try{
+  const strategies=await queryAll("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus,avatar_url,trader_handle,auto_trade_enabled,auto_interval_minutes,last_auto_trade_at,auto_trade_profile FROM strategies ORDER BY id DESC");
+  if(!strategies.length)return res.json({strategies:[]});
+  const strategyIds=strategies.map(s=>s.id);
+  const placeholders=strategyIds.map(()=>"?").join(",");
+  const [valuesByPortfolio,subRows]=await Promise.all([
+    valuePortfolios(strategies.map(s=>s.portfolio_id)),
+    queryAll(`SELECT strategy_id, COUNT(*) AS c FROM portfolios WHERE type='copier' AND strategy_id IN (${placeholders}) GROUP BY strategy_id`,strategyIds),
+  ]);
+  const subsByStrategy=new Map(subRows.map(r=>[Number(r.strategy_id),Number(r.c||0)]));
+  const enriched=strategies.map(s=>{
+    const value=valuesByPortfolio.get(Number(s.portfolio_id));
+    return {
+      id:s.id,
+      name:s.name,
+      description:s.description,
+      fee:s.fee,
+      status:s.status,
+      riskLevel:s.risk_level||"Balanced",
+      assetFocus:s.asset_focus||"Crypto & U.S. Equities",
+      avatarUrl:s.avatar_url||null,
+      traderHandle:s.trader_handle||null,
+      autoTradeEnabled:Boolean(s.auto_trade_enabled),
+      autoIntervalMinutes:Number(s.auto_interval_minutes||15),
+      lastAutoTradeAt:s.last_auto_trade_at||null,
+      autoTradeProfile:s.auto_trade_profile||"balanced",
+      cashBalance:value?.cashBalance??0,
+      holdingsValue:value?.holdingsValue??0,
+      totalValue:value?.totalValue??0,
+      subscribers:subsByStrategy.get(Number(s.id))??0,
+    };
+  });
+  res.json({strategies:enriched});
+}catch(err){res.status(500).json({error:err.message});}});
 
 router.get("/strategies/mirror-jobs",requirePermission("access_admin"),async(req,res)=>{try{
   const status=req.query.status?String(req.query.status):null;
@@ -602,8 +635,11 @@ async function getOrCreateManagedPortfolio(userId){
 
 router.get("/managed",requirePermission("access_admin"),async(req,res)=>{try{
   const rows=await queryAll("SELECT p.id,p.user_id,u.email,u.name,p.created_at FROM portfolios p JOIN users u ON u.id=p.user_id WHERE p.type='managed' ORDER BY p.created_at DESC");
-  const enriched=[];
-  for(const r of rows){const value=await valuePortfolio(r.id);enriched.push({portfolioId:r.id,userId:r.user_id,email:r.email,name:r.name,cashBalance:value.cashBalance,holdingsValue:value.holdingsValue,totalValue:value.totalValue,createdAt:r.created_at});}
+  const valuesByPortfolio=await valuePortfolios(rows.map(r=>r.id));
+  const enriched=rows.map(r=>{
+    const value=valuesByPortfolio.get(Number(r.id))||{cashBalance:0,holdingsValue:0,totalValue:0};
+    return {portfolioId:r.id,userId:r.user_id,email:r.email,name:r.name,cashBalance:value.cashBalance,holdingsValue:value.holdingsValue,totalValue:value.totalValue,createdAt:r.created_at};
+  });
   res.json({accounts:enriched});
 }catch(err){res.status(500).json({error:err.message});}});
 
@@ -1000,7 +1036,7 @@ router.get("/withdrawals",requirePermission("manage_requests"),async(req,res)=>{
     },
   });
 }catch(err){res.status(500).json({error:err.message});}});
-router.get("/summary",requirePermission("access_admin"),async(req,res)=>{try{const requests=await queryAll("SELECT * FROM admin_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100");const roles=(await queryAll("SELECT role_key,name,permissions,is_owner FROM roles ORDER BY is_owner DESC,name")).map(r=>({...r,permissions:parse(r.permissions)}));const adminRoleRows=await queryAll("SELECT role_key FROM roles WHERE is_owner=1 OR permissions LIKE '%\"access_admin\":true%' ORDER BY role_key");const adminRoles=adminRoleRows.map(r=>r.role_key).filter(Boolean);const members=adminRoles.length ? await queryAll(`SELECT id,email,name,avatar_url,role,account_status,created_at FROM users WHERE role IN (${adminRoles.map(()=>"?").join(",")}) ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`, adminRoles) : [];const updates=await queryAll("SELECT su.id,su.title,su.body,su.target_user_id,u.email AS target_email,su.created_at FROM site_updates su LEFT JOIN users u ON u.id=su.target_user_id ORDER BY su.created_at DESC,su.id DESC LIMIT 40");const violations=await queryAll(`SELECT u.id,u.email,u.name,u.account_status,'Multiple rejected admin requests' AS reason,'medium' AS severity FROM users u JOIN admin_requests ar ON ar.user_id=u.id AND ar.status='rejected' GROUP BY u.id HAVING COUNT(ar.id)>=3 UNION ALL SELECT id,email,name,account_status,COALESCE(ban_reason,'Account is terminated') AS reason,'high' AS severity FROM users WHERE account_status='banned'`);const metrics=await computeAdminMetrics();res.json({requests,roles,members,updates,violations,metrics});}catch(err){res.status(500).json({error:err.message});}});
+router.get("/summary",requirePermission("access_admin"),async(req,res)=>{try{const [requests,rawRoles,adminRoleRows,updates,violations,metrics]=await Promise.all([queryAll("SELECT * FROM admin_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100"),queryAll("SELECT role_key,name,permissions,is_owner FROM roles ORDER BY is_owner DESC,name"),queryAll("SELECT role_key FROM roles WHERE is_owner=1 OR permissions LIKE '%\"access_admin\":true%' ORDER BY role_key"),queryAll("SELECT su.id,su.title,su.body,su.target_user_id,u.email AS target_email,su.created_at FROM site_updates su LEFT JOIN users u ON u.id=su.target_user_id ORDER BY su.created_at DESC,su.id DESC LIMIT 40"),queryAll(`SELECT u.id,u.email,u.name,u.account_status,'Multiple rejected admin requests' AS reason,'medium' AS severity FROM users u JOIN admin_requests ar ON ar.user_id=u.id AND ar.status='rejected' GROUP BY u.id HAVING COUNT(ar.id)>=3 UNION ALL SELECT id,email,name,account_status,COALESCE(ban_reason,'Account is terminated') AS reason,'high' AS severity FROM users WHERE account_status='banned'`),computeAdminMetrics()]);const roles=rawRoles.map(r=>({...r,permissions:parse(r.permissions)}));const adminRoles=adminRoleRows.map(r=>r.role_key).filter(Boolean);const members=adminRoles.length ? await queryAll(`SELECT id,email,name,avatar_url,role,account_status,created_at FROM users WHERE role IN (${adminRoles.map(()=>"?").join(",")}) ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`, adminRoles) : [];res.json({requests,roles,members,updates,violations,metrics});}catch(err){res.status(500).json({error:err.message});}});
 router.get("/metrics",requirePermission("access_admin"),async(req,res)=>{try{res.json({metrics:await computeAdminMetrics()});}catch(err){res.status(500).json({error:err.message});}});
 router.get("/users/search",requirePermission("access_admin"),async(req,res)=>{try{const q=String(req.query.q||"").trim();if(!q)return res.json({users:[]});const like=`%${q}%`;const users=await queryAll("SELECT id,email,name,avatar_url,phone,role,account_status,created_at FROM users WHERE email LIKE ? OR name LIKE ? OR phone LIKE ? ORDER BY created_at DESC LIMIT 25",[like,like,like]);res.json({users});}catch(err){res.status(500).json({error:err.message});}});
 router.patch("/requests/:id",requirePermission("manage_requests"),async(req,res)=>{try{const action=req.body.action;if(!["approve","reject"].includes(action))return res.status(400).json({error:"Action must be approve or reject"});const r=await queryOne("SELECT * FROM admin_requests WHERE id=?",[req.params.id]);if(!r)return res.status(404).json({error:"Request not found"});await applyRequest(r,req.user,action,req.body.note);res.json({message:`Request ${action}d`});}catch(err){res.status(err.status||500).json({error:err.message});}});

@@ -275,7 +275,7 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
           <span>Loading security check…</span>
         </div>
       )}
-      <div ref={containerRef} className="turnstile-mount" />
+      <div ref={containerRef} className="turnstile-mount" hidden={loading} />
     </div>
   );
 }

@@ -183,7 +183,7 @@
   }
 
   @media (pointer: coarse) {
-    :where(button, select, input:not([type="checkbox"], [type="radio"], [type="range"]), .btn, .filter-chip, .theme-cycle-btn, .mobile-menu-trigger, .bni) {
+    :where(button, select, input:not([type="checkbox"], [type="radio"], [type="range"]), .btn, .filter-chip, .theme-cycle-btn, .bni):not(.topbar-icon-btn, .mobile-menu-trigger, .product-profile-trigger, .logbtn, .bnav-fab, .sb-close) {
       min-block-size: var(--target-size);
     }
   }
@@ -1269,13 +1269,14 @@
 
   .wave-toast {
     position: fixed;
-    inset-block-end: max(76px, calc(env(safe-area-inset-bottom, 0px) + 76px));
-    inset-inline-end: 18px;
+    inset-block-start: max(70px, calc(env(safe-area-inset-top, 0px) + 64px));
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
     z-index: 950;
     display: flex;
     align-items: center;
     gap: 10px;
-    max-inline-size: min(400px, calc(100% - 32px));
+    max-inline-size: min(420px, calc(100% - 28px));
     padding: 11px 16px;
     background-color: var(--cta-bg);
     color: var(--cta-ink);

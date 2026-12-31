@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from "react";
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import "./styles/fonts.css";
 import "./styles/tokens.css";
@@ -68,14 +68,91 @@ const PHONE_COUNTRIES=[
 ] as const;
 const keyToBytes=(key:string)=>{const pad="=".repeat((4-key.length%4)%4);const raw=atob((key+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));};
 
-/* Count-up animation for stat values. Ramps from its previous value to `value`
-   over ~600ms using requestAnimationFrame - no animation library needed. */
-
-
 const getSystemTheme=():"Light"|"Dark"=>{
   if(typeof window==="undefined"||!window.matchMedia) return "Light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches?"Dark":"Light";
 };
+
+const AvatarDisplay=React.memo(function AvatarDisplay({
+  avatarUrl,
+  initials,
+  size=40,
+  fontSize=15,
+}:{
+  avatarUrl?:string;
+  initials?:string;
+  size?:number;
+  fontSize?:number;
+}){
+  return (
+    <span className="avatar-frame" style={{width:size,height:size,minWidth:size,minHeight:size,fontSize}}>
+      {avatarUrl
+        ?<img className="avatar-img" src={avatarUrl} width={size} height={size} loading="lazy" decoding="async" alt=""/>
+        :initials}
+    </span>
+  );
+});
+
+const ProfileMenu=React.memo(function ProfileMenu({
+  user,
+  theme,
+  onCycleTheme,
+  onNavigate,
+  onLogout,
+  size=34,
+  fontSize=13,
+}:{
+  user:User;
+  theme:string;
+  onCycleTheme:(e?:React.MouseEvent<HTMLElement>)=>void;
+  onNavigate:(page:string)=>void;
+  onLogout:()=>void;
+  size?:number;
+  fontSize?:number;
+}){
+  const[profileOpen,setProfileOpen]=useState(false);
+  const profileRef=useRef<HTMLDivElement>(null);
+  const ThemeIcon=theme==="Light"?ObservatoryIcons.Sun:theme==="Dark"?ObservatoryIcons.Moon:ObservatoryIcons.Monitor;
+  useEffect(()=>{
+    if(!profileOpen) return;
+    const onDown=(e:MouseEvent)=>{ if(profileRef.current&&!profileRef.current.contains(e.target as Node)) setProfileOpen(false); };
+    const onKey=(e:KeyboardEvent)=>{ if(e.key==="Escape") setProfileOpen(false); };
+    document.addEventListener("mousedown",onDown);
+    document.addEventListener("keydown",onKey);
+    return()=>{
+      document.removeEventListener("mousedown",onDown);
+      document.removeEventListener("keydown",onKey);
+    };
+  },[profileOpen]);
+  return (
+    <div ref={profileRef} className="product-profile">
+      <button type="button" className="product-profile-trigger" style={{width:size+2,height:size+2}} onClick={()=>setProfileOpen(o=>!o)} title={user.name} aria-label="Profile menu" aria-haspopup="menu" aria-expanded={profileOpen}>
+        <AvatarDisplay avatarUrl={user.avatarUrl} initials={user.initials} size={size} fontSize={fontSize}/>
+      </button>
+      {profileOpen&&(
+        <div className="product-profile-popover" role="menu">
+          <div style={{padding:"8px 10px 10px",marginBottom:4,borderBottom:"1px solid var(--border)"}}>
+            <div style={{fontSize:13,fontWeight:600,color:"var(--ink)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user.name}</div>
+            <div style={{fontSize:11.5,color:"var(--ink-2)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user.email}</div>
+          </div>
+          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={(e)=>{onCycleTheme(e);}}>
+            <span className="sicon"><ThemeIcon size={16} aria-hidden="true"/></span><span>Theme: {theme}</span>
+          </button>
+          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{onNavigate("settings");setProfileOpen(false);}}>
+            <span className="sicon"><AppIcon name="settings" size={16}/></span><span>Profile &amp; Settings</span>
+          </button>
+          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{onNavigate("notifications");setProfileOpen(false);}}>
+            <span className="sicon"><AppIcon name="notifications" size={16}/></span><span>Notifications</span>
+          </button>
+          <button type="button" role="menuitem" className="sitem" style={{width:"100%",color:"var(--error-ink)"}} onClick={()=>{setProfileOpen(false);onLogout();}}>
+            <span className="sicon"><ProductIcon name="logout" size={16}/></span><span>Log Out</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+});
+
 /* ════════════════ APP ════════════════ */
 export default function App(){
   const[user,setUser]         =useState<User|null>(null);
@@ -153,7 +230,7 @@ export default function App(){
   const PAGE_PATHS:Record<string,string>={
     dashboard:"/dashboard",trade:"/trade",stocks:"/stocks",transactions:"/transactions",
     portfolio:"/portfolio",history:"/history",invest:"/invest",copy:"/copy",
-    strategy:"/copy",managed:"/managed",referrals:"/referrals",admin:"/admin",
+    strategy:"/copy",managed:"/managed",vip:"/vip",referrals:"/referrals",admin:"/admin",
     settings:"/settings",notifications:"/notifications",privacy:"/privacy",coin:"/coin",
   };
   const pathToWorkspacePage=(pathname:string):string=>{
@@ -316,7 +393,7 @@ export default function App(){
   const[txs,setTxs]           =useState<Tx[]>([]);
   const[referralData,setReferralData]=useState<ReferralData|null>(null);
   const[referralLoading,setReferralLoading]=useState(false);
-  const[charts,setCharts]     =useState<Record<string,ChartPt[]>>({});
+  const[charts]     =useState<Record<string,ChartPt[]>>({});
   const[selCoin,setSelCoin]   =useState("BTC");
   const[chartRange,setChartRange]=useState<Range>("1D");
   const[tradeRange,setTradeRange]=useState<Range>("1D");
@@ -595,16 +672,7 @@ export default function App(){
   // financial notation before a value can spill out of its card.
   const useCompactStats=mob||W<1480;
 
-  // Build honest charts per range from recorded backend snapshots + current spot price
-  const buildCharts=(range:Range)=>{
-    const d:Record<string,ChartPt[]>={};
-    Object.keys(COINS).forEach(s=>{
-      const q=prices[s];
-      d[s]=buildHonestChart(q?.price||0,q?.change24h||0,range,priceHistoryCacheRef.current[s]||[]);
-    });
-    return d;
-  };
-
+  // Build honest charts per range from recorded backend snapshots + current spot price (memoized)
   useEffect(()=>{
     let cancelled=false;
     const targets=[...new Set([selCoin,tcoin].filter(s=>COINS[s]))];
@@ -617,20 +685,24 @@ export default function App(){
     return()=>{cancelled=true;};
   },[selCoin,tcoin]);
 
-  useEffect(()=>{
-    setCharts(buildCharts(chartRange));
+  const memoCharts=useMemo(()=>{
+    const d:Record<string,ChartPt[]>={};
+    Object.keys(COINS).forEach(s=>{
+      const q=prices[s];
+      d[s]=buildHonestChart(q?.price||0,q?.change24h||0,chartRange,priceHistoryCacheRef.current[s]||[]);
+    });
+    return d;
   },[chartRange,prices,historyRev]);
 
-  // Trade chart is synced separately to `tradeRange`
-  const[tradeCharts,setTradeCharts]=useState<Record<string,ChartPt[]>>({});
-  useEffect(()=>{
+  const tradeCharts=useMemo(()=>{
     const d:Record<string,ChartPt[]>={};
     Object.keys(COINS).forEach(s=>{
       const q=prices[s];
       d[s]=buildHonestChart(q?.price||0,q?.change24h||0,tradeRange,priceHistoryCacheRef.current[s]||[]);
     });
-    setTradeCharts(d);
+    return d;
   },[tradeRange,tcoin,prices,historyRev]);
+  void charts;
 
   useEffect(()=>{document.body.style.overflow=sbOpen?"hidden":"";return()=>{document.body.style.overflow="";};},[sbOpen]);
 
@@ -641,6 +713,32 @@ export default function App(){
   },[]);
   useEffect(()=>()=>{
     if(toastTimerRef.current!==null) window.clearTimeout(toastTimerRef.current);
+  },[]);
+
+  const clearSensitiveFormState=useCallback(()=>{
+    setEmail("");
+    setPw("");
+    setRegEmail("");
+    setRegPw("");
+    setRegPw2("");
+    setTwoFACode("");
+    setMfaEmailCode("");
+    setForgotPwEmail("");
+    setResetPwNew("");
+    setResetPwConfirm("");
+    setPwCurrent("");
+    setPwNew("");
+    setPwConfirm("");
+    setTwoFADisablePw("");
+    setTwoFADisableCode("");
+    setCardholderName("");
+    setCardNumber("");
+    setCardExpiry("");
+    setCardCvv("");
+    setBillingAddress("");
+    setBillingCity("");
+    setBillingState("");
+    setBillingZip("");
   },[]);
 
   const clearUserScopedState=useCallback(()=>{
@@ -657,6 +755,7 @@ export default function App(){
     setStrategies([]);
     setMyCopiers([]);
     setMyManaged([]);
+    setVipState(null);
     setTierInfo(null);
     setBalanceHistory([]);
     setWalletAnalytics(null);
@@ -669,7 +768,8 @@ export default function App(){
     setTradeAlerts(true);
     setInvestmentInterests([]);
     setVipInterests([]);
-  },[]);
+    clearSensitiveFormState();
+  },[clearSensitiveFormState]);
 
   useEffect(()=>{
     const endSession=(event:Event)=>{
@@ -714,11 +814,18 @@ export default function App(){
     return marketPricesRequestRef.current;
   },[]);
 
-  // Market prices are public: keep both the landing page and signed-in app live.
+  // Market prices are public: keep both the landing page and signed-in app live while tab is visible.
   useEffect(()=>{
     loadMarketPrices();
-    const interval=window.setInterval(loadMarketPrices,20000);
-    return()=>window.clearInterval(interval);
+    const interval=window.setInterval(()=>{
+      if(document.visibilityState==="visible") loadMarketPrices();
+    },20000);
+    const onVisible=()=>{if(document.visibilityState==="visible") loadMarketPrices();};
+    document.addEventListener("visibilitychange",onVisible);
+    return()=>{
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange",onVisible);
+    };
   },[loadMarketPrices]);
 
   const loadData=useCallback(()=>{
@@ -791,15 +898,31 @@ export default function App(){
     const timer=window.setInterval(()=>setHoldTick(t=>t+1),60000);
     return()=>window.clearInterval(timer);
   },[txs]);
-  // Keep account balances and transaction history current while the dashboard is open.
+  // Keep account balances and transaction history current while the workspace tab is visible.
   useEffect(()=>{
     if(!userId) return;
-    const interval=window.setInterval(()=>{loadData();},30000);
-    return()=>window.clearInterval(interval);
+    const interval=window.setInterval(()=>{
+      if(document.visibilityState==="visible") loadData();
+    },30000);
+    const onVisible=()=>{if(document.visibilityState==="visible") loadData();};
+    document.addEventListener("visibilitychange",onVisible);
+    return()=>{
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange",onVisible);
+    };
   },[userId,loadData]);
 
+  // Load notification counts on workspace mount so the topbar bell badge is accurate on every route.
   useEffect(()=>{
-    if(!userId||(page!=="notifications"&&page!=="dashboard")) return;
+    if(!userId) return;
+    Promise.allSettled([
+      api.get("/notifications/updates").then(d=>setSiteUpdates(d.updates??[])).catch(e=>console.warn("site updates:",e.message)),
+      api.get("/notifications/activity").then(d=>setActivities(d.activities??[])).catch(e=>console.warn("activity:",e.message)),
+    ]);
+  },[userId]);
+
+  useEffect(()=>{
+    if(!userId||page!=="notifications") return;
     setNotifLoading(true);
     Promise.allSettled([
       api.get("/notifications/updates").then(d=>setSiteUpdates(d.updates??[])).catch(e=>console.warn("site updates:",e.message)),
@@ -816,7 +939,7 @@ export default function App(){
       .finally(()=>setStrategyProfileLoading(false));
   },[userId,page,selectedStrategyId]);
   useEffect(()=>{
-    if(!userId||page!=="managed") return;
+    if(!userId||(page!=="managed"&&page!=="vip")) return;
     api.get("/account/vip").then((d:any)=>setVipState(d)).catch(()=>{});
   },[userId,page]);
 
@@ -1110,6 +1233,7 @@ export default function App(){
         setAppSettings(p=>({...p,currency:currencyForCountry(u.country)}));
         localStorage.setItem("wave_currency_auto","1");
       }
+      setEmail("");setPw("");
       toast2(`Welcome back, ${nm.split(" ")[0]}!`,);
     }catch(err:any){
       if(err.code==="TURNSTILE_REQUIRED"){
@@ -1211,7 +1335,7 @@ export default function App(){
       localStorage.setItem("wave_currency_auto","1");
     }
     setPending2FAToken(null);setPendingRiskOtpToken(null);setPendingMfaToken(null);setPendingMfaFactors([]);setPendingMfaPhoneRecommended(false);
-    setTwoFACode("");setMfaEmailCode("");
+    setTwoFACode("");setMfaEmailCode("");setEmail("");setPw("");
     const currentPath=(window.location.pathname||"/").toLowerCase();
     if(currentPath.startsWith("/signin")||currentPath.startsWith("/login")||currentPath.startsWith("/signup")||currentPath.startsWith("/register")){
       window.history.replaceState(null,"","/");
@@ -1394,6 +1518,8 @@ export default function App(){
       if(window.location.pathname!=="/signin") window.history.replaceState(null,"","/signin");
       setEmail(regEmail);
       setPw("");
+      setRegPw("");
+      setRegPw2("");
       toast2("Check your email to finish signup.");
     }catch(err:any){setLoginErr(err.message||"Registration failed.");setRegTurnstileToken("");setRegTurnstileResetTrigger(k=>k+1);}
     finally{setLoading(false);}
@@ -1524,18 +1650,18 @@ export default function App(){
   // the network when the user actually opens the Referrals page, and only
   // once per visit (unless they navigate away and back).
   useEffect(()=>{
-    if(page!=="referrals"||!user)return;
+    if(page!=="referrals"||!userId)return;
     setReferralLoading(true);
     api.get("/referrals/me").then(setReferralData).catch(e=>toast2(e.message||"Couldn't load referrals","⚠",false)).finally(()=>setReferralLoading(false));
-  },[page,user]);
+  },[page,userId]);
 
   const loadAutoInvestPlans=useCallback(()=>{
     api.get("/auto-invest/plans").then(d=>setAutoInvestPlans(d.plans||[])).catch(e=>console.warn("auto-invest plans:",e.message));
   },[]);
   useEffect(()=>{
-    if(page!=="stocks"||!user)return;
+    if(page!=="stocks"||!userId)return;
     loadAutoInvestPlans();
-  },[page,user,loadAutoInvestPlans]);
+  },[page,userId,loadAutoInvestPlans]);
   const doCreateAutoInvest=async()=>{
     const amt=parseFloat(autoInvestAmt);
     if(!amt||amt<25)return toast2("Minimum weekly amount is $25","⚠",false);
@@ -1994,12 +2120,6 @@ export default function App(){
 
   /* Currency symbol helper */
   const CURRENCY_SYMBOLS:Record<string,string>={USD:"$",EUR:"€",GBP:"£",BTC:"₿"};
-  const TIER_COLORS:Record<string,{icon:string;fg:string;bg:string}>={
-    bronze:{icon:"🥉",fg:"#CD7F32",bg:"rgba(205,127,50,.12)"},
-    silver:{icon:"🥈",fg:"#9CA3AF",bg:"rgba(156,163,175,.12)"},
-    gold:{icon:"🥇",fg:"#F59E0B",bg:"rgba(245,158,11,.12)"},
-    platinum:{icon:"💎",fg:"#67e8f9",bg:"rgba(103,232,249,.12)"},
-  };
   // Matches STOCK_NAMES in backend/services/stocks.js exactly - this is
   // display metadata only, the backend decides which symbols get real
   // price data. Badge colors are computed (STOCK_BADGE_PALETTE below)
@@ -2065,7 +2185,7 @@ export default function App(){
   const dayPnlPct=dayPnlBase>0?(dayPnl/dayPnlBase)*100:0;
 
   /* Derived */
-  const lcd=charts[selCoin]||[];const lp=prices[selCoin]?.price||lcd[lcd.length-1]?.v||0;
+  const lcd=memoCharts[selCoin]||[];const lp=prices[selCoin]?.price||lcd[lcd.length-1]?.v||0;
   const selectedHolding=port.holdings.find(h=>h.symbol===selCoin);const selectedMetrics=coinMetrics[selCoin];
   const tcd=tradeCharts[tcoin]||[];const tlp=prices[tcoin]?.price||tcd[tcd.length-1]?.v||0;
   const tci=prices[tcoin];
@@ -2082,15 +2202,17 @@ export default function App(){
     {id:"portfolio",icon:"portfolio" as const,label:t("portfolio"),short:"Portfolio"},
     {id:"history",icon:"history" as const,label:t("history"),short:"History"},
   ];
-  const LABELS:Record<string,string>={dashboard:t("dashboard"),trade:t("trade"),transactions:t("transactions"),portfolio:t("portfolio"),history:t("history"),settings:t("settings"),privacy:t("privacy"),notifications:"Notifications",admin:"Admin Center"};
+  const hasVipMembership=Boolean(vipState?.membership&&(vipState.membership.status==="active"||vipState.membership.status==="pending"));
+  const LABELS:Record<string,string>={dashboard:t("dashboard"),trade:t("trade"),transactions:t("transactions"),portfolio:t("portfolio"),history:t("history"),settings:t("settings"),privacy:t("privacy"),notifications:"Notifications",admin:"Admin Center",vip:"VIP Group"};
   const SERVICE_NAV=[
     {id:"invest",icon:"invest" as const,label:"Investment Plans"},
     {id:"copy",icon:"signal" as const,label:"Signal Copier"},
     {id:"managed",icon:"managed" as const,label:"Account Management"},
+    ...(hasVipMembership?[{id:"vip",icon:"vip" as const,label:"VIP Group"}]:[]),
     {id:"referrals",icon:"gift" as const,label:"Referrals"},
   ];
   const FEATURED_PLAN_PRICES:Record<string,number>={Foundation:250,Momentum:1000,Legacy:10000};
-  const pageTitle:Record<string,string>={invest:"Investment Plans",copy:"Signal Copier",strategy:"Strategy Profile",managed:"Account Management",referrals:"Referrals"};
+  const pageTitle:Record<string,string>={invest:"Investment Plans",copy:"Signal Copier",strategy:"Strategy Profile",managed:"Account Management",vip:"VIP Group",referrals:"Referrals"};
   const nav=(id:string)=>{
     if(id==="transactions") setTtype(prev=>prev==="withdraw"?"withdraw":"deposit");
     else if(id==="trade") setTtype(prev=>prev==="sell"?"sell":"buy");
@@ -2105,14 +2227,14 @@ export default function App(){
     }
   };
   useEffect(()=>{
-    if(!user) return;
+    if(!userId) return;
     const onWorkspacePop=()=>{
       const nextPage=pathToWorkspacePage(window.location.pathname);
       setPage(nextPage);
     };
     window.addEventListener("popstate",onWorkspacePop);
     return()=>window.removeEventListener("popstate",onWorkspacePop);
-  },[user]);
+  },[userId]);
   const onActivate=(event:React.KeyboardEvent<HTMLElement>,action:()=>void)=>{
     if(event.key==="Enter"||event.key===" "){event.preventDefault();action();}
   };
@@ -2128,52 +2250,8 @@ export default function App(){
     checkBalancePushStatus();
   },[userId]);
 
-  const AvatarDisplay=({size=40,fontSize=15}:{size?:number;fontSize?:number})=>(
-    <span className="avatar-frame" style={{width:size,height:size,minWidth:size,minHeight:size,fontSize}}>
-      {user?.avatarUrl
-        ?<img className="avatar-img" src={user.avatarUrl} alt=""/>
-        :user?.initials}
-    </span>
-  );
-
-  /* Profile circle + dropdown - sits beside the balance chip in both topbars */
-  const ProfileMenu=({size=34,fontSize=13}:{size?:number;fontSize?:number})=>{
-    const[profileOpen,setProfileOpen]=useState(false);
-    const profileRef=useRef<HTMLDivElement>(null);
-    useEffect(()=>{
-      const h=(e:MouseEvent)=>{ if(profileRef.current&&!profileRef.current.contains(e.target as Node)) setProfileOpen(false); };
-      document.addEventListener("mousedown",h);
-      return()=>document.removeEventListener("mousedown",h);
-    },[]);
-    return <div ref={profileRef} className="product-profile">
-      <button type="button" className="product-profile-trigger" style={{width:size+2,height:size+2}} onClick={()=>setProfileOpen(o=>!o)} title={user?.name} aria-label="Profile menu" aria-expanded={profileOpen}>
-        <AvatarDisplay size={size} fontSize={fontSize}/>
-      </button>
-      {profileOpen&&(
-        <div className="product-profile-popover" role="menu">
-          <div style={{padding:"8px 10px 10px",marginBottom:4,borderBottom:"1px solid var(--border)"}}>
-            <div style={{fontSize:13,fontWeight:600,color:"var(--ink)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.name}</div>
-            <div style={{fontSize:11.5,color:"var(--ink-2)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{user?.email}</div>
-          </div>
-          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={(e)=>{cycleTheme(e);}}>
-            <span className="sicon"><WorkspaceThemeIcon size={16} aria-hidden="true"/></span><span>Theme: {appSettings.theme}</span>
-          </button>
-          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{nav("settings");setProfileOpen(false);}}>
-            <span className="sicon"><AppIcon name="settings" size={16}/></span><span>Profile &amp; Settings</span>
-          </button>
-          <button type="button" role="menuitem" className="sitem" style={{width:"100%"}} onClick={()=>{nav("notifications");setProfileOpen(false);}}>
-            <span className="sicon"><AppIcon name="notifications" size={16}/></span><span>Notifications</span>
-          </button>
-          <button type="button" role="menuitem" className="sitem" style={{width:"100%",color:"var(--error-ink)"}} onClick={()=>{setProfileOpen(false);doLogout();}}>
-            <span className="sicon"><ProductIcon name="logout" size={16}/></span><span>Log Out</span>
-          </button>
-        </div>
-      )}
-    </div>;
-  };
-
   /* ═══════════ LOGIN & RENDER TREE ═══════════ */
-  const cycleTheme = (e?: React.MouseEvent<HTMLElement>) => {
+  const cycleTheme = useCallback((e?: React.MouseEvent<HTMLElement>) => {
     const order: ("Light" | "Dark" | "System")[] = ["Light", "Dark", "System"];
     const next = order[(order.indexOf(appSettings.theme as any) + 1) % order.length];
     const apply = () => {
@@ -2202,8 +2280,7 @@ export default function App(){
     } catch {
       apply();
     }
-  };
-  const WorkspaceThemeIcon = appSettings.theme === "Light" ? ObservatoryIcons.Sun : appSettings.theme === "Dark" ? ObservatoryIcons.Moon : ObservatoryIcons.Monitor;
+  },[appSettings.theme,toast2]);
 
   if(authChecking||(accountLoading&&!user)) return(
     <div className="app app-loading" role="status" aria-live="polite">
@@ -2381,7 +2458,7 @@ export default function App(){
         <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:20}}>
           <button type="button" onClick={()=>avatarInput.current?.click()} aria-label="Change profile avatar" className="avatar-frame" style={{width:76,height:76,minWidth:76,minHeight:76,border:"2px solid var(--border-strong)",fontSize:22}}>
             {avatarPreview||user?.avatarUrl
-              ?<img className="avatar-img" src={avatarPreview||user?.avatarUrl} alt="Profile avatar"/>
+              ?<img className="avatar-img" src={avatarPreview||user?.avatarUrl} width={76} height={76} alt="Profile avatar"/>
               :user?.initials}
           </button>
           <div style={{display:"flex",flexDirection:"column",gap:6,alignItems:"flex-start"}}>
@@ -2476,7 +2553,7 @@ export default function App(){
       <Modal open={twoFASetupOpen} onClose={()=>{setTwoFASetupOpen(false);if(twoFAStage==="backupCodes")setTwoFAStage("qr");}} title={twoFAStage==="qr"?"Set Up Two-Factor Auth":"Save Your Backup Codes"}>
         {twoFAStage==="qr"?<>
           <p className="text-secondary" style={{fontSize:13.5,marginBottom:16,lineHeight:1.6}}>Scan this QR code with your authenticator app, then enter the 6-digit code it shows.</p>
-          {twoFAQr?<div style={{display:"flex",justifyContent:"center",marginBottom:16}}><img src={twoFAQr} alt="2FA QR code" style={{width:180,height:180,borderRadius:"var(--radius-md)",border:"1px solid var(--border)",background:"#fff",padding:8}}/></div>
+          {twoFAQr?<div style={{display:"flex",justifyContent:"center",marginBottom:16}}><img src={twoFAQr} width={180} height={180} alt="2FA QR code" style={{width:180,height:180,borderRadius:"var(--radius-md)",border:"1px solid var(--border)",background:"#fff",padding:8}}/></div>
             :<div className="text-secondary" style={{textAlign:"center",padding:20,fontSize:13}}>Generating QR code…</div>}
           {twoFASecret&&<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,fontSize:12,color:"var(--ink-2)",textAlign:"center",marginBottom:16,flexWrap:"wrap"}}>
             <span>Can't scan? Enter manually: <b className="mono" style={{color:"var(--ink)",wordBreak:"break-all"}}>{twoFASecret}</b></span>
@@ -2571,25 +2648,34 @@ export default function App(){
         </div>
         <div className="sidebar-nav-scroll">
           <div className="ssec">Main</div>
-          {NAV.map(n=>(
-            <button type="button" key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
-              <span className="sicon"><AppIcon name={n.icon} size={17}/></span><span className="slabel">{n.label}</span>
-            </button>
-          ))}
+          {NAV.map(n=>{
+            const isActive=page===n.id||(n.id==="dashboard"&&page==="coin");
+            return (
+              <button type="button" key={n.id} className={`sitem ${isActive?"active":""}`} onClick={()=>nav(n.id)} aria-current={isActive?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
+                <span className="sicon"><AppIcon name={n.icon} size={17}/></span><span className="slabel">{n.label}</span>
+              </button>
+            );
+          })}
           <div className="ssec">Wealth Services</div>
-          {SERVICE_NAV.map(n=>(
-            <button type="button" key={n.id} className={`sitem ${page===n.id?"active":""}`} onClick={()=>nav(n.id)} aria-current={page===n.id?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
-              <span className="sicon"><AppIcon name={n.icon} size={17}/></span><span className="slabel">{n.label}</span>
-            </button>
-          ))}
+          {SERVICE_NAV.map(n=>{
+            const isActive=page===n.id||(n.id==="copy"&&page==="strategy");
+            return (
+              <button type="button" key={n.id} className={`sitem ${isActive?"active":""}`} onClick={()=>nav(n.id)} aria-current={isActive?"page":undefined} aria-label={n.label} title={sbCollapsed?n.label:undefined}>
+                <span className="sicon"><AppIcon name={n.icon} size={17}/></span>
+                <span className="slabel">{n.label}</span>
+                {n.id==="vip"&&vipState?.membership?.status==="active"&&<span className="sitem-vip-dot" aria-label="VIP Active"/>}
+                {n.id==="vip"&&vipState?.membership?.status==="pending"&&<span className="sitem-vip-pending">Pending</span>}
+              </button>
+            );
+          })}
           {isAdmin&&<>
             <div className="ssec">Admin</div>
             <button type="button" className={`sitem ${page==="admin"?"active":""}`} onClick={()=>nav("admin")} aria-current={page==="admin"?"page":undefined} aria-label="Admin Center" title={sbCollapsed?"Admin Center":undefined}>
-              <span className="sicon"><AppIcon name="plus" size={17}/></span><span className="slabel">Admin Center</span>
+              <span className="sicon"><AppIcon name="shield" size={17}/></span><span className="slabel">Admin Center</span>
             </button>
           </>}
           <div className="ssec">Account</div>
-          <button type="button" className={`sitem ${page==="settings"?"active":""}`} onClick={()=>nav("settings")} aria-current={page==="settings"?"page":undefined} aria-label="Settings" title={sbCollapsed?"Settings":undefined}>
+          <button type="button" className={`sitem ${page==="settings"||page==="privacy"?"active":""}`} onClick={()=>nav("settings")} aria-current={page==="settings"||page==="privacy"?"page":undefined} aria-label="Settings" title={sbCollapsed?"Settings":undefined}>
             <span className="sicon"><AppIcon name="settings" size={17}/></span><span className="slabel">Settings</span>
           </button>
           <button type="button" className={`sitem ${page==="notifications"?"active":""}`} onClick={()=>nav("notifications")} aria-current={page==="notifications"?"page":undefined} style={{position:"relative"}} aria-label="Notifications" title={sbCollapsed?"Notifications":undefined}>
@@ -2603,7 +2689,7 @@ export default function App(){
         <div className="sbot">
           <div className="suser">
             <button type="button" className="suser-trigger" onClick={()=>nav("settings")} aria-label="Open profile settings" title={sbCollapsed?user.name:undefined}>
-              <AvatarDisplay size={32} fontSize={12}/>
+              <AvatarDisplay avatarUrl={user.avatarUrl} initials={user.initials} size={32} fontSize={12}/>
               <div className="slabel" style={{flex:1,minWidth:0}}><div className="suname">{user.name}</div><div className="suemail">{user.email}</div></div>
             </button>
             {(!sbCollapsed || mob) && (
@@ -2637,7 +2723,7 @@ export default function App(){
             <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={stealthMode?"Balances hidden":`Total balance: ${rawCur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${rawCur(port.totalValue)}. Add funds.`}>
               <strong>{compactCur(port.totalValue)}</strong>
             </button>
-            <ProfileMenu size={30} fontSize={12}/>
+            <ProfileMenu user={user} theme={appSettings.theme} onCycleTheme={cycleTheme} onNavigate={nav} onLogout={doLogout} size={30} fontSize={12}/>
           </div>
         </header>
 
@@ -2688,7 +2774,7 @@ export default function App(){
             <button type="button" className="tchip balance-chip dashboard-total-balance" onClick={goToDeposit} title="Add funds or view your cash balance">
               <span className="text-secondary">Total balance</span><strong>{cur(port.totalValue)}</strong>
             </button>
-            <ProfileMenu/>
+            <ProfileMenu user={user} theme={appSettings.theme} onCycleTheme={cycleTheme} onNavigate={nav} onLogout={doLogout}/>
           </div>
         </header>
 
@@ -2757,7 +2843,7 @@ export default function App(){
           prices={prices}
           priceDirection={priceDir}
           chartRange={chartRange}
-          charts={charts}
+          charts={memoCharts}
           selectedChart={lcd}
           watchlist={watchlist}
           showWatchlist={showWatchlist}
@@ -3531,7 +3617,7 @@ export default function App(){
                                   </button>
                                 </div>
                                 <div className="crypto-qr-wrap">
-                                  {c.qrDataUrl&&<img src={c.qrDataUrl} alt={`${c.symbol} deposit QR`} className="crypto-qr-img"/>}
+                                  {c.qrDataUrl&&<img src={c.qrDataUrl} width={112} height={112} loading="lazy" decoding="async" alt={`${c.symbol} deposit QR`} className="crypto-qr-img"/>}
                                   <div className="crypto-qr-meta">
                                     <div className="kpi-label">{c.name} ({c.network})</div>
                                     <div className="crypto-address-row">
@@ -3734,7 +3820,7 @@ export default function App(){
                 </div>
                 <div className="kpi-label" style={{marginBottom:6}}>Account</div>
                 <div style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0 14px"}}>
-                  <AvatarDisplay size={36} fontSize={13}/>
+                  <AvatarDisplay avatarUrl={user.avatarUrl} initials={user.initials} size={36} fontSize={13}/>
                   <div><div style={{fontWeight:600,color:"var(--ink)"}}>{user?.name}</div><div className="text-secondary" style={{fontSize:12}}>{user?.email}</div></div>
                 </div>
                 {[["Request ID",`#${depositReceipt.requestId}`],["Submitted",new Date(depositReceipt.timestamp).toLocaleString()],["Amount",cur(depositReceipt.amount)]].map(([k,v])=>(
@@ -4022,7 +4108,7 @@ export default function App(){
                               style={{display:"flex",alignItems:"center",gap:10,minInlineSize:0,background:"transparent",border:0,padding:0,textAlign:"start",cursor:"pointer"}}
                             >
                               <div className="strategy-avatar-chip" aria-hidden="true">
-                                {s.avatarUrl?<img src={s.avatarUrl} alt=""/>:initials}
+                                {s.avatarUrl?<img src={s.avatarUrl} width={40} height={40} loading="lazy" decoding="async" alt=""/>:initials}
                               </div>
                               <div style={{minInlineSize:0}}>
                                 <b style={{color:"var(--ink)",fontSize:15,display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{s.name}</b>
@@ -4435,6 +4521,12 @@ export default function App(){
               <div className="surface-panel">
                 <div className="panel-header" style={{flexWrap:"wrap",gap:8}}>
                   <h2 className="panel-title">VIP &amp; Inner Circle</h2>
+                  {hasVipMembership&&(
+                    <button type="button" className="btn btn-primary btn-sm" onClick={()=>nav("vip")}>
+                      <ObservatoryIcons.Sparkles size={13} aria-hidden="true"/>
+                      <span>Open VIP Group</span>
+                    </button>
+                  )}
                   {vipState?.membership?.status==="active"&&(
                     <span className="status-pill status-pill-ok">
                       Active: VIP {vipState.membership.tier==="lifetime"?"Lifetime":"Monthly"} ({vipState.withdrawalFeePct}% withdrawal fee)
@@ -4520,6 +4612,121 @@ export default function App(){
           </div>
         )}
 
+        {page==="vip"&&(
+          <div className="workspace-content-frame product-services-page">
+            <div className="surface-panel vip-hero-card">
+              <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:16}}>
+                <div style={{display:"flex",flexDirection:"column",gap:6,minInlineSize:0}}>
+                  <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8}}>
+                    <span className="meta-tag">
+                      <ObservatoryIcons.Sparkles size={12} aria-hidden="true"/>
+                      <span>VIP Group</span>
+                    </span>
+                    {vipState?.membership?.status==="active"?(
+                      <span className="status-pill status-pill-ok">
+                        VIP {vipState.membership.tier==="lifetime"?"Lifetime":"Monthly"} Active
+                      </span>
+                    ):vipState?.membership?.status==="pending"?(
+                      <span className="status-pill status-pill-warn">Pending Approval</span>
+                    ):(
+                      <span className="status-pill status-pill-info">Not Enrolled</span>
+                    )}
+                  </div>
+                  <h2 style={{fontFamily:"var(--font-display)",fontSize:"clamp(1.35rem, 1.1rem + 0.8vw, 1.85rem)",fontWeight:700,color:"var(--ink)",margin:0}}>
+                    {vipState?.membership?.status==="active"
+                      ?"Private Weekly Briefings & Member Perks"
+                      :vipState?.membership?.status==="pending"
+                        ?"Your VIP Application Is Under Review"
+                        :"Join Wave VIP Group"}
+                  </h2>
+                  <p className="text-secondary" style={{fontSize:13.5,lineHeight:1.55,maxInlineSize:"64ch",margin:0}}>
+                    {vipState?.membership?.status==="active"
+                      ?`Your ${vipState.membership.tier==="lifetime"?"Lifetime":"Monthly"} membership gives you weekly briefings on active crypto coins, U.S. equities, and top signal copiers, delivered here and to your email.`
+                      :vipState?.membership?.status==="pending"
+                        ?"Once an admin approves your payment, your weekly briefings feed and reduced withdrawal fee unlock automatically right here."
+                        :"Request VIP Monthly or VIP Lifetime from Account Management to unlock weekly briefings and reduced withdrawal fees."}
+                  </p>
+                </div>
+                <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={()=>{
+                      api.get("/account/vip").then((d:any)=>{setVipState(d);toast2("VIP briefings refreshed");}).catch(()=>toast2("Could not refresh VIP status","⚠",false));
+                    }}
+                  >
+                    <ObservatoryIcons.RefreshCw size={13} aria-hidden="true"/>
+                    <span>Refresh</span>
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={()=>nav("copy")}>
+                    <span>Signal Copier</span>
+                  </button>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={()=>nav("managed")}>
+                    <span>Account Management</span>
+                  </button>
+                </div>
+              </div>
+
+              {vipState?.membership?.status==="active"&&(
+                <div className="vip-perk-strip">
+                  <div className="kpi-cell">
+                    <span className="kpi-label">Membership Tier</span>
+                    <span className="kpi-value" style={{fontSize:"1.2rem"}}>
+                      {vipState.membership.tier==="lifetime"?"Lifetime":"Monthly"}
+                    </span>
+                  </div>
+                  <div className="kpi-cell">
+                    <span className="kpi-label">Your Withdrawal Fee</span>
+                    <span className="kpi-value mono positive" style={{fontSize:"1.2rem"}}>
+                      {vipState.withdrawalFeePct}%
+                    </span>
+                    <span className="kpi-sub">Standard rate: {vipState.standardWithdrawalFeePct}%</span>
+                  </div>
+                  <div className="kpi-cell">
+                    <span className="kpi-label">Briefings Received</span>
+                    <span className="kpi-value mono" style={{fontSize:"1.2rem"}}>
+                      {vipState.digests?.length||0}
+                    </span>
+                  </div>
+                  <div className="kpi-cell">
+                    <span className="kpi-label">Member Since</span>
+                    <span className="kpi-value mono" style={{fontSize:"1.05rem"}}>
+                      {vipState.membership.approved_at?new Date(vipState.membership.approved_at).toLocaleDateString():"Active"}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {vipState?.membership?.status==="active"&&(
+              <div className="surface-panel">
+                <div className="panel-header">
+                  <h2 className="panel-title">VIP Weekly Market Briefings</h2>
+                  <span className="meta-tag">{vipState.digests?.length||0} Briefings</span>
+                </div>
+                {!vipState.digests?.length?(
+                  <EmptyState compact title="No briefings posted yet" description="Weekly briefings covering trending crypto coins, U.S. stocks, and active signal copiers appear here and in your email."/>
+                ):(
+                  <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                    {vipState.digests.map(d=>(
+                      <article key={d.id} className="vip-digest-item">
+                        <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",gap:8,alignItems:"center"}}>
+                          <b style={{color:"var(--ink)"}}>{d.subject}</b>
+                          <div style={{display:"flex",gap:6,alignItems:"center"}}>
+                            <span className="status-pill status-pill-ok">{d.tier_scope==="lifetime"?"Lifetime":"All VIP"}</span>
+                            <span className="text-secondary mono" style={{fontSize:11.5}}>{new Date(d.created_at).toLocaleDateString()}</span>
+                          </div>
+                        </div>
+                        <p className="text-secondary" style={{fontSize:13,lineHeight:1.55,whiteSpace:"pre-line",margin:0}}>{d.summary}</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {page==="strategy"&&(
           <StrategyProfileView
             strategy={selectedStrategyProfile}
@@ -4550,7 +4757,7 @@ export default function App(){
             <div className="surface-panel">
               <div className="settings-profile-head">
                 <button type="button" onClick={()=>{setEditName(user.name);setAvatarPreview(null);setEditOpen(true);}} aria-label="Edit profile avatar" style={{padding:0,borderRadius:"50%",border:"2px solid var(--border-strong)",lineHeight:0,flexShrink:0}}>
-                  <AvatarDisplay size={68} fontSize={24}/>
+                  <AvatarDisplay avatarUrl={user.avatarUrl} initials={user.initials} size={68} fontSize={24}/>
                 </button>
                 <div style={{flex:1}}>
                   <div style={{fontFamily:"var(--font-display)",fontWeight:700,fontSize:21,color:"var(--ink)"}}>{user.name}</div>
@@ -4790,7 +4997,7 @@ export default function App(){
               <span className="bni-icon"><AppIcon name={n.icon} size={19}/></span><span>{n.short}</span>
             </button>
           ))}
-          <button type="button" className="bnav-fab" onClick={()=>nav("trade")} aria-label="Quick trade">
+          <button type="button" className={`bnav-fab ${page==="trade"?"active":""}`} onClick={()=>nav("trade")} aria-label="Quick trade" aria-current={page==="trade"?"page":undefined}>
             <ObservatoryIcons.Plus size={20} aria-hidden="true"/>
           </button>
           <button type="button" className={`bni ${page==="transactions"?"active":""}`} onClick={()=>nav("transactions")} aria-current={page==="transactions"?"page":undefined}>

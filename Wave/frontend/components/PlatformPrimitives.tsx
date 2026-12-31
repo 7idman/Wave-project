@@ -149,7 +149,9 @@ export type AppIconName =
   | "notifications"
   | "plus"
   | "transactions"
-  | "stocks";
+  | "stocks"
+  | "vip"
+  | "shield";
 
 export const AppIcon = ({ name, size = 18 }: { name: AppIconName; size?: number }) => {
   const p = { size, strokeWidth: 1.75, "aria-hidden": true as const };
@@ -180,6 +182,10 @@ export const AppIcon = ({ name, size = 18 }: { name: AppIconName; size?: number 
       return <ObservatoryIcons.CreditCard {...p} />;
     case "stocks":
       return <ObservatoryIcons.BarChart3 {...p} />;
+    case "vip":
+      return <ObservatoryIcons.Sparkles {...p} />;
+    case "shield":
+      return <ObservatoryIcons.Shield {...p} />;
   }
 };
 
@@ -297,9 +303,9 @@ export const Modal = ({
   return (
     <dialog ref={ref} className="wave-dialog" aria-labelledby={titleId}>
       <div className="wave-dialog-head">
-        <h1 id={titleId} className="wave-dialog-title">
+        <h2 id={titleId} className="wave-dialog-title">
           {title}
-        </h1>
+        </h2>
         <button
           type="button"
           className="wave-dialog-close"

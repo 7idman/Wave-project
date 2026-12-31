@@ -13,12 +13,14 @@ const { dollarsFromCents } = require("../utils/money");
 
 router.get("/tier", async (req, res) => {
   try {
-    const tier = await getUserTier(req.user.id);
-    const lockedBonus = await getLockedBonusTotal(req.user.id);
-    const bonusGrants = await queryAll(
-      "SELECT amount_cents, unlock_at FROM bonus_grants WHERE user_id = ? AND unlock_at > datetime('now') ORDER BY unlock_at ASC",
-      [req.user.id]
-    );
+    const [tier, lockedBonus, bonusGrants] = await Promise.all([
+      getUserTier(req.user.id),
+      getLockedBonusTotal(req.user.id),
+      queryAll(
+        "SELECT amount_cents, unlock_at FROM bonus_grants WHERE user_id = ? AND unlock_at > datetime('now') ORDER BY unlock_at ASC",
+        [req.user.id]
+      ),
+    ]);
     res.json({ ...tier, lockedBonus, bonusGrants: bonusGrants.map(grant => ({ amount: dollarsFromCents(grant.amount_cents), unlock_at: grant.unlock_at })) });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -35,14 +37,16 @@ router.get("/tier", async (req, res) => {
 router.get("/balance-history", async (req, res) => {
   try {
     const userId = req.user.id;
-    const txs = await queryAll(
-      "SELECT type, total_cents, created_at FROM transactions WHERE user_id = ? AND status = 'completed' ORDER BY created_at ASC",
-      [userId]
-    );
-    const bonuses = await queryAll(
-      "SELECT amount_cents, created_at FROM bonus_grants WHERE user_id = ? ORDER BY created_at ASC",
-      [userId]
-    );
+    const [txs, bonuses] = await Promise.all([
+      queryAll(
+        "SELECT type, total_cents, created_at FROM transactions WHERE user_id = ? AND status = 'completed' ORDER BY created_at ASC",
+        [userId]
+      ),
+      queryAll(
+        "SELECT amount_cents, created_at FROM bonus_grants WHERE user_id = ? ORDER BY created_at ASC",
+        [userId]
+      ),
+    ]);
     const events = [
       ...txs.map(t => ({
         at: t.created_at,
@@ -68,36 +72,33 @@ router.get("/balance-history", async (req, res) => {
 router.get("/wallet-analytics", async (req, res) => {
   try {
     const userId = req.user.id;
-    const deposits = await queryOne(
-      "SELECT COUNT(*) AS count, COALESCE(SUM(total_cents),0) AS total, COALESCE(MAX(total_cents),0) AS largest, COALESCE(AVG(total_cents),0) AS avg FROM transactions WHERE user_id = ? AND type = 'deposit' AND status = 'completed'",
-      [userId]
-    );
-    const withdrawals = await queryOne(
-      "SELECT COUNT(*) AS count, COALESCE(SUM(total_cents),0) AS total FROM transactions WHERE user_id = ? AND type = 'withdraw' AND status = 'completed'",
-      [userId]
-    );
-    const failedWithdrawals = await queryOne(
-      "SELECT COUNT(*) AS count FROM transactions WHERE user_id = ? AND type = 'withdraw' AND status = 'failed'",
-      [userId]
-    );
-    const bonusTotal = await queryOne(
-      "SELECT COALESCE(SUM(amount_cents),0) AS total FROM bonus_grants WHERE user_id = ?",
-      [userId]
-    );
-    const referralBonusTotal = await queryOne(
-      "SELECT COALESCE(SUM(amount_cents),0) AS total FROM referral_bonus_grants WHERE user_id = ?",
-      [userId]
-    );
+    const [txAgg, bonusTotal, referralBonusTotal] = await Promise.all([
+      queryOne(
+        `SELECT
+           COALESCE(SUM(CASE WHEN type = 'deposit' AND status = 'completed' THEN 1 ELSE 0 END), 0) AS deposit_count,
+           COALESCE(SUM(CASE WHEN type = 'deposit' AND status = 'completed' THEN total_cents ELSE 0 END), 0) AS deposit_total,
+           COALESCE(MAX(CASE WHEN type = 'deposit' AND status = 'completed' THEN total_cents ELSE NULL END), 0) AS deposit_largest,
+           COALESCE(AVG(CASE WHEN type = 'deposit' AND status = 'completed' THEN total_cents ELSE NULL END), 0) AS deposit_avg,
+           COALESCE(SUM(CASE WHEN type = 'withdraw' AND status = 'completed' THEN 1 ELSE 0 END), 0) AS withdraw_count,
+           COALESCE(SUM(CASE WHEN type = 'withdraw' AND status = 'completed' THEN total_cents ELSE 0 END), 0) AS withdraw_total,
+           COALESCE(SUM(CASE WHEN type = 'withdraw' AND status = 'failed' THEN 1 ELSE 0 END), 0) AS failed_withdraw_count
+         FROM transactions
+         WHERE user_id = ? AND type IN ('deposit', 'withdraw') AND status IN ('completed', 'failed')`,
+        [userId]
+      ),
+      queryOne("SELECT COALESCE(SUM(amount_cents),0) AS total FROM bonus_grants WHERE user_id = ?", [userId]),
+      queryOne("SELECT COALESCE(SUM(amount_cents),0) AS total FROM referral_bonus_grants WHERE user_id = ?", [userId]),
+    ]);
     res.json({
-      totalDeposited: dollarsFromCents(Number(deposits.total)),
-      depositCount: deposits.count,
-      largestDeposit: dollarsFromCents(Number(deposits.largest)),
-      averageDeposit: dollarsFromCents(Math.round(Number(deposits.avg))),
-      totalWithdrawn: dollarsFromCents(Number(withdrawals.total)),
-      withdrawalCount: withdrawals.count,
-      failedWithdrawalAttempts: failedWithdrawals.count,
+      totalDeposited: dollarsFromCents(Number(txAgg.deposit_total)),
+      depositCount: Number(txAgg.deposit_count),
+      largestDeposit: dollarsFromCents(Number(txAgg.deposit_largest)),
+      averageDeposit: dollarsFromCents(Math.round(Number(txAgg.deposit_avg))),
+      totalWithdrawn: dollarsFromCents(Number(txAgg.withdraw_total)),
+      withdrawalCount: Number(txAgg.withdraw_count),
+      failedWithdrawalAttempts: Number(txAgg.failed_withdraw_count),
       totalBonusEarned: dollarsFromCents(Number(bonusTotal.total) + Number(referralBonusTotal.total)),
-      netFlow: dollarsFromCents(Number(deposits.total) - Number(withdrawals.total)),
+      netFlow: dollarsFromCents(Number(txAgg.deposit_total) - Number(txAgg.withdraw_total)),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

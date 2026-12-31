@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -13,48 +13,6 @@ import type { ChartPt } from "../types/platform";
 import { CT } from "./PlatformPrimitives";
 
 type WalletHistoryRange = "7D" | "30D" | "ALL";
-
-export function AnimatedStat({ value, format }: { value: number; format: (n: number) => string }) {
-  const [display, setDisplay] = useState(value);
-  const prevRef = useRef(value);
-  const frameRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    const startVal = prevRef.current;
-    prevRef.current = value;
-    if (Math.abs(startVal - value) < 1e-9) {
-      setDisplay(value);
-      return;
-    }
-
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) {
-      setDisplay(value);
-      return;
-    }
-
-    const duration = 320;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const progress = Math.min(1, (now - t0) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(startVal + (value - startVal) * eased);
-      if (progress < 1) {
-        frameRef.current = requestAnimationFrame(tick);
-      } else {
-        setDisplay(value);
-      }
-    };
-    frameRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-    };
-  }, [value]);
-
-  return <span className="tabular-nums">{format(display)}</span>;
-}
 
 export function WalletBalanceHistoryChart({ points, mobile }: { points: BalancePoint[]; mobile: boolean }) {
   const [range, setRange] = useState<WalletHistoryRange>("ALL");

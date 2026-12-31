@@ -7,7 +7,7 @@
 
 const router = require("express").Router();
 const { queryAll } = require("../db");
-const { valuePortfolio } = require("../services/portfolioValuation");
+const { valuePortfolios } = require("../services/portfolioValuation");
 
 router.get("/my", async (req, res) => {
   try {
@@ -16,10 +16,11 @@ router.get("/my", async (req, res) => {
       "SELECT id, created_at FROM portfolios WHERE user_id = ? AND type = 'managed' ORDER BY created_at DESC",
       [userId]
     );
+    if (!rows.length) return res.json({ portfolios: [] });
 
-    const portfolios = [];
-    for (const row of rows) {
-      const value = await valuePortfolio(row.id);
+    const valuesByPortfolio = await valuePortfolios(rows.map(r => r.id));
+    const portfolios = rows.map(row => {
+      const value = valuesByPortfolio.get(Number(row.id)) || { cashBalance: 0, holdingsValue: 0, totalValue: 0, holdings: [] };
       const totalValue = value.totalValue;
       const allocation = value.holdings.map(h => ({
         symbol: h.symbol,
@@ -36,15 +37,15 @@ router.get("/my", async (req, res) => {
       // Largest allocation first — most useful reading order for a snapshot view.
       allocation.sort((a, b) => b.value - a.value);
 
-      portfolios.push({
+      return {
         portfolioId: row.id,
         createdAt: row.created_at,
         cashBalance: value.cashBalance,
         holdingsValue: value.holdingsValue,
         totalValue,
         allocation,
-      });
-    }
+      };
+    });
 
     res.json({ portfolios });
   } catch (err) {

@@ -456,3 +456,149 @@ test("4. GET /api/strategies/:id returns full profile + default avatar backfill 
   assert.equal((await api("/api/strategies/notanid", userMonthlyToken)).status, 400);
   assert.equal((await api("/api/strategies/999999", userMonthlyToken)).status, 404);
 });
+
+test("5. session deduplication: repeated logins yield 1 row, distinct devices stay separate, DELETE ends target device only", async () => {
+  const bcrypt = require("bcryptjs");
+  const passHash = await bcrypt.hash("Passw0rd!123", 4);
+
+  const u1 = await db.execute(
+    "INSERT INTO users (email,password_hash,name,email_verified,role,cash_balance,cash_balance_cents) VALUES ('dedup1@wave.test',?,'Dedup One',1,'user',1000,100000)",
+    [passHash]
+  );
+  const u1Id = Number(u1.lastInsertRowid);
+
+  const u2 = await db.execute(
+    "INSERT INTO users (email,password_hash,name,email_verified,role,cash_balance,cash_balance_cents) VALUES ('dedup2@wave.test',?,'Dedup Two',1,'user',1000,100000)",
+    [passHash]
+  );
+  const u2Id = Number(u2.lastInsertRowid);
+
+  const winChromeUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
+  const iphoneSafariUa = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+  const devACookie = `wave_device_id=${"a".repeat(48)}`;
+  const devBCookie = `wave_device_id=${"b".repeat(48)}`;
+
+  // 1a) Login 3 times with SAME wave_device_id cookie -> only 1 active row
+  let lastA = null;
+  for (let i = 0; i < 3; i += 1) {
+    const res = await api("/api/auth/login", null, {
+      method: "POST",
+      headers: { "user-agent": winChromeUa, cookie: devACookie },
+      body: JSON.stringify({ email: "dedup1@wave.test", password: "Passw0rd!123" }),
+    });
+    assert.equal(res.status, 200);
+    lastA = await res.json();
+  }
+  const activeA1 = await db.queryAll("SELECT id, device, logout_at FROM sessions WHERE user_id = ? AND logout_at IS NULL", [u1Id]);
+  assert.equal(activeA1.length, 1, "3 logins with same device cookie must keep only 1 active session row");
+  const listA1 = await (await api("/api/auth/sessions", lastA.accessToken)).json();
+  assert.equal(listA1.sessions.length, 1);
+  assert.equal(listA1.sessions[0].current, true);
+  assert.equal(listA1.sessions[0].device, "Chrome on Windows");
+  assert.ok(listA1.sessions[0].loginAt);
+  assert.equal(listA1.sessions[0].login_at, listA1.sessions[0].loginAt);
+  assert.equal(listA1.sessions[0].ip, "127.0.0.1");
+  const refreshCountA1 = await db.queryOne("SELECT COUNT(*) AS c FROM refresh_tokens WHERE user_id = ?", [u1Id]);
+  assert.equal(Number(refreshCountA1.c), 1, "superseded refresh tokens must be deleted");
+
+  // 2a) Second distinct device (different cookie + UA) -> 2 active rows
+  const resB = await api("/api/auth/login", null, {
+    method: "POST",
+    headers: { "user-agent": iphoneSafariUa, cookie: devBCookie },
+    body: JSON.stringify({ email: "dedup1@wave.test", password: "Passw0rd!123" }),
+  });
+  assert.equal(resB.status, 200);
+  const dataB = await resB.json();
+  const listBoth = await (await api("/api/auth/sessions", dataB.accessToken)).json();
+  assert.equal(listBoth.sessions.length, 2, "distinct second device must stay visible alongside first");
+  const firstRow = listBoth.sessions.find((s) => s.device === "Chrome on Windows");
+  const secondRow = listBoth.sessions.find((s) => s.device === "Safari on iPhone");
+  assert.ok(firstRow && secondRow);
+  assert.equal(secondRow.current, true);
+
+  // 3a) Legacy duplicate active row for device A + DELETE /sessions/:id ends ALL rows for device A without touching device B
+  await db.execute(
+    "INSERT INTO sessions (user_id, device, ip, device_id) VALUES (?, 'Chrome on Windows', '127.0.0.1', ?)",
+    [u1Id, "a".repeat(48)]
+  );
+  const delA = await api(`/api/auth/sessions/${firstRow.id}`, dataB.accessToken, { method: "DELETE" });
+  assert.equal(delA.status, 200);
+  const listAfterDel = await (await api("/api/auth/sessions", dataB.accessToken)).json();
+  assert.equal(listAfterDel.sessions.length, 1);
+  assert.equal(listAfterDel.sessions[0].id, secondRow.id);
+  assert.equal(listAfterDel.sessions[0].current, true);
+  assert.equal((await api("/api/auth/me", lastA.accessToken)).status, 401);
+  assert.equal((await api("/api/auth/me", dataB.accessToken)).status, 200);
+
+  // 1b) Login 3 times WITHOUT cookie/deviceId but same User-Agent + IP -> only 1 active row
+  let lastNoCookie = null;
+  for (let i = 0; i < 3; i += 1) {
+    const res = await api("/api/auth/login", null, {
+      method: "POST",
+      headers: { "user-agent": winChromeUa },
+      body: JSON.stringify({ email: "dedup2@wave.test", password: "Passw0rd!123" }),
+    });
+    assert.equal(res.status, 200);
+    lastNoCookie = await res.json();
+  }
+  const activeU2 = await db.queryAll("SELECT id FROM sessions WHERE user_id = ? AND logout_at IS NULL", [u2Id]);
+  assert.equal(activeU2.length, 1, "3 cookie-less logins from same UA+IP must supersede prior active rows");
+  const listU2 = await (await api("/api/auth/sessions", lastNoCookie.accessToken)).json();
+  assert.equal(listU2.sessions.length, 1);
+  assert.equal(listU2.sessions[0].current, true);
+
+  // 2b) Second distinct device without cookie (Safari/iPhone) -> 2 active rows
+  const resU2B = await api("/api/auth/login", null, {
+    method: "POST",
+    headers: { "user-agent": iphoneSafariUa },
+    body: JSON.stringify({ email: "dedup2@wave.test", password: "Passw0rd!123" }),
+  });
+  assert.equal(resU2B.status, 200);
+  const dataU2B = await resU2B.json();
+  const listU2Both = await (await api("/api/auth/sessions", dataU2B.accessToken)).json();
+  assert.equal(listU2Both.sessions.length, 2, "distinct UA without cookie must remain separate");
+
+  // Smoke-check read-time dedup when legacy duplicate rows already exist in DB
+  await db.execute(
+    "INSERT INTO sessions (user_id, device, ip, device_id, login_at) VALUES (?, 'Chrome on Windows', '127.0.0.1', ?, '2026-01-01 00:00:00')",
+    [u2Id, "c".repeat(48)]
+  );
+  await db.execute(
+    "INSERT INTO sessions (user_id, device, ip, device_id, login_at) VALUES (?, 'Chrome on Windows', '127.0.0.1', ?, '2026-01-02 00:00:00')",
+    [u2Id, "c".repeat(48)]
+  );
+  const dedupRead = await (await api("/api/auth/sessions", dataU2B.accessToken)).json();
+  const cRows = dedupRead.sessions.filter((s) => s.device === "Chrome on Windows" && s.sessionCount === 2);
+  assert.equal(cRows.length, 1, "read-time dedup must collapse duplicate active rows sharing device_id");
+});
+
+test("6. batched valuation & parallelized endpoints preserve response contracts", async () => {
+  await db.execute(
+    "INSERT INTO portfolios (user_id, type, cash_balance, cash_balance_cents) VALUES (?, 'managed', 500, 50000)",
+    [userMonthlyId]
+  );
+  const [adminStrats, adminManaged, adminSummary, myStrats, myManaged, tier, analytics, history, portfolio] = await Promise.all([
+    api("/api/admin/strategies", ownerToken),
+    api("/api/admin/managed", ownerToken),
+    api("/api/admin/summary", ownerToken),
+    api("/api/strategies/my", userMonthlyToken),
+    api("/api/managed/my", userMonthlyToken),
+    api("/api/account/tier", userMonthlyToken),
+    api("/api/account/wallet-analytics", userMonthlyToken),
+    api("/api/account/balance-history", userMonthlyToken),
+    api("/api/portfolio", userMonthlyToken),
+  ]);
+  for (const r of [adminStrats, adminManaged, adminSummary, myStrats, myManaged, tier, analytics, history, portfolio]) {
+    assert.equal(r.status, 200);
+  }
+  const managedJson = await myManaged.json();
+  assert.equal(managedJson.portfolios.length, 1);
+  assert.equal(managedJson.portfolios[0].totalValue, 500);
+  const adminManagedJson = await adminManaged.json();
+  assert.ok(adminManagedJson.accounts.length >= 1);
+  const adminStratsJson = await adminStrats.json();
+  assert.equal(adminStratsJson.strategies.length, 4);
+  const analyticsJson = await analytics.json();
+  assert.equal(typeof analyticsJson.netFlow, "number");
+  assert.equal(typeof analyticsJson.depositCount, "number");
+});

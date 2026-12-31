@@ -11,14 +11,24 @@ router.get("/", async (req, res) => {
   try {
     const userId = req.user.id;
 
-    const holdings = await queryAll(
-      "SELECT symbol, amount FROM holdings WHERE user_id = ? AND amount > 0 ORDER BY symbol",
-      [userId]
-    );
+    const [holdings, userRow] = await Promise.all([
+      queryAll(
+        "SELECT symbol, amount FROM holdings WHERE user_id = ? AND amount > 0 ORDER BY symbol",
+        [userId]
+      ),
+      queryOne("SELECT cash_balance_cents FROM users WHERE id = ?", [userId]),
+    ]);
 
-    const priceRows = await queryAll("SELECT symbol, price, change_24h FROM price_cache");
-    const priceMap  = {};
-    priceRows.forEach(p => { priceMap[p.symbol] = p; });
+    const priceMap = {};
+    if (holdings.length > 0) {
+      const symbols = holdings.map(h => h.symbol);
+      const placeholders = symbols.map(() => "?").join(",");
+      const priceRows = await queryAll(
+        `SELECT symbol, price, change_24h FROM price_cache WHERE symbol IN (${placeholders})`,
+        symbols
+      );
+      priceRows.forEach(p => { priceMap[p.symbol] = p; });
+    }
 
     const holdingsWithValue = holdings.map(h => ({
       symbol:    h.symbol,
@@ -29,9 +39,6 @@ router.get("/", async (req, res) => {
     }));
 
     const totalPortfolioValue = holdingsWithValue.reduce((s, h) => s + h.value, 0);
-
-    // Get fresh cash balance
-    const userRow = await queryOne("SELECT cash_balance_cents FROM users WHERE id = ?", [userId]);
     const cashBalance = dollarsFromCents(userRow.cash_balance_cents);
 
     res.json({

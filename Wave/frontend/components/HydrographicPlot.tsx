@@ -60,6 +60,19 @@ function buildPolyline(vals: number[], minY: number, maxY: number): { path: stri
   return { path, area, coords };
 }
 
+const historyCache = new Map<string, { ts: number; points: HistoryPoint[] }>();
+const HISTORY_CACHE_TTL_MS = 60_000;
+
+async function fetchCachedHistory(symbol: string, range: string): Promise<HistoryPoint[]> {
+  const key = `${symbol.toUpperCase()}:${range}`;
+  const hit = historyCache.get(key);
+  if (hit && Date.now() - hit.ts < HISTORY_CACHE_TTL_MS) return hit.points;
+  const res = await api.get(`/prices/${encodeURIComponent(symbol)}/history?range=${range}`);
+  const points = Array.isArray(res?.points) ? res.points : [];
+  historyCache.set(key, { ts: Date.now(), points });
+  return points;
+}
+
 export function HydrographicPlot({
   primary = { symbol: "BTC", label: "BTC", change24h: 0, priceLabel: "--" },
   secondary = { symbol: "NVDA", label: "NVDA", change24h: 0, priceLabel: "--" },
@@ -75,22 +88,23 @@ export function HydrographicPlot({
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    Promise.allSettled([
-      api.get(`/prices/${encodeURIComponent(primary.symbol)}/history?range=${range}`),
-      api.get(`/prices/${encodeURIComponent(secondary.symbol)}/history?range=${range}`),
-    ])
-      .then(([resA, resB]) => {
-        if (cancelled) return;
-        const ptsA = resA.status === "fulfilled" && Array.isArray(resA.value?.points) ? resA.value.points : [];
-        const ptsB = resB.status === "fulfilled" && Array.isArray(resB.value?.points) ? resB.value.points : [];
-        setPrimaryPts(ptsA);
-        setSecondaryPts(ptsB);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const timer = window.setTimeout(() => {
+      Promise.allSettled([
+        fetchCachedHistory(primary.symbol, range),
+        fetchCachedHistory(secondary.symbol, range),
+      ])
+        .then(([resA, resB]) => {
+          if (cancelled) return;
+          setPrimaryPts(resA.status === "fulfilled" ? resA.value : []);
+          setSecondaryPts(resB.status === "fulfilled" ? resB.value : []);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, 120);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [primary.symbol, secondary.symbol, range]);
 

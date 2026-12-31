@@ -187,7 +187,7 @@ export function AdminCopilot({
             />
             <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !draft.trim()}>
               <ObservatoryIcons.Send size={14} aria-hidden="true" />
-              <span className="sr-only">Send</span>
+              <span className="visually-hidden">Send</span>
             </button>
           </form>
         </section>
