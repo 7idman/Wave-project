@@ -324,7 +324,7 @@ export function DashboardPage({
               <div>
                 {activities.slice(0, 5).map((a) => {
                   const assetSym = resolveActivitySymbol(a.label, a.type, prices);
-                  const isFiat = assetSym === "USD" || assetSym === "EUR" || assetSym === "GBP" || assetSym === "NGN";
+                  const isFiat = assetSym === "USD" || assetSym === "EUR" || assetSym === "GBP";
                   return (
                     <div key={a.id} className="activity-row">
                       <div style={{ display: "flex", alignItems: "center", gap: 10, minInlineSize: 0 }}>

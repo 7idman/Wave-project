@@ -535,7 +535,7 @@ async function fetchFxRates() {
       if (!raw || typeof raw !== "object") throw new Error("FX payload missing rates");
 
       const rates = { USD: 1 };
-      for (const code of ["EUR", "GBP", "NGN"]) {
+      for (const code of ["EUR", "GBP"]) {
         const val = Number(raw[code]);
         if (Number.isFinite(val) && val > 0) rates[code] = val;
       }

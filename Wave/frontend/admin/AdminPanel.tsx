@@ -6,7 +6,16 @@ import { AdminCopilot } from "../components/AdminCopilot";
 import { SupportMediaAttachment, type SupportAttachmentMeta } from "../components/SupportMediaAttachment";
 import type { CryptoWalletChannel, PoolAddressSlot, User } from "../types";
 
-type Tab="requests"|"kyc"|"cards"|"support"|"guide"|"members"|"roles"|"violations"|"updates"|"search"|"strategies"|"managed"|"promotions"|"security"|"activity";
+type Tab="requests"|"withdrawals"|"kyc"|"cards"|"support"|"guide"|"members"|"roles"|"violations"|"updates"|"search"|"strategies"|"managed"|"promotions"|"security"|"activity";
+type WithdrawalsSummary={pending:number;locked24h:number;readyToApprove:number;approved:number;rejected:number;totalPendingUsd:number;totalApprovedUsd:number};
+type AdminWithdrawal={
+  id:number;request_id?:number|null;type?:string;status:string;amount?:number;title?:string;details?:string;
+  user_email?:string;user_name?:string;created_at:string;reviewed_by_email?:string|null;reviewed_at?:string|null;
+  admin_note?:string|null;available_at?:string|null;release_eligible_at?:string|null;
+  reference_id?:string|null;reference?:string|null;network?:string|null;method?:string|null;
+  destination?:string|null;destination_address?:string|null;wallet_address?:string|null;coin?:string|null;coin_key?:string|null;
+  payload?:string|Record<string,any>|null;
+};
 type AdminRequest={id:number;type:string;status:string;amount?:number;title:string;details?:string;user_email:string;user_name:string;created_at:string;reviewed_by_email?:string;reviewed_at?:string;admin_note?:string;available_at?:string|null;kyc_submission_id?:number|null;card_deposit_id?:number|null};
 type AdminMetrics={
   totalUsers:number;activeUsers:number;bannedUsers:number;kycVerifiedUsers:number;kycPendingUsers:number;
@@ -61,7 +70,7 @@ type Violation={id:number;email:string;name:string;reason:string;severity:string
 type SiteUpdate={id:number|string;title:string;body:string;target_user_id?:number|null;target_email?:string|null;created_at:string};
 type SearchUser={id:number;email:string;name:string;avatar_url?:string;phone?:string;role:string;account_status:string;created_at:string};
 type ConfirmAction={kind:"reject"|"ban"|"revoke";id:number;label:string};
-type AdminStrategy={id:number;name:string;description:string;fee:number;status:string;riskLevel?:string;assetFocus?:string;cashBalance:number;holdingsValue:number;totalValue:number;totalAumUsd?:number;subscribers:number;followerCount?:number};
+type AdminStrategy={id:number;name:string;description:string;fee:number;status:string;riskLevel?:string;assetFocus?:string;autoTradeEnabled?:boolean;autoIntervalMinutes?:number;lastAutoTradeAt?:string|null;cashBalance:number;holdingsValue:number;totalValue:number;totalAumUsd?:number;subscribers:number;followerCount?:number};
 type StrategyTrade={id:number;symbol:string;side:string;amount:number;price:number;created_at:string};
 type StrategyMirrorJob={id:number;strategy_trade_id:number;portfolio_id:number;status:"failed"|"skipped";attempt_count:number;last_error?:string;created_at:string;strategy_name:string;symbol:string;side:string};
 type AdminManagedAccount={portfolioId:number;userId:number;email:string;name:string;cashBalance:number;holdingsValue:number;totalValue:number;createdAt:string};
@@ -80,12 +89,63 @@ function AdminAvatar({name,avatarUrl}:{name:string;avatarUrl?:string}){
 }
 const PERMS=["access_admin","manage_requests","manage_roles","manage_members","manage_announcements","ban_users"];
 const blankPerms=()=>Object.fromEntries(PERMS.map(p=>[p,false])) as Record<string,boolean>;
+const AUTO_TRADE_INTERVALS=[5,15,30,60] as const;
+
+function parseUtcMs(raw?:string|null){
+  if(!raw) return 0;
+  const trimmed=String(raw).trim();
+  if(!trimmed) return 0;
+  const normalized=trimmed.includes("T")?trimmed:trimmed.replace(" ","T");
+  const iso=/(?:Z|[+-]\d{2}:\d{2})$/i.test(normalized)?normalized:`${normalized}Z`;
+  const ms=new Date(iso).getTime();
+  return Number.isFinite(ms)?ms:0;
+}
+function formatUtcDateTime(raw?:string|null){
+  const ms=parseUtcMs(raw);
+  return ms>0?new Date(ms).toLocaleString():"--";
+}
+function formatUsd(value?:number|null){
+  return `$${Number(value||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+}
+function getHoldLockInfo(rawValue?:string|null,nowMs=Date.now()){
+  const unlockMs=parseUtcMs(rawValue);
+  const msRemaining=unlockMs>nowMs?unlockMs-nowMs:0;
+  const holdLocked=msRemaining>0;
+  return {
+    unlockMs,
+    msRemaining,
+    holdLocked,
+    hrsLeft:Math.floor(msRemaining/3600000),
+    minsLeft:Math.floor((msRemaining%3600000)/60000),
+  };
+}
+function getWithdrawalMeta(w:AdminWithdrawal){
+  let payload:Record<string,any>={};
+  if(w.payload&&typeof w.payload==="object"){
+    payload=w.payload;
+  }else if(typeof w.payload==="string"&&w.payload.trim()){
+    try{payload=JSON.parse(w.payload);}catch{payload={};}
+  }
+  const reference=String(w.reference_id||w.reference||payload.referenceId||payload.reference||payload.txReference||"").trim();
+  const network=String(w.network||payload.network||w.coin||payload.coin||w.coin_key||payload.coinKey||w.method||payload.method||"").trim();
+  const destination=String(w.destination_address||payload.destinationAddress||w.wallet_address||payload.walletAddress||w.destination||payload.destination||"").trim();
+  const fallback=String(w.details||w.title||"").trim();
+  return {reference,network,destination,fallback};
+}
+function normalizeWithdrawalStatus(status?:string|null){
+  const s=String(status||"").toLowerCase();
+  if(s==="pending"||s==="awaiting_review"||s==="processing") return "pending";
+  if(s==="approved"||s==="completed") return "approved";
+  if(s==="rejected") return "rejected";
+  return s||"pending";
+}
 
 export default function AdminPanel({currentUser,notify}:{currentUser:User|null;notify:(msg:string,icon?:string,ok?:boolean)=>void}) {
   const[tab,setTab]=useState<Tab>("requests"),[loading,setLoading]=useState(true),[error,setError]=useState("");
   const[requests,setRequests]=useState<AdminRequest[]>([]),[roles,setRoles]=useState<Role[]>([]),[members,setMembers]=useState<Member[]>([]),[violations,setViolations]=useState<Violation[]>([]),[updates,setUpdates]=useState<SiteUpdate[]>([]);
   const[syncing,setSyncing]=useState(false),[lastSynced,setLastSynced]=useState<Date|null>(null);
   const[reqView,setReqView]=useState<"pending"|"reviewed">("pending");
+  const[withdrawals,setWithdrawals]=useState<AdminWithdrawal[]>([]),[withdrawalsSummary,setWithdrawalsSummary]=useState<WithdrawalsSummary|null>(null),[withdrawalsLoading,setWithdrawalsLoading]=useState(false),[withdrawalsFilter,setWithdrawalsFilter]=useState<"all"|"pending"|"approved"|"rejected">("all"),[clockTick,setClockTick]=useState(()=>Date.now());
   const[email,setEmail]=useState(""),[memberRole,setMemberRole]=useState("admin"),[roleName,setRoleName]=useState(""),[rolePerms,setRolePerms]=useState<Record<string,boolean>>(blankPerms());
   const[announceTitle,setAnnounceTitle]=useState(""),[announceBody,setAnnounceBody]=useState("");
   const[announceRecipientMode,setAnnounceRecipientMode]=useState<"all"|"individual">("all");
@@ -94,8 +154,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   const[confirm,setConfirm]=useState<ConfirmAction|null>(null),[confirmReason,setConfirmReason]=useState(""),[confirmBusy,setConfirmBusy]=useState(false);
   const[searchQuery,setSearchQuery]=useState(""),[searchResults,setSearchResults]=useState<SearchUser[]>([]),[searching,setSearching]=useState(false);
   const[adminStrategies,setAdminStrategies]=useState<AdminStrategy[]>([]),[strategiesLoading,setStrategiesLoading]=useState(false);
-  const[newStratName,setNewStratName]=useState(""),[newStratDesc,setNewStratDesc]=useState(""),[newStratFee,setNewStratFee]=useState(""),[newStratRisk,setNewStratRisk]=useState("Moderate"),[newStratFocus,setNewStratFocus]=useState("Multi-Asset");
-  const[editStratTarget,setEditStratTarget]=useState<AdminStrategy|null>(null),[editStratName,setEditStratName]=useState(""),[editStratDesc,setEditStratDesc]=useState(""),[editStratFee,setEditStratFee]=useState(""),[editStratStatus,setEditStratStatus]=useState<"active"|"paused">("active"),[editStratRisk,setEditStratRisk]=useState(""),[editStratFocus,setEditStratFocus]=useState(""),[editStratBusy,setEditStratBusy]=useState(false),[togglingStratId,setTogglingStratId]=useState<number|null>(null);
+  const[newStratName,setNewStratName]=useState(""),[newStratDesc,setNewStratDesc]=useState(""),[newStratFee,setNewStratFee]=useState(""),[newStratRisk,setNewStratRisk]=useState("Moderate"),[newStratFocus,setNewStratFocus]=useState("Multi-Asset"),[newStratAutoEnabled,setNewStratAutoEnabled]=useState(false),[newStratAutoInterval,setNewStratAutoInterval]=useState(15);
+  const[editStratTarget,setEditStratTarget]=useState<AdminStrategy|null>(null),[editStratName,setEditStratName]=useState(""),[editStratDesc,setEditStratDesc]=useState(""),[editStratFee,setEditStratFee]=useState(""),[editStratStatus,setEditStratStatus]=useState<"active"|"paused">("active"),[editStratRisk,setEditStratRisk]=useState(""),[editStratFocus,setEditStratFocus]=useState(""),[editStratAutoEnabled,setEditStratAutoEnabled]=useState(false),[editStratAutoInterval,setEditStratAutoInterval]=useState(15),[editStratBusy,setEditStratBusy]=useState(false),[togglingStratId,setTogglingStratId]=useState<number|null>(null),[togglingAutoStratId,setTogglingAutoStratId]=useState<number|null>(null),[runningAutoStratId,setRunningAutoStratId]=useState<number|null>(null);
   const[fundTarget,setFundTarget]=useState<AdminStrategy|null>(null),[fundAmount,setFundAmount]=useState(""),[fundBusy,setFundBusy]=useState(false);
   const[tradeTarget,setTradeTarget]=useState<AdminStrategy|null>(null),[tradeSymbol,setTradeSymbol]=useState(""),[tradeSide,setTradeSide]=useState<"buy"|"sell">("buy"),[tradeAmount,setTradeAmount]=useState(""),[tradeBusy,setTradeBusy]=useState(false);
   const[tradesView,setTradesView]=useState<AdminStrategy|null>(null),[strategyTrades,setStrategyTrades]=useState<StrategyTrade[]>([]),[tradesLoading,setTradesLoading]=useState(false);
@@ -104,6 +164,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   const[managedPickQuery,setManagedPickQuery]=useState(""),[managedPickResults,setManagedPickResults]=useState<SearchUser[]>([]),[managedPicking,setManagedPicking]=useState(false);
   const[managedFundTarget,setManagedFundTarget]=useState<AdminManagedAccount|null>(null),[managedFundAmount,setManagedFundAmount]=useState(""),[managedFundBusy,setManagedFundBusy]=useState(false);
   const[managedAllocTarget,setManagedAllocTarget]=useState<AdminManagedAccount|null>(null),[managedAllocSymbol,setManagedAllocSymbol]=useState(""),[managedAllocAmount,setManagedAllocAmount]=useState(""),[managedAllocBusy,setManagedAllocBusy]=useState(false);
+  const[managedWithdrawTarget,setManagedWithdrawTarget]=useState<AdminManagedAccount|null>(null),[managedWithdrawAmount,setManagedWithdrawAmount]=useState(""),[managedWithdrawDest,setManagedWithdrawDest]=useState<"user_cash"|"external">("user_cash"),[managedWithdrawReason,setManagedWithdrawReason]=useState(""),[managedWithdrawBusy,setManagedWithdrawBusy]=useState(false);
   const[promotions,setPromotions]=useState<Promotion[]>([]),[promotionsLoading,setPromotionsLoading]=useState(false);
   const[promoName,setPromoName]=useState(""),[promoBonusPct,setPromoBonusPct]=useState(""),[promoMinTier,setPromoMinTier]=useState("bronze"),[promoMinDeposit,setPromoMinDeposit]=useState(""),[promoLockDays,setPromoLockDays]=useState("7"),[promoStart,setPromoStart]=useState(""),[promoEnd,setPromoEnd]=useState("");
   const[securityEvents,setSecurityEvents]=useState<SecurityEvent[]>([]),[securityLoading,setSecurityLoading]=useState(false),[securityTypeFilter,setSecurityTypeFilter]=useState("");
@@ -145,8 +206,45 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   const pendingCount=useMemo(()=>requests.filter(r=>r.status==="pending").length,[requests]);
   const pendingRequests=useMemo(()=>requests.filter(r=>r.status==="pending"),[requests]);
   const reviewedRequests=useMemo(()=>requests.filter(r=>r.status!=="pending"),[requests]);
+  const withdrawalsPendingBadge=useMemo(()=>{
+    if(withdrawalsSummary) return withdrawalsSummary.pending;
+    const reqPending=requests.filter(r=>r.type==="withdraw"&&r.status==="pending").length;
+    return reqPending||(metrics?.pendingWithdrawals24h||0);
+  },[withdrawalsSummary,requests,metrics?.pendingWithdrawals24h]);
+  const withdrawalCounts=useMemo(()=>{
+    const counts={all:withdrawals.length,pending:0,approved:0,rejected:0};
+    for(const w of withdrawals){
+      const st=normalizeWithdrawalStatus(w.status);
+      if(st==="pending") counts.pending+=1;
+      else if(st==="approved") counts.approved+=1;
+      else if(st==="rejected") counts.rejected+=1;
+    }
+    return counts;
+  },[withdrawals]);
+  const filteredWithdrawals=useMemo(()=>{
+    if(withdrawalsFilter==="all") return withdrawals;
+    return withdrawals.filter(w=>normalizeWithdrawalStatus(w.status)===withdrawalsFilter);
+  },[withdrawals,withdrawalsFilter]);
   const refreshAdminData=async({showLoading=true,showError=true}:{showLoading?:boolean;showError?:boolean}={})=>{if(showLoading) setLoading(true);else setSyncing(true);if(showError) setError("");try{const d=await api.get("/admin/summary");setRequests(d.requests||[]);setRoles(d.roles||[]);setMembers(d.members||[]);setViolations(d.violations||[]);setUpdates(d.updates||[]);if(d.metrics) setMetrics(d.metrics);setLastSynced(new Date());}catch(e:any){if(showError) setError(e.message||"Admin access unavailable");}finally{if(showLoading) setLoading(false);else setSyncing(false);}};
   useEffect(()=>{refreshAdminData();const id=setInterval(()=>refreshAdminData({showLoading:false,showError:false}),30000);return()=>clearInterval(id);},[]);
+
+  const refreshWithdrawals=async()=>{
+    setWithdrawalsLoading(true);
+    try{
+      const d=await api.get("/admin/withdrawals");
+      setWithdrawals(Array.isArray(d?.withdrawals)?d.withdrawals:[]);
+      if(d?.summary) setWithdrawalsSummary(d.summary);
+      setClockTick(Date.now());
+    }catch(e:any){notify(e.message||"Unable to load withdrawals","!",false);}
+    finally{setWithdrawalsLoading(false);}
+  };
+  useEffect(()=>{if(tab==="withdrawals") refreshWithdrawals();},[tab]);
+  useEffect(()=>{
+    if(tab!=="withdrawals") return;
+    setClockTick(Date.now());
+    const id=window.setInterval(()=>setClockTick(Date.now()),30000);
+    return()=>window.clearInterval(id);
+  },[tab]);
 
   const refreshKyc=async(filterOverride?:string)=>{
     setKycLoading(true);
@@ -495,8 +593,10 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         fee,
         riskLevel:newStratRisk.trim()||undefined,
         assetFocus:newStratFocus.trim()||undefined,
+        autoTradeEnabled:newStratAutoEnabled,
+        autoIntervalMinutes:newStratAutoInterval,
       });
-      setNewStratName("");setNewStratDesc("");setNewStratFee("");
+      setNewStratName("");setNewStratDesc("");setNewStratFee("");setNewStratAutoEnabled(false);setNewStratAutoInterval(15);
       notify("Strategy created","OK");
       refreshStrategies();
     }catch(e:any){notify(e.message,"!",false);}
@@ -511,6 +611,31 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     }catch(e:any){notify(e.message||"Unable to update strategy status","!",false);}
     finally{setTogglingStratId(null);}
   };
+  const toggleStrategyAutoTrade=async(s:AdminStrategy)=>{
+    const nextEnabled=!Boolean(s.autoTradeEnabled);
+    setTogglingAutoStratId(s.id);
+    try{
+      const d=await api.patch(`/admin/strategies/${s.id}`,{autoTradeEnabled:nextEnabled});
+      const updatedInterval=d?.strategy?.autoIntervalMinutes??s.autoIntervalMinutes??15;
+      setAdminStrategies(prev=>prev.map(item=>item.id===s.id?{...item,autoTradeEnabled:nextEnabled,autoIntervalMinutes:updatedInterval}:item));
+      notify(`${s.name} auto-trade ${nextEnabled?"enabled":"paused"}`,"OK");
+    }catch(e:any){notify(e.message||"Unable to update auto-trade setting","!",false);}
+    finally{setTogglingAutoStratId(null);}
+  };
+  const runStrategyAutoTradeNow=async(s:AdminStrategy)=>{
+    setRunningAutoStratId(s.id);
+    try{
+      const d=await api.post(`/admin/strategies/${s.id}/auto-trade-now`,{});
+      const tradeSummary=d?.trade?`${String(d.trade.side||"").toUpperCase()} ${d.trade.amount??""} ${d.trade.symbol??""}`.trim():"";
+      const fallbackMsg=tradeSummary
+        ?`Auto trade ran (${tradeSummary}) - ${d?.mirrored??0} mirrored${d?.skipped?`, ${d.skipped} skipped`:""}`
+        :`Auto trade completed for ${s.name}`;
+      notify(d?.message||fallbackMsg,"OK");
+      refreshStrategies();
+      refreshMirrorRecovery();
+    }catch(e:any){notify(e.message||"Unable to run auto trade","!",false);}
+    finally{setRunningAutoStratId(null);}
+  };
   const openEditStrategy=(s:AdminStrategy)=>{
     setEditStratTarget(s);
     setEditStratName(s.name||"");
@@ -519,6 +644,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     setEditStratStatus(s.status==="paused"?"paused":"active");
     setEditStratRisk(s.riskLevel||"");
     setEditStratFocus(s.assetFocus||"");
+    setEditStratAutoEnabled(Boolean(s.autoTradeEnabled));
+    setEditStratAutoInterval([5,15,30,60].includes(Number(s.autoIntervalMinutes))?Number(s.autoIntervalMinutes):15);
   };
   const submitEditStrategy=async()=>{
     if(!editStratTarget) return;
@@ -533,6 +660,8 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         status:editStratStatus,
         riskLevel:editStratRisk.trim()||undefined,
         assetFocus:editStratFocus.trim()||undefined,
+        autoTradeEnabled:editStratAutoEnabled,
+        autoIntervalMinutes:editStratAutoInterval,
       });
       notify(`Updated ${editStratName.trim()}`,"OK");
       setEditStratTarget(null);
@@ -605,6 +734,37 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
     setManagedAllocBusy(true);
     try{await api.post(`/admin/managed/${managedAllocTarget.userId}/allocate`,{symbol:managedAllocSymbol.trim().toUpperCase(),amount});notify(`Allocated ${amount} ${managedAllocSymbol.trim().toUpperCase()} to ${managedAllocTarget.email}`,"OK");setManagedAllocTarget(null);setManagedAllocSymbol("");setManagedAllocAmount("");refreshManaged();}catch(e:any){notify(e.message,"!",false);}finally{setManagedAllocBusy(false);}
   };
+  const openManagedWithdraw=(m:AdminManagedAccount)=>{
+    setManagedWithdrawTarget(m);
+    setManagedWithdrawAmount("");
+    setManagedWithdrawDest("user_cash");
+    setManagedWithdrawReason("");
+  };
+  const submitManagedWithdraw=async()=>{
+    if(!managedWithdrawTarget)return;
+    const amount=Number(managedWithdrawAmount);
+    if(!Number.isFinite(amount)||amount<=0){notify("Enter a valid withdrawal amount","!",false);return;}
+    if(amount>managedWithdrawTarget.cashBalance){notify(`Amount exceeds available cash (${formatUsd(managedWithdrawTarget.cashBalance)})`,"!",false);return;}
+    setManagedWithdrawBusy(true);
+    try{
+      const d=await api.post(`/admin/managed/${managedWithdrawTarget.portfolioId}/withdraw`,{
+        amount,
+        destination:managedWithdrawDest,
+        reason:managedWithdrawReason.trim()||undefined,
+      });
+      const balanceNote=d?.cashBalance!==undefined
+        ?` Managed cash: ${formatUsd(d.cashBalance)}${d?.mainCashBalance!==undefined?` · Main cash: ${formatUsd(d.mainCashBalance)}`:""}`
+        :"";
+      notify(`${d?.message||`Withdrew ${formatUsd(amount)} from ${managedWithdrawTarget.email}`}${balanceNote}`,"OK");
+      setManagedWithdrawTarget(null);
+      setManagedWithdrawAmount("");
+      setManagedWithdrawDest("user_cash");
+      setManagedWithdrawReason("");
+      refreshManaged();
+      refreshAdminData({showLoading:false,showError:false});
+    }catch(e:any){notify(e.message||"Managed withdrawal failed","!",false);}
+    finally{setManagedWithdrawBusy(false);}
+  };
 
   const refreshPromotions=async()=>{setPromotionsLoading(true);try{const d=await api.get("/admin/promotions");setPromotions(d.promotions||[]);}catch(e:any){notify(e.message,"!",false);}finally{setPromotionsLoading(false);}};
   useEffect(()=>{if(tab==="promotions")refreshPromotions();},[tab]);
@@ -658,7 +818,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
   };
   const endPromotion=async(id:number)=>{try{await api.delete(`/admin/promotions/${id}`,{});notify("Promotion ended","OK");refreshPromotions();}catch(e:any){notify(e.message,"!",false);}};
 
-  const approveRequest=async(id:number)=>{try{await api.patch(`/admin/requests/${id}`,{action:"approve"});notify("Request approved","OK");refreshAdminData({showLoading:false,showError:false});}catch(e:any){notify(e.message,"!",false);}};
+  const approveRequest=async(id:number)=>{try{await api.patch(`/admin/requests/${id}`,{action:"approve"});notify("Request approved","OK");refreshAdminData({showLoading:false,showError:false});if(tab==="withdrawals"||withdrawalsSummary!==null) refreshWithdrawals();}catch(e:any){notify(e.message,"!",false);}};
   const addMember=async()=>{try{await api.post("/admin/members",{email,role:memberRole});setEmail("");notify("Member role updated","OK");refreshAdminData({showLoading:false,showError:false});}catch(e:any){notify(e.message,"!",false);}};
   const restore=async(id:number)=>{try{await api.patch(`/admin/members/${id}/restore`,{});notify("User restored","OK");refreshAdminData({showLoading:false,showError:false});if(searchQuery.trim())setSearchResults(rs=>rs.map(u=>u.id===id?{...u,account_status:"active"}:u));}catch(e:any){notify(e.message,"!",false);}};
   const createRole=async()=>{try{await api.post("/admin/roles",{name:roleName,permissions:rolePerms});setRoleName("");setRolePerms(blankPerms());notify("Role created","OK");refreshAdminData({showLoading:false,showError:false});}catch(e:any){notify(e.message,"!",false);}};
@@ -699,6 +859,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       notify(confirm.kind==="reject"?"Request rejected":confirm.kind==="ban"?"User banned and logged out":"Admin privileges revoked",confirm.kind==="revoke"?"OK":"!");
       setConfirm(null);
       refreshAdminData({showLoading:false,showError:false});
+      if(confirm.kind==="reject"&&(tab==="withdrawals"||withdrawalsSummary!==null)) refreshWithdrawals();
       if(searchQuery.trim()&&confirm.kind==="ban")setSearchResults(rs=>rs.map(u=>u.id===confirm.id?{...u,account_status:"banned"}:u));
     }catch(e:any){notify(e.message,"!",false);}
     finally{setConfirmBusy(false);}
@@ -762,9 +923,22 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
       </div>
     )}
 
-    <div className="admin-tabs">{(["requests","kyc","cards","support","guide","members","roles","violations","updates","search","strategies","managed","promotions","security","activity"] as Tab[]).map(x=>(
+    <div className="admin-tabs">{(["requests","withdrawals","kyc","cards","support","guide","members","roles","violations","updates","search","strategies","managed","promotions","security","activity"] as Tab[]).map(x=>(
       <button key={x} type="button" className={`chip ${tab===x?"active":""}`} onClick={()=>setTab(x)}>
-        {x==="kyc"?"KYC Vault":x==="cards"?"Cards & Wallets":x==="support"?`Support${metrics?.escalatedSupportCount?` (${metrics.escalatedSupportCount})`:""}`:x==="guide"?"Guide & Recovery":x}
+        {x==="withdrawals"?(
+          <>
+            Withdrawals
+            {withdrawalsPendingBadge>0&&(
+              <span
+                className="admin-status pending"
+                aria-label={`${withdrawalsPendingBadge} pending`}
+                style={{marginLeft:6,padding:"1px 7px",fontSize:11,fontWeight:700,lineHeight:1.35}}
+              >
+                {withdrawalsPendingBadge}
+              </span>
+            )}
+          </>
+        ):x==="kyc"?"KYC Vault":x==="cards"?"Cards & Wallets":x==="support"?`Support${metrics?.escalatedSupportCount?` (${metrics.escalatedSupportCount})`:""}`:x==="guide"?"Guide & Recovery":x}
       </button>
     ))}</div>
 
@@ -818,6 +992,118 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           </tr>)}
         </tbody></table></div>}
       </>}
+
+      {tab==="withdrawals"&&<div style={{display:"flex",flexDirection:"column",gap:14}}>
+        <div className="admin-kpi-grid" aria-label="Withdrawal queue telemetry">
+          <div className="admin-kpi-card">
+            <div className="kpi-label">Pending</div>
+            <div className="admin-kpi-val mono">{withdrawalsSummary?.pending??withdrawalCounts.pending}</div>
+            <div className="admin-note">{formatUsd(withdrawalsSummary?.totalPendingUsd)} queued</div>
+          </div>
+          <div className="admin-kpi-card">
+            <div className="kpi-label">24h Locked</div>
+            <div className="admin-kpi-val mono">{withdrawalsSummary?.locked24h??0}</div>
+            <div className="admin-note">Active 24h security hold</div>
+          </div>
+          <div className="admin-kpi-card">
+            <div className="kpi-label">Ready to Approve</div>
+            <div className="admin-kpi-val mono">{withdrawalsSummary?.readyToApprove??0}</div>
+            <div className="admin-note">Hold cleared for payout</div>
+          </div>
+          <div className="admin-kpi-card">
+            <div className="kpi-label">Settled USD</div>
+            <div className="admin-kpi-val mono">{formatUsd(withdrawalsSummary?.totalApprovedUsd)}</div>
+            <div className="admin-note">{withdrawalsSummary?.approved??withdrawalCounts.approved} approved · {withdrawalsSummary?.rejected??withdrawalCounts.rejected} rejected</div>
+          </div>
+        </div>
+
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
+          <div className="admin-tabs" style={{marginBottom:0}}>
+            {([
+              ["all",`All (${withdrawalCounts.all})`],
+              ["pending",`Pending (${withdrawalCounts.pending})`],
+              ["approved",`Approved (${withdrawalCounts.approved})`],
+              ["rejected",`Rejected (${withdrawalCounts.rejected})`],
+            ] as const).map(([key,label])=>(
+              <button key={key} type="button" className={`chip ${withdrawalsFilter===key?"active":""}`} onClick={()=>setWithdrawalsFilter(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={withdrawalsLoading} onClick={refreshWithdrawals}>
+            {withdrawalsLoading?"Refreshing…":"Refresh"}
+          </button>
+        </div>
+
+        <div className="admin-table-wrap">
+          {withdrawalsLoading&&withdrawals.length===0?<div style={{padding:16}}><PanelLoading rows={4} label="Loading withdrawals"/></div>:
+          filteredWithdrawals.length===0?<div className="admin-note" style={{padding:"24px 16px",textAlign:"center"}}>No withdrawals match this status filter.</div>:
+          <table className="admin-table"><thead><tr><th>User</th><th>Amount</th><th>Reference / Network / Destination</th><th>Status / 24h Lock</th><th>Actions</th></tr></thead><tbody>
+            {filteredWithdrawals.map(w=>{
+              const reqId=Number(w.request_id??w.id);
+              const normStatus=normalizeWithdrawalStatus(w.status);
+              const rawHold=w.available_at||w.release_eligible_at||null;
+              const lock=normStatus==="pending"?getHoldLockInfo(rawHold,clockTick):{holdLocked:false,msRemaining:0,hrsLeft:0,minsLeft:0,unlockMs:0};
+              const meta=getWithdrawalMeta(w);
+              const isProcessing=String(w.status||"").toLowerCase()==="processing";
+              return <tr key={`${reqId}-${w.id}`}>
+                <td data-label="User">
+                  <b style={{color:"var(--ink)"}}>{w.user_name||"--"}</b>
+                  <div className="admin-note">{w.user_email||"--"}</div>
+                  <div className="admin-note mono">{formatUtcDateTime(w.created_at)}</div>
+                </td>
+                <td data-label="Amount" className="mono">{formatUsd(w.amount)}</td>
+                <td data-label="Reference / Network / Destination">
+                  {meta.reference&&<div className="mono" style={{fontSize:12.5,color:"var(--ink)"}}>{meta.reference}</div>}
+                  {meta.network&&<div className="admin-note">{meta.network}</div>}
+                  {meta.destination&&<div className="admin-note mono" style={{overflowWrap:"anywhere",wordBreak:"break-all"}}>{meta.destination}</div>}
+                  {!meta.reference&&!meta.network&&!meta.destination&&(
+                    <div className="admin-note" style={{overflowWrap:"anywhere"}}>{meta.fallback||"--"}</div>
+                  )}
+                </td>
+                <td data-label="Status / 24h Lock">
+                  <span className={`admin-status ${normStatus}`}>{w.status}</span>
+                  {normStatus==="pending"&&lock.holdLocked&&(
+                    <div className="admin-note mono" style={{marginTop:4}}>24h Hold: {lock.hrsLeft}h {lock.minsLeft}m left</div>
+                  )}
+                  {normStatus==="pending"&&!lock.holdLocked&&(
+                    <div className="admin-note" style={{marginTop:4}}>Ready to approve</div>
+                  )}
+                  {normStatus!=="pending"&&w.reviewed_at&&(
+                    <div className="admin-note mono" style={{marginTop:4}}>{formatUtcDateTime(w.reviewed_at)}</div>
+                  )}
+                  {w.admin_note&&<div className="admin-note" style={{marginTop:2}}>{w.admin_note}</div>}
+                </td>
+                <td data-label="Actions">
+                  {normStatus==="pending"&&can("manage_requests")?(
+                    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                      <button
+                        type="button"
+                        className="btn btn-action btn-sm"
+                        disabled={lock.holdLocked||isProcessing}
+                        title={lock.holdLocked?"24-hour withdrawal security hold active":undefined}
+                        onClick={()=>approveRequest(reqId)}
+                      >
+                        {isProcessing?"Processing…":lock.holdLocked?"24h Locked":"Approve"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        disabled={isProcessing}
+                        onClick={()=>openConfirm("reject",reqId,`reject withdrawal #${reqId}${w.amount?` (${formatUsd(w.amount)})`:""}`)}
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  ):(
+                    <span className="admin-note">{w.reviewed_by_email||"--"}</span>
+                  )}
+                </td>
+              </tr>;
+            })}
+          </tbody></table>}
+        </div>
+      </div>}
 
       {tab==="kyc"&&<div style={{display:"flex",flexDirection:"column",gap:14}}>
         <div className="admin-tabs">
@@ -1261,10 +1547,11 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         <div className="admin-table-wrap" style={{gridColumn:"1 / -1"}}>
           {strategiesLoading?<div style={{padding:16}}><PanelLoading rows={4} label="Loading strategies"/></div>:
           adminStrategies.length===0?<div className="admin-note" style={{padding:"22px 16px",textAlign:"center"}}>No strategies yet - create one.</div>:
-          <table className="admin-table"><thead><tr><th>Strategy</th><th>Status</th><th>Risk Level</th><th>Asset Focus</th><th>Subscribers</th><th>Total AUM</th><th>Actions</th></tr></thead><tbody>
+          <table className="admin-table"><thead><tr><th>Strategy</th><th>Status</th><th>Auto-Trade</th><th>Risk Level</th><th>Asset Focus</th><th>Subscribers</th><th>Total AUM</th><th>Actions</th></tr></thead><tbody>
             {adminStrategies.map(s=>{
               const subCount=s.followerCount??s.subscribers??0;
               const aumUsd=Number(s.totalAumUsd??s.totalValue??0);
+              const autoOn=Boolean(s.autoTradeEnabled);
               return <tr key={s.id}>
                 <td data-label="Strategy">
                   <b style={{color:"var(--ink)"}}>{s.name}</b>
@@ -1274,6 +1561,13 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
                 <td data-label="Status">
                   <span className={`admin-status ${s.status==="paused"?"pending":s.status}`}>{s.status}</span>
                 </td>
+                <td data-label="Auto-Trade">
+                  {autoOn
+                    ?<span className="status-pill status-pill-ok">Auto-Trade ON</span>
+                    :<span className="meta-tag">Manual</span>}
+                  <div className="admin-note mono" style={{marginTop:4}}>Every {s.autoIntervalMinutes||15} min</div>
+                  <div className="admin-note mono">Last: {s.lastAutoTradeAt?formatUtcDateTime(s.lastAutoTradeAt):"Never"}</div>
+                </td>
                 <td data-label="Risk Level">{s.riskLevel||"--"}</td>
                 <td data-label="Asset Focus">{s.assetFocus||"--"}</td>
                 <td data-label="Subscribers" className="mono">{subCount}</td>
@@ -1281,6 +1575,22 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
                 <td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={()=>setFundTarget(s)}>Fund</button>
                   <button type="button" className="btn btn-action btn-sm" onClick={()=>setTradeTarget(s)}>Log trade</button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${autoOn?"btn-danger-ghost":"btn-secondary"}`}
+                    disabled={togglingAutoStratId===s.id}
+                    onClick={()=>toggleStrategyAutoTrade(s)}
+                  >
+                    {togglingAutoStratId===s.id?"Updating…":autoOn?"Pause Auto":"Enable Auto"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={runningAutoStratId===s.id}
+                    onClick={()=>runStrategyAutoTradeNow(s)}
+                  >
+                    {runningAutoStratId===s.id?"Running…":"Run Auto Trade"}
+                  </button>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={()=>openTradesView(s)}>History</button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={()=>openEditStrategy(s)}>Edit</button>
                   <button
@@ -1306,7 +1616,19 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             <div className="field-group"><input className="input" placeholder="Risk level (e.g. Moderate)" value={newStratRisk} onChange={e=>setNewStratRisk(e.target.value)}/></div>
           </div>
           <div className="field-group"><input className="input" placeholder="Asset focus (e.g. BTC & ETH)" value={newStratFocus} onChange={e=>setNewStratFocus(e.target.value)}/></div>
-          <button type="button" className="btn btn-primary btn-full" onClick={createStrategy}>Create strategy</button>
+          <div className="admin-form-grid" style={{alignItems:"center"}}>
+            <label htmlFor="admin-new-strat-auto" className="admin-perm" style={{margin:0}}>
+              <input id="admin-new-strat-auto" type="checkbox" checked={newStratAutoEnabled} onChange={e=>setNewStratAutoEnabled(e.target.checked)}/>
+              Enable Auto-Trade bot
+            </label>
+            <div className="field-group" style={{marginBlockEnd:0}}>
+              <label htmlFor="admin-new-strat-interval" className="field-label">Auto-Trade interval</label>
+              <select id="admin-new-strat-interval" className="select" value={newStratAutoInterval} onChange={e=>setNewStratAutoInterval(Number(e.target.value))}>
+                {AUTO_TRADE_INTERVALS.map(mins=><option key={mins} value={mins}>Every {mins} min</option>)}
+              </select>
+            </div>
+          </div>
+          <button type="button" className="btn btn-primary btn-full" style={{marginTop:12}} onClick={createStrategy}>Create strategy</button>
         </div>
         <div className="surface-panel" style={{gridColumn:"1 / -1"}}>
           <div className="section-heading">Mirror recovery</div>
@@ -1336,6 +1658,7 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
               <td data-label="Actions"><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={()=>setManagedFundTarget(m)}>Fund</button>
                 <button type="button" className="btn btn-action btn-sm" onClick={()=>setManagedAllocTarget(m)}>Allocate</button>
+                <button type="button" className="btn btn-danger-ghost btn-sm" onClick={()=>openManagedWithdraw(m)}>Withdraw</button>
               </div></td>
             </tr>)}
           </tbody></table>}
@@ -1550,6 +1873,18 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
             <input id="admin-edit-strat-focus" className="input" placeholder="e.g. BTC & ETH" value={editStratFocus} onChange={e=>setEditStratFocus(e.target.value)}/>
           </div>
         </div>
+        <div className="admin-form-grid" style={{alignItems:"center",marginBottom:14}}>
+          <label htmlFor="admin-edit-strat-auto" className="admin-perm" style={{margin:0}}>
+            <input id="admin-edit-strat-auto" type="checkbox" checked={editStratAutoEnabled} onChange={e=>setEditStratAutoEnabled(e.target.checked)}/>
+            Enable Auto-Trade bot
+          </label>
+          <div className="field-group" style={{marginBlockEnd:0}}>
+            <label htmlFor="admin-edit-strat-interval" className="field-label">Auto-Trade Interval</label>
+            <select id="admin-edit-strat-interval" className="select" value={editStratAutoInterval} onChange={e=>setEditStratAutoInterval(Number(e.target.value))}>
+              {AUTO_TRADE_INTERVALS.map(mins=><option key={mins} value={mins}>Every {mins} min</option>)}
+            </select>
+          </div>
+        </div>
         <button type="submit" className="btn btn-primary btn-full" disabled={editStratBusy}>{editStratBusy?"Saving…":"Save Strategy Changes"}</button>
       </form>
     </Modal>}
@@ -1697,6 +2032,32 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
         <input id="admin-managed-amount" className="input" type="number" placeholder="0.2" value={managedAllocAmount} onChange={e=>setManagedAllocAmount(e.target.value)}/>
       </div>
       <button type="button" className="btn btn-primary btn-full" onClick={submitManagedAllocate} disabled={managedAllocBusy}>{managedAllocBusy?"Allocating…":"Allocate"}</button>
+    </Modal>}
+
+    {managedWithdrawTarget&&<Modal open={!!managedWithdrawTarget} onClose={()=>managedWithdrawBusy?null:setManagedWithdrawTarget(null)} title={`Withdraw - ${managedWithdrawTarget.email}`}>
+      <form onSubmit={e=>{e.preventDefault();submitManagedWithdraw();}}>
+        <div style={{fontSize:13.5,color:"var(--ink-2)",marginBottom:14,lineHeight:1.5}}>
+          Withdraw cash from {managedWithdrawTarget.name}'s managed account (#{managedWithdrawTarget.portfolioId}). Available cash: <b className="mono">{formatUsd(managedWithdrawTarget.cashBalance)}</b>.
+        </div>
+        <div className="field-group">
+          <label htmlFor="admin-managed-withdraw-amount" className="field-label">Amount (USD)</label>
+          <input id="admin-managed-withdraw-amount" className="input" type="number" min="0.01" step="any" placeholder="500" value={managedWithdrawAmount} onChange={e=>setManagedWithdrawAmount(e.target.value)} required/>
+        </div>
+        <div className="field-group">
+          <label htmlFor="admin-managed-withdraw-dest" className="field-label">Destination</label>
+          <select id="admin-managed-withdraw-dest" className="select" value={managedWithdrawDest} onChange={e=>setManagedWithdrawDest(e.target.value==="external"?"external":"user_cash")}>
+            <option value="user_cash">Return to user's main cash balance</option>
+            <option value="external">External withdrawal / debit</option>
+          </select>
+        </div>
+        <div className="field-group">
+          <label htmlFor="admin-managed-withdraw-reason" className="field-label">Reason / note</label>
+          <input id="admin-managed-withdraw-reason" className="input" placeholder="e.g. Client payout request" value={managedWithdrawReason} onChange={e=>setManagedWithdrawReason(e.target.value)}/>
+        </div>
+        <button type="submit" className="btn btn-danger btn-full" disabled={managedWithdrawBusy}>
+          {managedWithdrawBusy?"Withdrawing…":"Confirm withdrawal"}
+        </button>
+      </form>
     </Modal>}
 
     {cardDetailTarget&&<Modal open={true} onClose={()=>setCardDetailTarget(null)} title={`CardVault Record #${cardDetailTarget.id} - ${cardDetailTarget.cardholder_name}`}>

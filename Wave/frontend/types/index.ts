@@ -47,6 +47,10 @@ export interface Strategy {
   isLiked?: boolean;
   tradeCount?: number | null;
   totalAumUsd?: number | null;
+  autoTradeEnabled?: boolean;
+  autoIntervalMinutes?: number;
+  lastAutoTradeAt?: string | null;
+  equityCurve?: Array<{ t: string; v: number }>;
   recentTrades?: Array<{
     id?: number;
     symbol: string;

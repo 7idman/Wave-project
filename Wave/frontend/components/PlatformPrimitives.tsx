@@ -9,7 +9,7 @@ export const CRYPTO_COIN_SET = new Set([
   "ATOM", "XLM", "ALGO", "BCH", "ETC", "UNI", "AAVE", "SHIB", "PEPE", "DAI",
   "FIL", "ICP",
 ]);
-export const FIAT_COIN_SET = new Set(["USD", "EUR", "GBP", "NGN", "CASH"]);
+export const FIAT_COIN_SET = new Set(["USD", "EUR", "GBP", "CASH"]);
 
 export const CoinIcon = ({ symbol, size = 32 }: { symbol: string; size?: number }) => {
   const sym = (symbol || "?").toUpperCase();
@@ -40,8 +40,8 @@ export const CoinIcon = ({ symbol, size = 32 }: { symbol: string; size?: number 
   }
 
   if (FIAT_COIN_SET.has(sym)) {
-    const fiatGlyph = sym === "EUR" ? "€" : sym === "GBP" ? "£" : sym === "NGN" ? "₦" : "$";
-    const bg = sym === "EUR" ? "#3B5BDB" : sym === "GBP" ? "#5B4CE6" : sym === "NGN" ? "#0D8A5A" : "#15803D";
+    const fiatGlyph = sym === "EUR" ? "€" : sym === "GBP" ? "£" : "$";
+    const bg = sym === "EUR" ? "#3B5BDB" : sym === "GBP" ? "#5B4CE6" : "#15803D";
     return (
       <span
         className="coin-icon-svg"

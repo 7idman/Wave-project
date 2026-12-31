@@ -1,5 +1,5 @@
 export const LANGUAGE_OPTIONS = [
-  "English", "French", "Spanish", "Portuguese", "German", "Italian", "Dutch", "Russian", "Ukrainian", "Turkish", "Arabic", "Swahili", "Yoruba", "Hausa", "Igbo", "Hindi", "Bengali", "Japanese", "Korean", "Chinese"
+  "English", "French", "Spanish", "Portuguese", "German", "Italian", "Dutch", "Russian", "Ukrainian", "Turkish", "Arabic", "Swahili", "Hindi", "Bengali", "Japanese", "Korean", "Chinese"
 ] as const;
 
 type Copy = Record<string, string>;
@@ -20,9 +20,6 @@ export const LANG: Record<string, Copy> = {
   Turkish: withEnglish({dashboard:"Panel",trade:"İşlem",portfolio:"Portföy",history:"İşlem geçmişi",settings:"Ayarlar",home:"Ana sayfa",totalBalance:"Toplam bakiye",available:"Kullanılabilir",buy:"Al",sell:"Sat",deposit:"Para yatır",withdraw:"Para çek",signOut:"Çıkış yap"}),
   Arabic: withEnglish({dashboard:"لوحة التحكم",trade:"تداول",portfolio:"المحفظة",history:"سجل المعاملات",settings:"الإعدادات",home:"الرئيسية",totalBalance:"إجمالي الرصيد",available:"المتاح",buy:"شراء",sell:"بيع",deposit:"إيداع",withdraw:"سحب",signOut:"تسجيل الخروج"}),
   Swahili: withEnglish({dashboard:"Dashibodi",trade:"Biashara",portfolio:"Jalada",history:"Historia ya miamala",settings:"Mipangilio",home:"Nyumbani",totalBalance:"Salio lote",available:"Inapatikana",buy:"Nunua",sell:"Uza",deposit:"Weka",withdraw:"Toa",signOut:"Ondoka"}),
-  Yoruba: withEnglish({dashboard:"Ibi iṣakoso",trade:"Ṣe òwò",portfolio:"Àpamọ́",history:"Ìtàn ìdúnàádúrà",settings:"Àwọn ìṣètò",home:"Ilé",totalBalance:"Ìwọ̀ntúnwọ̀nsì gbogbo",available:"Ó wà",buy:"Rà",sell:"Tà",deposit:"Fi owó sílẹ̀",withdraw:"Yọ owó",signOut:"Jáde"}),
-  Hausa: withEnglish({dashboard:"Allon kulawa",trade:"Ciniki",portfolio:"Fayil",history:"Tarihin ma'amaloli",settings:"Saituna",home:"Gida",totalBalance:"Jimillar ma'auni",available:"Akwai",buy:"Saya",sell:"Sayar",deposit:"Ajiya",withdraw:"Cire kuɗi",signOut:"Fita"}),
-  Igbo: withEnglish({dashboard:"Ogwe njikwa",trade:"Ahịa",portfolio:"Pọtụfoliyo",history:"Akụkọ azụmahịa",settings:"Ntọala",home:"Ụlọ",totalBalance:"Ngụkọta ego",available:"Dịrị",buy:"Zụta",sell:"Ree",deposit:"Tinye ego",withdraw:"Wepụ ego",signOut:"Pụọ"}),
   Hindi: withEnglish({dashboard:"डैशबोर्ड",trade:"ट्रेड",portfolio:"पोर्टफोलियो",history:"लेन-देन इतिहास",settings:"सेटिंग्स",home:"होम",totalBalance:"कुल शेष",available:"उपलब्ध",buy:"खरीदें",sell:"बेचें",deposit:"जमा",withdraw:"निकालें",signOut:"साइन आउट"}),
   Bengali: withEnglish({dashboard:"ড্যাশবোর্ড",trade:"ট্রেড",portfolio:"পোর্টফোলিও",history:"লেনদেনের ইতিহাস",settings:"সেটিংস",home:"হোম",totalBalance:"মোট ব্যালেন্স",available:"উপলভ্য",buy:"কিনুন",sell:"বিক্রি",deposit:"জমা",withdraw:"উত্তোলন",signOut:"সাইন আউট"}),
   Japanese: withEnglish({dashboard:"ダッシュボード",trade:"取引",portfolio:"ポートフォリオ",history:"取引履歴",settings:"設定",home:"ホーム",totalBalance:"合計残高",available:"利用可能",buy:"購入",sell:"売却",deposit:"入金",withdraw:"出金",signOut:"サインアウト"}),

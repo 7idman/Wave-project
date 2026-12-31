@@ -20,7 +20,7 @@ import { useWindowWidth as useWW } from "./hooks/useWindowWidth";
 import { AssetIcon, CoinIcon, WaveLogo, AppIcon, CT, Toggle, Modal } from "./components/PlatformPrimitives";
 import { Turnstile, preloadTurnstileScript } from "./components/Turnstile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { WalletBalanceHistoryChart } from "./components/PlatformCharts";
+import { WalletBalanceHistoryChart, StrategyEquitySparkline } from "./components/PlatformCharts";
 import { BusyText, EmptyState, PanelLoading } from "./components/PlatformFeedback";
 import { ProductIcon } from "./components/ProductIcons";
 import { PortfolioPage } from "./pages/PortfolioPage";
@@ -149,7 +149,22 @@ export default function App(){
     });
     return()=>{cancelled=true;};
   },[]);
-  const[page,setPage]         =useState("dashboard");
+  const PAGE_PATHS:Record<string,string>={
+    dashboard:"/dashboard",trade:"/trade",stocks:"/stocks",transactions:"/transactions",
+    portfolio:"/portfolio",history:"/history",invest:"/invest",copy:"/copy",
+    managed:"/managed",referrals:"/referrals",admin:"/admin",settings:"/settings",
+    notifications:"/notifications",privacy:"/privacy",coin:"/coin",
+  };
+  const pathToWorkspacePage=(pathname:string):string=>{
+    const clean=(pathname||"/").toLowerCase().replace(/\/+$/,"")||"/";
+    if(clean.startsWith("/coin")) return "coin";
+    const match=Object.entries(PAGE_PATHS).find(([,p])=>clean===p);
+    return match?match[0]:"dashboard";
+  };
+  const[page,setPage]         =useState<string>(()=>{
+    if(typeof window==="undefined") return "dashboard";
+    return pathToWorkspacePage(window.location.pathname);
+  });
   const[autoTier,setAutoTier] =useState("Balanced");
   const[autoAmount,setAutoAmount]=useState("500");
   const[autoFrequency,setAutoFrequency]=useState("Monthly");
@@ -477,7 +492,7 @@ export default function App(){
     const themeMeta=document.querySelector('meta[name="theme-color"]');
     if(themeMeta) themeMeta.setAttribute("content",resolvedTheme==="Light"?"#ffffff":"#000000");
     root.dir=appSettings.language==="Arabic"?"rtl":"ltr";
-    const langMap:Record<string,string>={English:"en",French:"fr",Spanish:"es",German:"de",Portuguese:"pt",Italian:"it",Dutch:"nl",Russian:"ru",Ukrainian:"uk",Turkish:"tr",Arabic:"ar",Swahili:"sw",Yoruba:"yo",Hausa:"ha",Igbo:"ig",Hindi:"hi",Bengali:"bn",Japanese:"ja",Korean:"ko",Chinese:"zh"};
+    const langMap:Record<string,string>={English:"en",French:"fr",Spanish:"es",German:"de",Portuguese:"pt",Italian:"it",Dutch:"nl",Russian:"ru",Ukrainian:"uk",Turkish:"tr",Arabic:"ar",Swahili:"sw",Hindi:"hi",Bengali:"bn",Japanese:"ja",Korean:"ko",Chinese:"zh"};
     root.lang=langMap[appSettings.language]||"en";
   },[resolvedTheme,appSettings.language]);
   useEffect(()=>{try{localStorage.setItem("wave_watchlist",JSON.stringify(watchlist));}catch{}},[watchlist]);
@@ -1354,7 +1369,7 @@ export default function App(){
   const signOutDevice=async(session:LoginEvent)=>{
     if(session.current){ doLogout(); return; }
     try{
-      await api.post(`/auth/sessions/${session.id}/logout`,{});
+      await api.delete(`/auth/sessions/${session.id}`,{});
       setLoginHistory(items=>items.filter(item=>item.id!==session.id));
       toast2(`${session.device} signed out`);
     }catch(e:any){toast2(e.message||"Unable to sign out this device","!",false);}
@@ -1930,14 +1945,13 @@ export default function App(){
   const EUR_COUNTRIES=new Set(["Austria","Belgium","Croatia","Cyprus","Estonia","Finland","France","Germany","Greece","Ireland","Italy","Latvia","Lithuania","Luxembourg","Malta","Netherlands","Portugal","Slovakia","Slovenia","Spain","Monaco","San Marino","Vatican City","Andorra"]);
   const currencyForCountry=(country?:string):string=>{
     if(!country) return "USD";
-    if(country==="Nigeria") return "NGN";
     if(country==="United Kingdom") return "GBP";
     if(EUR_COUNTRIES.has(country)) return "EUR";
     return "USD";
   };
 
   /* Currency symbol helper */
-  const CURRENCY_SYMBOLS:Record<string,string>={USD:"$",EUR:"€",GBP:"£",NGN:"₦",BTC:"₿"};
+  const CURRENCY_SYMBOLS:Record<string,string>={USD:"$",EUR:"€",GBP:"£",BTC:"₿"};
   const TIER_COLORS:Record<string,{icon:string;fg:string;bg:string}>={
     bronze:{icon:"🥉",fg:"#CD7F32",bg:"rgba(205,127,50,.12)"},
     silver:{icon:"🥈",fg:"#9CA3AF",bg:"rgba(156,163,175,.12)"},
@@ -1966,7 +1980,7 @@ export default function App(){
   const STOCK_BADGE_PALETTE=["#0F766E","#C88A2E","#B93829","#1E3A5F","#3F6251","#6C584C","#2D5A7B","#7A4E2D"];
   const stockColor=(sym:string)=>STOCK_BADGE_PALETTE[[...sym].reduce((a,c)=>a+c.charCodeAt(0),0)%STOCK_BADGE_PALETTE.length];
   const liveBtcRate=prices.BTC?.price&&prices.BTC.price>0?1/prices.BTC.price:0;
-  const CURRENCY_RATES:Record<string,number>={USD:1,EUR:fxRates.EUR??1,GBP:fxRates.GBP??1,NGN:fxRates.NGN??1,BTC:liveBtcRate};
+  const CURRENCY_RATES:Record<string,number>={USD:1,EUR:fxRates.EUR??1,GBP:fxRates.GBP??1,BTC:liveBtcRate};
   const effectiveCurrency=appSettings.currency==="USD"?appSettings.currency:((appSettings.currency==="BTC"?liveBtcRate>0:Boolean(fxRates[appSettings.currency]))?appSettings.currency:"USD");
   const rawCur=(usd:number)=>{
     const sym=CURRENCY_SYMBOLS[effectiveCurrency]||"$";
@@ -2040,7 +2054,23 @@ export default function App(){
     else if(id==="trade") setTtype(prev=>prev==="sell"?"sell":"buy");
     setPage(id);
     setSbOpen(false);
+    if(typeof window!=="undefined"){
+      const nextPath=PAGE_PATHS[id]||`/${id}`;
+      if(window.location.pathname!==nextPath){
+        window.history.pushState({page:id},"",nextPath);
+      }
+      window.scrollTo({top:0});
+    }
   };
+  useEffect(()=>{
+    if(!user) return;
+    const onWorkspacePop=()=>{
+      const nextPage=pathToWorkspacePage(window.location.pathname);
+      setPage(nextPage);
+    };
+    window.addEventListener("popstate",onWorkspacePop);
+    return()=>window.removeEventListener("popstate",onWorkspacePop);
+  },[user]);
   const onActivate=(event:React.KeyboardEvent<HTMLElement>,action:()=>void)=>{
     if(event.key==="Enter"||event.key===" "){event.preventDefault();action();}
   };
@@ -2558,8 +2588,9 @@ export default function App(){
             <button type="button" className="topbar-icon-btn" onClick={toggleStealthMode} aria-pressed={stealthMode} aria-label={stealthMode?"Show balances":"Hide balances"} title={stealthMode?"Show balances":"Hide balances"}>
               {stealthMode?<ObservatoryIcons.EyeOff size={15} aria-hidden="true"/>:<ObservatoryIcons.Eye size={15} aria-hidden="true"/>}
             </button>
-            <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
-              <WorkspaceThemeIcon size={15} aria-hidden="true"/>
+            <button type="button" className="topbar-icon-btn topbar-notif-btn" onClick={()=>nav("notifications")} aria-label={siteUpdates.length>0?`Notifications (${siteUpdates.length} unread)`:`Notifications`} title="Notifications">
+              <ObservatoryIcons.Bell size={15} aria-hidden="true"/>
+              {siteUpdates.length>0&&<span className="topbar-notif-badge">{siteUpdates.length>9?"9+":siteUpdates.length}</span>}
             </button>
             <button type="button" className="mchip balance-chip mobile-balance-chip" onClick={goToDeposit} title={stealthMode?"Balances hidden":`Total balance: ${rawCur(port.totalValue)}. Add funds.`} aria-label={`Total balance: ${rawCur(port.totalValue)}. Add funds.`}>
               <strong>{compactCur(port.totalValue)}</strong>
@@ -2608,8 +2639,9 @@ export default function App(){
             <button type="button" className="topbar-icon-btn" onClick={toggleStealthMode} aria-pressed={stealthMode} aria-label={stealthMode?"Show balances":"Hide balances"} title={stealthMode?"Show balances":"Hide balances"}>
               {stealthMode?<ObservatoryIcons.EyeOff size={16} aria-hidden="true"/>:<ObservatoryIcons.Eye size={16} aria-hidden="true"/>}
             </button>
-            <button type="button" className="topbar-icon-btn" onClick={cycleTheme} aria-label={`Theme: ${appSettings.theme}. Switch theme.`} title={`Theme: ${appSettings.theme}`}>
-              <WorkspaceThemeIcon size={16} aria-hidden="true"/>
+            <button type="button" className="topbar-icon-btn topbar-notif-btn" onClick={()=>nav("notifications")} aria-label={siteUpdates.length>0?`Notifications (${siteUpdates.length} unread)`:`Notifications`} title="Notifications">
+              <ObservatoryIcons.Bell size={16} aria-hidden="true"/>
+              {siteUpdates.length>0&&<span className="topbar-notif-badge">{siteUpdates.length>9?"9+":siteUpdates.length}</span>}
             </button>
             <button type="button" className="tchip balance-chip dashboard-total-balance" onClick={goToDeposit} title="Add funds or view your cash balance">
               <span className="text-secondary">Total balance</span><strong>{cur(port.totalValue)}</strong>
@@ -2814,7 +2846,7 @@ export default function App(){
           return (
           <div className="workspace-content-frame product-trade-page">
             <div className="tgrid">
-              <div className="surface-panel order-ticket">
+              <div className="surface-panel order-ticket stocks-order-sticky">
                 <div className="order-tabs" role="tablist" aria-label="Order side">
                   {(["buy","sell"] as const).map(t=>(
                     <button type="button" role="tab" aria-selected={activeTradeSide===t} key={t} className={`order-tab ${activeTradeSide===t?"active":""}`} onClick={()=>{setTtype(t);setTamt("");}}>
@@ -2976,7 +3008,7 @@ export default function App(){
                 })}
               </div>
 
-              <div className="surface-panel order-ticket">
+              <div className="surface-panel order-ticket stocks-order-sticky">
                 <div style={{display:"flex",alignItems:"center",gap:10}}>
                   <StockLogo symbol={selStock} size={36} color={stockColor(selStock)}/>
                   <div>
@@ -3165,7 +3197,7 @@ export default function App(){
             </div>}
 
             <div className="tgrid">
-              <div className="surface-panel order-ticket">
+              <div className="surface-panel order-ticket stocks-order-sticky">
                 <div className="order-tabs" role="tablist" aria-label="Transfer direction">
                   {(["deposit","withdraw"] as const).map(t=>(
                     <button type="button" role="tab" aria-selected={activeTxMode===t} key={t} className={`order-tab ${activeTxMode===t?"active":""}`} onClick={()=>{setTtype(t);setTamt("");}}>
@@ -3958,6 +3990,7 @@ export default function App(){
                             </div>
                           </div>
                           <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+                            {s.autoTradeEnabled&&<span className="status-pill status-pill-ok">Auto-Trade ({s.autoIntervalMinutes||15}m)</span>}
                             {s.assetFocus&&<span className="meta-tag">{s.assetFocus}</span>}
                             <button
                               type="button"
@@ -3979,6 +4012,7 @@ export default function App(){
                               <span>{Number(s.likeCount||0)}</span>
                             </button>
                           </div>
+                          <StrategyEquitySparkline data={s.equityCurve||[]} positive={(s.roi30d??0)>=0}/>
                           <p className="text-secondary" style={{fontSize:13,lineHeight:1.5,flex:1}}>{s.description}</p>
                           <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8,padding:"10px 12px",borderRadius:"var(--radius-sm)",border:"1px solid var(--border)",backgroundColor:"var(--surface)"}}>
                             <div>
@@ -4492,7 +4526,7 @@ export default function App(){
                   </div>
                 </div>
                 {[
-                  {label:"Currency",   desc:"Displayed prices",    key:"currency", opts:["USD","EUR","GBP","NGN","BTC"]},
+                  {label:"Currency",   desc:"Displayed prices",    key:"currency", opts:["USD","EUR","GBP","BTC"]},
                   {label:"Theme",      desc:"App appearance",      key:"theme",    opts:["Dark","Light","System"]},
                   {label:"Language",   desc:"Interface language",  key:"language", opts:LANGUAGE_OPTIONS},
                 ].map((s,i)=>(

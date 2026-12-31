@@ -43,6 +43,7 @@ const supportRoutes = require("./routes/support");
 const { startAutoInvestSchedule, waitForAutoInvestIdle } = require("./services/autoInvest");
 const { startPriceSnapshotSchedule, waitForPriceSnapshotIdle } = require("./services/priceSnapshot");
 const { startStrategyMirrorSchedule, waitForStrategyMirrorIdle } = require("./services/strategyMirroring");
+const { startAutoStrategyEngine, stopAutoStrategyEngine } = require("./services/autoStrategyEngine");
 const { startStockRefreshSchedule, waitForStockRefreshIdle } = require("./services/stockRefreshJobs");
 const {
   LibsqlSessionStore,
@@ -262,6 +263,7 @@ async function start() {
       const listeningPort = typeof address === "object" && address ? address.port : PORT;
       console.log(`[info] Wave API running on http://localhost:${listeningPort}`);
       console.log(`[info] Database: ${process.env.LIBSQL_URL || "file:wave.db"}`);
+      rememberScheduleHandle(startAutoStrategyEngine());
       resolve(server);
     });
     server.once("error", reject);
@@ -273,6 +275,7 @@ async function stop({ timeoutMs = SHUTDOWN_TIMEOUT_MS } = {}) {
   if (shutdownInFlight) return shutdownInFlight;
   shutdownInFlight = (async () => {
     stopSchedules();
+    const autoStrategyDrain = stopAutoStrategyEngine();
     shutdownSignal.abort();
     const drains = new Map([
       ...backgroundTasks,
@@ -280,6 +283,7 @@ async function stop({ timeoutMs = SHUTDOWN_TIMEOUT_MS } = {}) {
       ["price-snapshot", waitForPriceSnapshotIdle()],
       ["auto-invest", waitForAutoInvestIdle()],
       ["strategy-mirror", waitForStrategyMirrorIdle()],
+      ["auto-strategy", autoStrategyDrain],
       ["session-cleanup", waitForSessionCleanupIdle()],
     ]);
     const pendingDrains = new Set(drains.keys());

@@ -37,7 +37,7 @@ export function AdminCopilot({
     {
       id: "welcome",
       role: "assistant",
-      text: "Scoped Admin Copilot ready. I can manage Signal Copiers, Account Management (managed portfolios), and Notifications (global or individual account).",
+      text: "Scoped Admin Copilot ready. I can manage Signal Copiers, Managed Accounts, and Notifications (global or individual account).",
     },
   ]);
   const endRef = useRef<HTMLDivElement | null>(null);

@@ -17,25 +17,74 @@ function generateReferenceId() {
   return "TRF-" + crypto.randomBytes(6).toString("hex").toUpperCase();
 }
 
+function toIsoTimestamp(raw) {
+  if (!raw) return new Date().toISOString();
+  const normalized = String(raw).trim().replace(" ", "T");
+  const withZone = normalized.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(normalized)
+    ? normalized
+    : `${normalized}Z`;
+  const parsed = new Date(withZone);
+  return Number.isNaN(parsed.getTime()) ? String(raw) : parsed.toISOString();
+}
+
 function computeStrategyMetrics(tradesAsc, priceMap) {
+  const validTrades = tradesAsc.filter(t => {
+    const qty = Number(t.amount || 0);
+    const price = Number(t.price || 0);
+    return Number.isFinite(qty) && qty > 0 && Number.isFinite(price) && price > 0;
+  });
+
+  if (!validTrades.length) {
+    return { winRate: 0, roi30d: 0, maxDrawdownPct: 0, equityCurve: [] };
+  }
+
+  // First pass computes max simultaneous invested cost basis strictly from
+  // recorded strategy_trades so the indexed equity curve has a stable, honest base.
+  const basisPos = new Map();
+  let currentCostBasis = 0;
+  let maxCostBasis = 0;
+  for (const t of validTrades) {
+    const qty = Number(t.amount);
+    const price = Number(t.price);
+    const bp = basisPos.get(t.symbol) || { qty: 0, cost: 0 };
+    if (t.side === "buy") {
+      bp.qty += qty;
+      bp.cost += qty * price;
+      currentCostBasis += qty * price;
+      if (currentCostBasis > maxCostBasis) maxCostBasis = currentCostBasis;
+      basisPos.set(t.symbol, bp);
+    } else if (t.side === "sell" && bp.qty > 0) {
+      const avgEntry = bp.cost / bp.qty;
+      const closedQty = Math.min(qty, bp.qty);
+      const removedCost = closedQty * avgEntry;
+      bp.qty -= closedQty;
+      bp.cost = Math.max(0, bp.cost - removedCost);
+      currentCostBasis = Math.max(0, currentCostBasis - removedCost);
+      basisPos.set(t.symbol, bp);
+    }
+  }
+  const referenceCapital = maxCostBasis > 0 ? maxCostBasis : 1;
+
   const positions = new Map();
+  const lastPrices = new Map();
   let evaluatedOutcomes = 0;
   let wins = 0;
   let peakEquity = 0;
   let realizedEquity = 0;
   let maxDrawdownPct = 0;
+  const rawCurve = [];
 
   const thirtyDaysCutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
   let recentInvested = 0;
   let recentRealizedOrMarked = 0;
   const recentHoldings = new Map();
 
-  for (const t of tradesAsc) {
-    const qty = Number(t.amount || 0);
-    const price = Number(t.price || 0);
-    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) continue;
-
+  for (const t of validTrades) {
+    const qty = Number(t.amount);
+    const price = Number(t.price);
     const currentPrice = Number(priceMap[t.symbol] ?? price);
+    lastPrices.set(t.symbol, price);
+
     const pos = positions.get(t.symbol) || { qty: 0, cost: 0 };
     const tradeMs = Date.parse(String(t.created_at || "").replace(" ", "T") + "Z");
     const isWithin30d = Number.isFinite(tradeMs) && tradeMs >= thirtyDaysCutoffMs;
@@ -51,7 +100,8 @@ function computeStrategyMetrics(tradesAsc, priceMap) {
     } else if (t.side === "sell") {
       if (pos.qty > 0) {
         const avgEntry = pos.cost / pos.qty;
-        const pnl = (price - avgEntry) * Math.min(qty, pos.qty);
+        const closedQty = Math.min(qty, pos.qty);
+        const pnl = (price - avgEntry) * closedQty;
         realizedEquity += pnl;
         if (realizedEquity > peakEquity) peakEquity = realizedEquity;
         if (peakEquity > 0) {
@@ -60,7 +110,6 @@ function computeStrategyMetrics(tradesAsc, priceMap) {
         }
         evaluatedOutcomes += 1;
         if (price > avgEntry) wins += 1;
-        const closedQty = Math.min(qty, pos.qty);
         pos.qty -= closedQty;
         pos.cost = Math.max(0, pos.cost - closedQty * avgEntry);
         positions.set(t.symbol, pos);
@@ -73,10 +122,45 @@ function computeStrategyMetrics(tradesAsc, priceMap) {
     }
 
     // Track unrealized buy mark-to-market when no sells occurred yet for that leg
-    if (t.side === "buy" && currentPrice !== price && tradesAsc.every(other => other.side !== "sell" || other.symbol !== t.symbol)) {
+    if (t.side === "buy" && currentPrice !== price && validTrades.every(other => other.side !== "sell" || other.symbol !== t.symbol)) {
       evaluatedOutcomes += 1;
       if (currentPrice > price) wins += 1;
     }
+
+    let unrealizedAtTrade = 0;
+    for (const [sym, p] of positions.entries()) {
+      if (p.qty > 0) {
+        const mark = lastPrices.get(sym) ?? p.cost / p.qty;
+        unrealizedAtTrade += p.qty * mark - p.cost;
+      }
+    }
+    const netPnlAtTrade = realizedEquity + unrealizedAtTrade;
+    const indexVal = Number((100 + (netPnlAtTrade / referenceCapital) * 100).toFixed(2));
+    rawCurve.push({ t: toIsoTimestamp(t.created_at), v: indexVal });
+  }
+
+  let currentUnrealized = 0;
+  let hasOpenPositions = false;
+  for (const [sym, p] of positions.entries()) {
+    if (p.qty > 0) {
+      hasOpenPositions = true;
+      const liveMark = Number(priceMap[sym] || 0);
+      const mark = liveMark > 0 ? liveMark : (lastPrices.get(sym) ?? p.cost / p.qty);
+      currentUnrealized += p.qty * mark - p.cost;
+    }
+  }
+  if (hasOpenPositions) {
+    const liveIndexVal = Number((100 + ((realizedEquity + currentUnrealized) / referenceCapital) * 100).toFixed(2));
+    const lastPoint = rawCurve[rawCurve.length - 1];
+    if (!lastPoint || Math.abs(liveIndexVal - lastPoint.v) >= 0.01) {
+      rawCurve.push({ t: new Date().toISOString(), v: liveIndexVal });
+    }
+  }
+
+  let equityCurve = rawCurve;
+  if (rawCurve.length > 60) {
+    const step = (rawCurve.length - 1) / 59;
+    equityCurve = Array.from({ length: 60 }, (_, idx) => rawCurve[Math.round(idx * step)]);
   }
 
   for (const [sym, remQty] of recentHoldings.entries()) {
@@ -91,14 +175,14 @@ function computeStrategyMetrics(tradesAsc, priceMap) {
     ? Number((((recentRealizedOrMarked - recentInvested) / recentInvested) * 100).toFixed(2))
     : 0;
 
-  return { winRate, roi30d, maxDrawdownPct: Number(maxDrawdownPct.toFixed(2)) };
+  return { winRate, roi30d, maxDrawdownPct: Number(maxDrawdownPct.toFixed(2)), equityCurve };
 }
 
 router.get("/", async (req, res) => {
   try {
     const userId = req.user?.id || null;
     const strategies = await queryAll(
-      "SELECT id, name, description, fee, status, risk_level, asset_focus, avatar_url, trader_handle FROM strategies WHERE status = 'active' ORDER BY id"
+      "SELECT id, name, description, fee, status, risk_level, asset_focus, avatar_url, trader_handle, auto_trade_enabled, auto_interval_minutes, last_auto_trade_at, auto_trade_profile FROM strategies WHERE status = 'active' ORDER BY id"
     );
     if (!strategies.length) return res.json({ strategies: [] });
 
@@ -171,7 +255,7 @@ router.get("/", async (req, res) => {
       const totalAumUsd = Number((copierCashUsd + copierHoldingsUsd).toFixed(2));
 
       const sTrades = tradesByStrategy.get(s.id) || [];
-      const { winRate, roi30d, maxDrawdownPct } = computeStrategyMetrics(sTrades, priceMap);
+      const { winRate, roi30d, maxDrawdownPct, equityCurve } = computeStrategyMetrics(sTrades, priceMap);
       const recentTrades = sTrades.slice(-5).reverse().map(t => ({
         id: t.id,
         symbol: t.symbol,
@@ -191,6 +275,10 @@ router.get("/", async (req, res) => {
         assetFocus: s.asset_focus || "Crypto & U.S. Equities",
         avatarUrl: s.avatar_url || null,
         traderHandle: s.trader_handle || null,
+        autoTradeEnabled: Boolean(s.auto_trade_enabled),
+        autoIntervalMinutes: Number(s.auto_interval_minutes || 15),
+        lastAutoTradeAt: s.last_auto_trade_at || null,
+        autoTradeProfile: s.auto_trade_profile || "balanced",
         followerCount: Number(f?.follower_count || 0),
         socialFollowerCount: socialByStrategy.get(s.id) || 0,
         likeCount: likesByStrategy.get(s.id) || 0,
@@ -201,6 +289,7 @@ router.get("/", async (req, res) => {
         roi30d,
         maxDrawdownPct,
         totalAumUsd,
+        equityCurve,
         recentTrades,
       };
     });

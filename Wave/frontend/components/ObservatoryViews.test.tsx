@@ -56,8 +56,8 @@ describe("Wave Observatory Redesigned Views", () => {
         prices={mockPrices}
         priceDir={{ BTC: true, ETH: true, NVDA: true, AAPL: false }}
         currencyCode="USD"
-        currencyRates={{ USD: 1, EUR: 0.92, GBP: 0.79, NGN: 1580, BTC: 0.0000148 }}
-        currencySymbols={{ USD: "$", EUR: "€", GBP: "£", NGN: "₦", BTC: "₿" }}
+        currencyRates={{ USD: 1, EUR: 0.92, GBP: 0.79, BTC: 0.0000148 }}
+        currencySymbols={{ USD: "$", EUR: "€", GBP: "£", BTC: "₿" }}
         formatCurrency={(v) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
         language="English"
         theme="Light"
@@ -550,7 +550,7 @@ describe("Wave Observatory Redesigned Views", () => {
         );
       }
       if (url.endsWith("/prices/fx")) {
-        return new Response(JSON.stringify({ base: "USD", rates: { USD: 1, EUR: 0.92, GBP: 0.79, NGN: 1580 } }), {
+        return new Response(JSON.stringify({ base: "USD", rates: { USD: 1, EUR: 0.92, GBP: 0.79 } }), {
           status: 200,
         });
       }
@@ -575,7 +575,7 @@ describe("Wave Observatory Redesigned Views", () => {
         rank: "#1",
         ath: "$108,000",
       });
-      expect(fx).toEqual({ USD: 1, EUR: 0.92, GBP: 0.79, NGN: 1580 });
+      expect(fx).toEqual({ USD: 1, EUR: 0.92, GBP: 0.79 });
     } finally {
       fetchSpy.mockRestore();
     }

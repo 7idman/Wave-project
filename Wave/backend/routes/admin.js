@@ -13,6 +13,7 @@ const {
   retryStrategyMirrorJob,
   listStrategyMirrorJobs,
 }=require("../services/strategyMirroring");
+const { executeAutoTradeForStrategy, VALID_PROFILES }=require("../services/autoStrategyEngine");
 const { generateReferenceId }=require("../utils/referenceId");
 const { parseMoneyToCents, roundMoneyToCents, dollarsFromCents }=require("../utils/money");
 const {
@@ -322,7 +323,36 @@ async function applyRequest(r,admin,action,note){
 // The strategy trade writes durable subscriber jobs in the same database
 // transaction. services/strategyMirroring.js applies each job atomically and
 // resumes pending or stale work after a restart.
-router.post("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const name=String(req.body.name||"").trim();const description=String(req.body.description||"").trim();const riskLevel=String(req.body.riskLevel||"Balanced").trim().slice(0,60)||"Balanced";const assetFocus=String(req.body.assetFocus||"Crypto & U.S. Equities").trim().slice(0,120)||"Crypto & U.S. Equities";const feeCents=parseMoneyToCents(req.body.fee,{allowZero:true});const fee=dollarsFromCents(feeCents);if(!name)return res.status(400).json({error:"Name and a valid non-negative fee are required"});const created=await withTransaction(async tx=>{const portfolio=await tx.execute("INSERT INTO portfolios (user_id,type,cash_balance,cash_balance_cents) VALUES (NULL,'strategy',0,0)");const strategy=await tx.execute("INSERT INTO strategies (name,description,fee,fee_cents,portfolio_id,status,risk_level,asset_focus) VALUES (?,?,?,?,?,'active',?,?)",[name,description,fee,feeCents,portfolio.lastInsertRowid,riskLevel,assetFocus]);await tx.execute("INSERT INTO admin_actions (admin_id,admin_email,action,target_user_id,reason) VALUES (?,?,?,?,?)",[req.user.id,req.user.email,"create_strategy",req.user.id,name]);return {strategyId:strategy.lastInsertRowid,portfolioId:portfolio.lastInsertRowid};});res.status(201).json({message:"Strategy created",...created});}catch(err){res.status(err instanceof TypeError||err instanceof RangeError?400:500).json({error:err.message});}});
+router.post("/strategies",requirePermission("access_admin"),async(req,res)=>{try{
+  const name=String(req.body.name||"").trim();
+  const description=String(req.body.description||"").trim();
+  const riskLevel=String(req.body.riskLevel||"Balanced").trim().slice(0,60)||"Balanced";
+  const assetFocus=String(req.body.assetFocus||"Crypto & U.S. Equities").trim().slice(0,120)||"Crypto & U.S. Equities";
+  const feeCents=parseMoneyToCents(req.body.fee,{allowZero:true});
+  const fee=dollarsFromCents(feeCents);
+  const autoTradeEnabled=req.body.autoTradeEnabled?1:0;
+  let autoIntervalMinutes=15;
+  if(req.body.autoIntervalMinutes!==undefined){
+    const parsed=Number(req.body.autoIntervalMinutes);
+    if(!Number.isInteger(parsed)||parsed<1||parsed>1440)return res.status(400).json({error:"autoIntervalMinutes must be an integer between 1 and 1440"});
+    autoIntervalMinutes=parsed;
+  }
+  const autoTradeProfile=req.body.autoTradeProfile!==undefined
+    ? String(req.body.autoTradeProfile||"").trim().toLowerCase()
+    : "balanced";
+  if(!VALID_PROFILES.includes(autoTradeProfile))return res.status(400).json({error:`autoTradeProfile must be one of: ${VALID_PROFILES.join(", ")}`});
+  if(!name)return res.status(400).json({error:"Name and a valid non-negative fee are required"});
+  const created=await withTransaction(async tx=>{
+    const portfolio=await tx.execute("INSERT INTO portfolios (user_id,type,cash_balance,cash_balance_cents) VALUES (NULL,'strategy',0,0)");
+    const strategy=await tx.execute(
+      "INSERT INTO strategies (name,description,fee,fee_cents,portfolio_id,status,risk_level,asset_focus,auto_trade_enabled,auto_interval_minutes,auto_trade_profile) VALUES (?,?,?,?,?,'active',?,?,?,?,?)",
+      [name,description,fee,feeCents,portfolio.lastInsertRowid,riskLevel,assetFocus,autoTradeEnabled,autoIntervalMinutes,autoTradeProfile]
+    );
+    await tx.execute("INSERT INTO admin_actions (admin_id,admin_email,action,target_user_id,reason) VALUES (?,?,?,?,?)",[req.user.id,req.user.email,"create_strategy",req.user.id,name]);
+    return {strategyId:strategy.lastInsertRowid,portfolioId:portfolio.lastInsertRowid};
+  });
+  res.status(201).json({message:"Strategy created",...created});
+}catch(err){res.status(err instanceof TypeError||err instanceof RangeError?400:500).json({error:err.message});}});
 
 router.patch("/strategies/:id",requirePermission("access_admin"),async(req,res)=>{try{
   const strategyId=parseInt(req.params.id,10);
@@ -330,7 +360,7 @@ router.patch("/strategies/:id",requirePermission("access_admin"),async(req,res)=
   const existing=await queryOne("SELECT * FROM strategies WHERE id=?",[strategyId]);
   if(!existing)return res.status(404).json({error:"Strategy not found"});
 
-  const {name,description,fee,status,riskLevel,assetFocus}=req.body||{};
+  const {name,description,fee,status,riskLevel,assetFocus,autoTradeEnabled,autoIntervalMinutes,autoTradeProfile}=req.body||{};
   const sets=[];
   const vals=[];
   if(name!==undefined){
@@ -360,12 +390,25 @@ router.patch("/strategies/:id",requirePermission("access_admin"),async(req,res)=
     if(!cleanFocus)return res.status(400).json({error:"assetFocus cannot be empty"});
     sets.push("asset_focus=?");vals.push(cleanFocus);
   }
+  if(autoTradeEnabled!==undefined){
+    sets.push("auto_trade_enabled=?");vals.push(autoTradeEnabled?1:0);
+  }
+  if(autoIntervalMinutes!==undefined){
+    const parsed=Number(autoIntervalMinutes);
+    if(!Number.isInteger(parsed)||parsed<1||parsed>1440)return res.status(400).json({error:"autoIntervalMinutes must be an integer between 1 and 1440"});
+    sets.push("auto_interval_minutes=?");vals.push(parsed);
+  }
+  if(autoTradeProfile!==undefined){
+    const cleanProfile=String(autoTradeProfile||"").trim().toLowerCase();
+    if(!VALID_PROFILES.includes(cleanProfile))return res.status(400).json({error:`autoTradeProfile must be one of: ${VALID_PROFILES.join(", ")}`});
+    sets.push("auto_trade_profile=?");vals.push(cleanProfile);
+  }
   if(!sets.length)return res.status(400).json({error:"No strategy fields provided to update"});
 
   vals.push(strategyId);
   await execute(`UPDATE strategies SET ${sets.join(",")} WHERE id=?`,vals);
   await logAdminAction(req.user,"update_strategy",req.user.id,`strategy ${strategyId}`);
-  const updated=await queryOne("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus FROM strategies WHERE id=?",[strategyId]);
+  const updated=await queryOne("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus,auto_trade_enabled,auto_interval_minutes,last_auto_trade_at,auto_trade_profile FROM strategies WHERE id=?",[strategyId]);
   res.json({
     message:"Strategy updated",
     strategy:{
@@ -376,6 +419,10 @@ router.patch("/strategies/:id",requirePermission("access_admin"),async(req,res)=
       status:updated.status,
       riskLevel:updated.risk_level,
       assetFocus:updated.asset_focus,
+      autoTradeEnabled:Boolean(updated.auto_trade_enabled),
+      autoIntervalMinutes:Number(updated.auto_interval_minutes||15),
+      lastAutoTradeAt:updated.last_auto_trade_at||null,
+      autoTradeProfile:updated.auto_trade_profile||"balanced",
     },
   });
 }catch(err){res.status(err instanceof TypeError||err instanceof RangeError?400:500).json({error:err.message});}});
@@ -447,7 +494,20 @@ router.post("/strategies/:id/trades",requirePermission("access_admin"),async(req
   }catch(err){res.status(500).json({error:err.message});}
 });
 
-router.get("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const strategies=await queryAll("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus FROM strategies ORDER BY id DESC");const enriched=[];for(const s of strategies){const value=await valuePortfolio(s.portfolio_id);const subCountRow=await queryOne("SELECT COUNT(*) as c FROM portfolios WHERE type='copier' AND strategy_id=?",[s.id]);enriched.push({id:s.id,name:s.name,description:s.description,fee:s.fee,status:s.status,riskLevel:s.risk_level||"Balanced",assetFocus:s.asset_focus||"Crypto & U.S. Equities",cashBalance:value?.cashBalance??0,holdingsValue:value?.holdingsValue??0,totalValue:value?.totalValue??0,subscribers:subCountRow.c});}res.json({strategies:enriched});}catch(err){res.status(500).json({error:err.message});}});
+router.post("/strategies/:id/auto-trade-now",requirePermission("access_admin"),async(req,res)=>{try{
+  const strategyId=parseInt(req.params.id,10);
+  if(!Number.isInteger(strategyId)||strategyId<=0)return res.status(400).json({error:"Invalid strategy id"});
+  const result=await executeAutoTradeForStrategy(strategyId,{adminId:req.user.id});
+  if(result.notFound)return res.status(404).json({error:result.error||"Strategy not found"});
+  if(result.skipped)return res.status(400).json({error:result.error||"Automated trade skipped",reason:result.reason,skipped:true});
+  await logAdminAction(req.user,"auto_trade_strategy",req.user.id,`${result.side} ${result.amount} ${result.symbol} on ${result.strategyName}`);
+  res.status(201).json({
+    message:`Executed ${result.side} ${result.amount} ${result.symbol} for ${result.strategyName}`,
+    ...result,
+  });
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.get("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const strategies=await queryAll("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus,auto_trade_enabled,auto_interval_minutes,last_auto_trade_at,auto_trade_profile FROM strategies ORDER BY id DESC");const enriched=[];for(const s of strategies){const value=await valuePortfolio(s.portfolio_id);const subCountRow=await queryOne("SELECT COUNT(*) as c FROM portfolios WHERE type='copier' AND strategy_id=?",[s.id]);enriched.push({id:s.id,name:s.name,description:s.description,fee:s.fee,status:s.status,riskLevel:s.risk_level||"Balanced",assetFocus:s.asset_focus||"Crypto & U.S. Equities",autoTradeEnabled:Boolean(s.auto_trade_enabled),autoIntervalMinutes:Number(s.auto_interval_minutes||15),lastAutoTradeAt:s.last_auto_trade_at||null,autoTradeProfile:s.auto_trade_profile||"balanced",cashBalance:value?.cashBalance??0,holdingsValue:value?.holdingsValue??0,totalValue:value?.totalValue??0,subscribers:subCountRow.c});}res.json({strategies:enriched});}catch(err){res.status(500).json({error:err.message});}});
 
 router.get("/strategies/mirror-jobs",requirePermission("access_admin"),async(req,res)=>{try{
   const status=req.query.status?String(req.query.status):null;
@@ -527,6 +587,157 @@ router.post("/managed/:userId/allocate",requirePermission("access_admin"),async(
   });
   if(outcome.error)return res.status(400).json({error:outcome.error});
   res.status(201).json({message:`Allocated ${amount} ${symbol} to ${targetUser.email}'s managed account`});
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.post("/managed/:portfolioId/withdraw",requirePermission("access_admin"),async(req,res)=>{try{
+  const portfolioId=Number(req.params.portfolioId);
+  if(!Number.isInteger(portfolioId)||portfolioId<=0)return res.status(400).json({error:"Invalid portfolioId"});
+  const destination=String(req.body?.destination||"user_cash").trim().toLowerCase();
+  if(!["user_cash","external"].includes(destination))return res.status(400).json({error:"destination must be 'user_cash' or 'external'"});
+  const reason=String(req.body?.reason||"").trim().slice(0,240);
+  const amountCents=parseMoneyToCents(req.body?.amount);
+  const amount=dollarsFromCents(amountCents);
+  const referenceId=generateReferenceId("TRF");
+
+  const outcome=await withTransaction(async tx=>{
+    const portfolio=await tx.queryOne("SELECT id,user_id,type,cash_balance_cents FROM portfolios WHERE id=? AND type='managed'",[portfolioId]);
+    if(!portfolio)return {error:"Managed account not found",status:404};
+    const deducted=await tx.execute(
+      "UPDATE portfolios SET cash_balance_cents=cash_balance_cents-?,updated_at=datetime('now') WHERE id=? AND type='managed' AND cash_balance_cents>=?",
+      [amountCents,portfolioId,amountCents]
+    );
+    if(deducted.rowsAffected===0)return {error:"Insufficient cash balance in managed account",status:400};
+
+    if(destination==="user_cash"){
+      const credited=await tx.execute(
+        "UPDATE users SET cash_balance_cents=cash_balance_cents+?,updated_at=datetime('now') WHERE id=?",
+        [amountCents,portfolio.user_id]
+      );
+      if(credited.rowsAffected===0)throw requestError("Managed account owner no longer exists",404);
+      await tx.execute(
+        `INSERT INTO internal_transfers (user_id,direction,portfolio_id,amount,amount_cents,reference_id,verification_status,status)
+         VALUES (?,'from_portfolio',?,?,?,?,'not_required','completed')`,
+        [portfolio.user_id,portfolioId,amount,amountCents,referenceId]
+      );
+    }
+
+    const actionDetail=`${destination==="user_cash"?"to user_cash":"external"} $${amount.toLocaleString()}${reason?` — ${reason}`:""} (portfolio #${portfolioId})`;
+    await tx.execute(
+      "INSERT INTO admin_actions (admin_id,admin_email,action,target_user_id,reason) VALUES (?,?,?,?,?)",
+      [req.user.id,req.user.email,"withdraw_managed_account",portfolio.user_id,actionDetail]
+    );
+    const destText=destination==="user_cash"?"returned to your main cash balance":"withdrawn externally";
+    await tx.execute(
+      "INSERT INTO activity_log (user_id,type,label,amount,amount_cents) VALUES (?,'managed_withdraw',?,?,?)",
+      [portfolio.user_id,`$${amount.toLocaleString()} ${destText} from your managed account (${referenceId})${reason?`: ${reason}`:""}`,amount,amountCents]
+    );
+
+    const updatedPortfolio=await tx.queryOne("SELECT cash_balance_cents FROM portfolios WHERE id=?",[portfolioId]);
+    const updatedUser=await tx.queryOne("SELECT cash_balance_cents FROM users WHERE id=?",[portfolio.user_id]);
+    return {
+      referenceId,
+      destination,
+      amount,
+      cashBalance:dollarsFromCents(Number(updatedPortfolio?.cash_balance_cents||0)),
+      mainCashBalance:dollarsFromCents(Number(updatedUser?.cash_balance_cents||0)),
+    };
+  });
+
+  if(outcome.error)return res.status(outcome.status||400).json({error:outcome.error});
+  res.json({
+    message:destination==="user_cash"
+      ? `Returned $${amount.toLocaleString()} from managed account to user main cash balance`
+      : `Debited $${amount.toLocaleString()} externally from managed account`,
+    ...outcome,
+  });
+}catch(err){res.status(err.status||(err instanceof TypeError||err instanceof RangeError?400:500)).json({error:err.message});}});
+
+router.get("/withdrawals",requirePermission("manage_requests"),async(req,res)=>{try{
+  const rows=await queryAll(
+    "SELECT * FROM admin_requests WHERE type='withdraw' ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC, id DESC"
+  );
+  const txIds=[];
+  const parsedPayloads=new Map();
+  for(const r of rows){
+    const payload=parse(r.payload);
+    parsedPayloads.set(r.id,payload);
+    const txId=Number(payload.transactionId);
+    if(Number.isInteger(txId)&&txId>0)txIds.push(txId);
+  }
+  const uniqueTxIds=Array.from(new Set(txIds));
+  const txMap=new Map();
+  if(uniqueTxIds.length){
+    const placeholders=uniqueTxIds.map(()=>"?").join(",");
+    const txRows=await queryAll(
+      `SELECT id,status,reference_id,release_eligible_at,destination_address,network,coin_key
+       FROM transactions WHERE id IN (${placeholders})`,
+      uniqueTxIds
+    );
+    for(const t of txRows)txMap.set(Number(t.id),t);
+  }
+
+  const nowMs=Date.now();
+  let pending=0,locked24h=0,readyToApprove=0,approved=0,rejected=0;
+  let totalPendingCents=0,totalApprovedCents=0;
+  const withdrawals=rows.map(r=>{
+    const payload=parsedPayloads.get(r.id)||{};
+    const txId=Number(payload.transactionId);
+    const tx=Number.isInteger(txId)?txMap.get(txId):null;
+    const availableAt=r.available_at||tx?.release_eligible_at||payload.releaseEligibleAt||null;
+    const releaseEligibleAt=tx?.release_eligible_at||r.available_at||payload.releaseEligibleAt||null;
+    const amountCents=Number(r.amount_cents||roundMoneyToCents(Number(r.amount||0)));
+
+    let isLocked24h=false;
+    let holdRemainingMs=0;
+    if(r.status==="pending"){
+      pending+=1;
+      totalPendingCents+=amountCents;
+      if(availableAt){
+        const normalized=String(availableAt).trim().replace(" ","T");
+        const unlockMs=new Date(normalized+(normalized.endsWith("Z")?"":"Z")).getTime();
+        if(!Number.isFinite(unlockMs)||unlockMs>nowMs){
+          isLocked24h=true;
+          locked24h+=1;
+          holdRemainingMs=Number.isFinite(unlockMs)?Math.max(0,unlockMs-nowMs):0;
+        }else{
+          readyToApprove+=1;
+        }
+      }else{
+        readyToApprove+=1;
+      }
+    }else if(r.status==="approved"){
+      approved+=1;
+      totalApprovedCents+=amountCents;
+    }else if(r.status==="rejected"){
+      rejected+=1;
+    }
+
+    return {
+      ...r,
+      available_at:availableAt,
+      release_eligible_at:releaseEligibleAt,
+      destination_address:tx?.destination_address||payload.destinationAddress||null,
+      network:tx?.network||payload.network||null,
+      coin_key:tx?.coin_key||payload.coinKey||null,
+      tx_status:tx?.status||null,
+      reference_id:tx?.reference_id||payload.referenceId||null,
+      is_locked_24h:isLocked24h,
+      hold_remaining_ms:holdRemainingMs,
+    };
+  });
+
+  res.json({
+    withdrawals,
+    summary:{
+      pending,
+      locked24h,
+      readyToApprove,
+      approved,
+      rejected,
+      totalPendingUsd:dollarsFromCents(totalPendingCents),
+      totalApprovedUsd:dollarsFromCents(totalApprovedCents),
+    },
+  });
 }catch(err){res.status(500).json({error:err.message});}});
 router.get("/summary",requirePermission("access_admin"),async(req,res)=>{try{const requests=await queryAll("SELECT * FROM admin_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100");const roles=(await queryAll("SELECT role_key,name,permissions,is_owner FROM roles ORDER BY is_owner DESC,name")).map(r=>({...r,permissions:parse(r.permissions)}));const adminRoleRows=await queryAll("SELECT role_key FROM roles WHERE is_owner=1 OR permissions LIKE '%\"access_admin\":true%' ORDER BY role_key");const adminRoles=adminRoleRows.map(r=>r.role_key).filter(Boolean);const members=adminRoles.length ? await queryAll(`SELECT id,email,name,avatar_url,role,account_status,created_at FROM users WHERE role IN (${adminRoles.map(()=>"?").join(",")}) ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`, adminRoles) : [];const updates=await queryAll("SELECT su.id,su.title,su.body,su.target_user_id,u.email AS target_email,su.created_at FROM site_updates su LEFT JOIN users u ON u.id=su.target_user_id ORDER BY su.created_at DESC,su.id DESC LIMIT 40");const violations=await queryAll(`SELECT u.id,u.email,u.name,u.account_status,'Multiple rejected admin requests' AS reason,'medium' AS severity FROM users u JOIN admin_requests ar ON ar.user_id=u.id AND ar.status='rejected' GROUP BY u.id HAVING COUNT(ar.id)>=3 UNION ALL SELECT id,email,name,account_status,COALESCE(ban_reason,'Account is terminated') AS reason,'high' AS severity FROM users WHERE account_status='banned'`);const metrics=await computeAdminMetrics();res.json({requests,roles,members,updates,violations,metrics});}catch(err){res.status(500).json({error:err.message});}});
 router.get("/metrics",requirePermission("access_admin"),async(req,res)=>{try{res.json({metrics:await computeAdminMetrics()});}catch(err){res.status(500).json({error:err.message});}});

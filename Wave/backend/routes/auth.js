@@ -778,11 +778,18 @@ router.post("/refresh", async (req, res) => {
 // ── Logout ────────────────────────────────────────────────────────────────────
 router.post("/logout", async (req, res) => {
   try {
-    const { refreshToken } = req.body;
+    const { refreshToken } = req.body || {};
     if (refreshToken) {
-      const stored = await queryOne("SELECT session_id FROM refresh_tokens WHERE token = ?", [refreshToken]);
-      if (stored?.session_id) {
-        await execute("UPDATE sessions SET logout_at = datetime('now') WHERE id = ?", [stored.session_id]);
+      const stored = await queryOne("SELECT session_id, user_id FROM refresh_tokens WHERE token = ?", [refreshToken]);
+      if (stored?.session_id != null) {
+        await execute(
+          "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
+          [stored.session_id, stored.user_id]
+        );
+        await execute(
+          "DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?",
+          [stored.session_id, stored.user_id]
+        );
       }
       await execute("DELETE FROM refresh_tokens WHERE token = ?", [refreshToken]);
     }
@@ -1117,7 +1124,7 @@ router.delete("/trusted-devices/:sessionId", authenticate, async (req, res) => {
   }
 });
 
-router.post("/sessions/:id/logout", authenticate, async (req, res) => {
+async function endUserSession(req, res) {
   try {
     const sessionId = Number(req.params.id);
     if (!Number.isInteger(sessionId) || sessionId < 1)
@@ -1128,12 +1135,15 @@ router.post("/sessions/:id/logout", authenticate, async (req, res) => {
       [sessionId, req.user.id]
     );
     if (!result.rowsAffected) return res.status(404).json({ error: "Active device not found" });
-    await execute("DELETE FROM refresh_tokens WHERE session_id = ?", [sessionId]);
+    await execute("DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?", [sessionId, req.user.id]);
     res.json({ message: "Device signed out" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+}
+
+router.delete("/sessions/:id", authenticate, endUserSession);
+router.post("/sessions/:id/logout", authenticate, endUserSession);
 
 // ── Update profile ─────────────────────────────────────────────────────────────
 router.patch("/profile", authenticate, async (req, res) => {

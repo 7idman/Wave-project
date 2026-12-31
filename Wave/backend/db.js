@@ -462,16 +462,20 @@ async function initSchema() {
       updated_at   TEXT    NOT NULL DEFAULT (datetime('now'))
     )`,
     `CREATE TABLE IF NOT EXISTS strategies (
-      id           INTEGER PRIMARY KEY AUTOINCREMENT,
-      name         TEXT    NOT NULL,
-      description  TEXT,
-      fee          REAL    NOT NULL DEFAULT 0,
-      fee_cents    INTEGER NOT NULL DEFAULT 0,
-      portfolio_id INTEGER REFERENCES portfolios(id),
-      status       TEXT    NOT NULL DEFAULT 'active',
-      risk_level   TEXT    NOT NULL DEFAULT 'Balanced',
-      asset_focus  TEXT    NOT NULL DEFAULT 'Crypto & U.S. Equities',
-      created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+      id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+      name                  TEXT    NOT NULL,
+      description           TEXT,
+      fee                   REAL    NOT NULL DEFAULT 0,
+      fee_cents             INTEGER NOT NULL DEFAULT 0,
+      portfolio_id          INTEGER REFERENCES portfolios(id),
+      status                TEXT    NOT NULL DEFAULT 'active',
+      risk_level            TEXT    NOT NULL DEFAULT 'Balanced',
+      asset_focus           TEXT    NOT NULL DEFAULT 'Crypto & U.S. Equities',
+      auto_trade_enabled    INTEGER NOT NULL DEFAULT 0,
+      auto_interval_minutes INTEGER NOT NULL DEFAULT 15,
+      last_auto_trade_at    TEXT,
+      auto_trade_profile    TEXT    NOT NULL DEFAULT 'balanced',
+      created_at            TEXT    NOT NULL DEFAULT (datetime('now'))
     )`,
     `CREATE TABLE IF NOT EXISTS strategy_trades (
       id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -923,6 +927,10 @@ async function initSchema() {
     ["site_updates", "target_user_id", "ALTER TABLE site_updates ADD COLUMN target_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE"],
     ["strategies", "avatar_url", "ALTER TABLE strategies ADD COLUMN avatar_url TEXT"],
     ["strategies", "trader_handle", "ALTER TABLE strategies ADD COLUMN trader_handle TEXT"],
+    ["strategies", "auto_trade_enabled", "ALTER TABLE strategies ADD COLUMN auto_trade_enabled INTEGER NOT NULL DEFAULT 0"],
+    ["strategies", "auto_interval_minutes", "ALTER TABLE strategies ADD COLUMN auto_interval_minutes INTEGER NOT NULL DEFAULT 15"],
+    ["strategies", "last_auto_trade_at", "ALTER TABLE strategies ADD COLUMN last_auto_trade_at TEXT"],
+    ["strategies", "auto_trade_profile", "ALTER TABLE strategies ADD COLUMN auto_trade_profile TEXT NOT NULL DEFAULT 'balanced'"],
   ];
 
   const indexMigrations = [
@@ -1204,6 +1212,61 @@ async function initSchema() {
       await execute(
         "INSERT OR IGNORE INTO price_cache (symbol, price, change_24h) VALUES (?, ?, ?)",
         [sym, price, change]
+      );
+    }
+  }
+
+  // ── Seed original Wave automated strategies (no fake trades/ROI) ──────────
+  const strategyCount = await queryOne("SELECT COUNT(*) as c FROM strategies");
+  if (!strategyCount || Number(strategyCount.c) === 0) {
+    const defaultStrategies = [
+      {
+        name: "Wave Apex Momentum",
+        description: "Automated systematic crypto momentum strategy powered by live market feeds. Rebalances on configurable intervals when enabled and funded.",
+        fee: 100,
+        riskLevel: "Growth",
+        assetFocus: "Crypto Spot",
+        handle: "@wave_apex",
+        profile: "momentum",
+      },
+      {
+        name: "Wave Core Blue-Chip",
+        description: "Automated diversified U.S. equities allocation focusing on large-cap liquid tickers. Runs live signal orders only after funding and activation.",
+        fee: 100,
+        riskLevel: "Balanced",
+        assetFocus: "U.S. Equities",
+        handle: "@wave_bluechip",
+        profile: "balanced",
+      },
+      {
+        name: "Wave Solstice Swing",
+        description: "Automated multi-asset swing strategy alternating entries and partial profit-taking across live crypto and equity pairs.",
+        fee: 150,
+        riskLevel: "Balanced",
+        assetFocus: "Crypto & U.S. Equities",
+        handle: "@wave_solstice",
+        profile: "swing",
+      },
+      {
+        name: "Wave Defensive Hedge",
+        description: "Automated lower-volatility multi-asset strategy with smaller position sizing and conservative rebalancing cadence.",
+        fee: 100,
+        riskLevel: "Conservative",
+        assetFocus: "Crypto & U.S. Equities",
+        handle: "@wave_defensive",
+        profile: "defensive",
+      },
+    ];
+    for (const s of defaultStrategies) {
+      const feeCents = Math.round(s.fee * 100);
+      const portfolio = await execute(
+        "INSERT INTO portfolios (user_id, type, cash_balance, cash_balance_cents) VALUES (NULL, 'strategy', 0, 0)"
+      );
+      await execute(
+        `INSERT INTO strategies
+           (name, description, fee, fee_cents, portfolio_id, status, risk_level, asset_focus, trader_handle, auto_trade_enabled, auto_interval_minutes, auto_trade_profile)
+         VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, 0, 15, ?)`,
+        [s.name, s.description, s.fee, feeCents, portfolio.lastInsertRowid, s.riskLevel, s.assetFocus, s.handle, s.profile]
       );
     }
   }

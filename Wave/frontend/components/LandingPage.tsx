@@ -18,48 +18,26 @@ export const VERIFIED_REGULATORY_LICENSES: Array<{
   url?: string;
 }> = [];
 
-const SECURITY_STANDARDS = [
+const ACCOUNT_PROTECTIONS = [
   {
-    name: "Cloudflare Edge & Turnstile",
-    badge: "Active",
-    badgeKind: "ok" as const,
-    detail: "Bot defense, encrypted edge routing, and challenge protection guarding sign-in and account creation.",
-    icon: "Globe" as const,
-  },
-  {
-    name: "TLS 1.3 & AES-256 Storage",
-    badge: "Active",
-    badgeKind: "ok" as const,
-    detail: "Encrypted data in transit and encrypted vault storage protecting sensitive identity verification files.",
+    name: "Protected Sign-In",
+    detail: "Extra code checks keep your account yours.",
     icon: "Lock" as const,
   },
   {
-    name: "Live KYC, AML & Phone OTP",
-    badge: "Active",
-    badgeKind: "ok" as const,
-    detail: "Multi-step identity checks combining government ID review, phone verification, and live camera gesture checks.",
+    name: "Private ID Verification",
+    detail: "Quick encrypted review before funding or trading.",
     icon: "ShieldCheck" as const,
   },
   {
-    name: "PCI-DSS Handling Practices",
-    badge: "Alignment",
-    badgeKind: "meta" as const,
-    detail: "Card security codes (CVV) are discarded immediately and full card numbers are never kept in plaintext.",
-    icon: "FileCheck2" as const,
+    name: "24-Hour Withdrawal Pause",
+    detail: "Time to catch and stop any transfer you didn't make.",
+    icon: "Clock" as const,
   },
   {
-    name: "SOC 2 Security Controls",
-    badge: "Framework",
-    badgeKind: "meta" as const,
-    detail: "Role-based staff permissions, full admin audit logs, and 24-hour withdrawal review holds across sensitive actions.",
-    icon: "Shield" as const,
-  },
-  {
-    name: "ISO/IEC 27001 Principles",
-    badge: "Framework",
-    badgeKind: "meta" as const,
-    detail: "Session device controls, TOTP two-factor authentication, backup codes, and least-privilege secret handling.",
-    icon: "CheckCircle2" as const,
+    name: "24/7 Live Support",
+    detail: "Real help anytime you have a question.",
+    icon: "HelpCircle" as const,
   },
 ];
 
@@ -1025,31 +1003,28 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Security Standards & Compliance Readiness */}
+        {/* Account Protection */}
         <section id="certifications" className="landing-section landing-section-subtle" aria-labelledby="certs-heading">
           <div className="landing-container">
             <div className="section-head-row">
               <div>
                 <h2 id="certs-heading" className="section-title-display">
-                  Security standards &amp; compliance
+                  Built to protect your account
                 </h2>
                 <p className="section-sub-lead">
-                  Active technical protections and industry security frameworks safeguarding every Wave account.
+                  Simple safeguards working quietly in the background for every Wave member.
                 </p>
               </div>
             </div>
 
             <div className="cert-grid">
-              {SECURITY_STANDARDS.map((item) => {
+              {ACCOUNT_PROTECTIONS.map((item) => {
                 const Icon = ObservatoryIcons[item.icon];
                 return (
                   <article key={item.name} className="cert-card">
                     <div className="cert-card-head">
                       <span className="cert-icon-wrap" aria-hidden="true">
                         <Icon size={18} />
-                      </span>
-                      <span className={item.badgeKind === "ok" ? "status-pill status-pill-ok" : "meta-tag"}>
-                        {item.badge}
                       </span>
                     </div>
                     <h3 className="cert-card-title">{item.name}</h3>
@@ -1071,10 +1046,6 @@ export function LandingPage({
                 ))}
               </div>
             )}
-
-            <p className="cert-footnote">
-              Wave enforces the active security controls listed above and aligns platform operations with widely recognized industry standards. Third-party audit certificates and regional regulatory license numbers will be published here with verifiable IDs once issued.
-            </p>
           </div>
         </section>
 

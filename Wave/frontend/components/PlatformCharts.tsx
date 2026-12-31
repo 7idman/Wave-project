@@ -316,3 +316,63 @@ export function MarketSparkline({ data, positive }: { data: ChartPt[]; positive:
     </div>
   );
 }
+
+export function StrategyEquitySparkline({
+  data,
+  positive = true,
+}: {
+  data: Array<{ t: string; v: number }>;
+  positive?: boolean;
+}) {
+  const gradId = useId().replace(/:/g, "");
+  const strokeColor = positive ? "var(--success)" : "var(--error)";
+  if (!data || data.length < 2) {
+    return (
+      <div
+        className="strategy-sparkline-box"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 11.5,
+          color: "var(--ink-3)",
+          border: "1px dashed var(--border)",
+          borderRadius: "var(--radius-sm)",
+        }}
+      >
+        Chart builds live as trades execute
+      </div>
+    );
+  }
+  return (
+    <div className="strategy-sparkline-box" aria-label="Strategy live equity curve">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <AreaChart data={data} margin={{ top: 6, right: 4, left: 4, bottom: 4 }}>
+          <defs>
+            <linearGradient id={`stratGrad-${gradId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={strokeColor} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={strokeColor} stopOpacity={0.01} />
+            </linearGradient>
+          </defs>
+          <YAxis
+            hide
+            domain={([dataMin, dataMax]: readonly [number, number]) => {
+              const span = dataMax - dataMin;
+              const pad = span > 0 ? span * 0.16 : Math.max(Math.abs(dataMax) * 0.005, 0.25);
+              return [dataMin - pad, dataMax + pad] as [number, number];
+            }}
+          />
+          <Area
+            type="monotone"
+            dataKey="v"
+            stroke={strokeColor}
+            strokeWidth={2}
+            fill={`url(#stratGrad-${gradId})`}
+            dot={false}
+            isAnimationActive={false}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

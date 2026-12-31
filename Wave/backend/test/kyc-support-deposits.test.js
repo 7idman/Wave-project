@@ -774,8 +774,8 @@ test("prices anonymity proxy routes (/fx and /live-metrics) cache upstream respo
     assert.equal(fx1.base, "USD");
     assert.equal(fx1.rates.EUR, 0.92);
     assert.equal(fx1.rates.GBP, 0.79);
-    assert.equal(fx1.rates.NGN, 1550);
-    assert.equal(fx2.rates.NGN, 1550);
+    assert.equal(fx1.rates.NGN, undefined);
+    assert.equal(fx2.rates.GBP, 0.79);
     assert.equal(fxCalls, 2); // 1 fail + 1 cached success
   } finally {
     global.fetch = originalFetch;
