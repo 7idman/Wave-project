@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Price } from "../types";
 import { COINS } from "../data/market";
 import { LANGUAGE_OPTIONS } from "../data/languages";
@@ -163,10 +163,20 @@ export function LandingPage({
   const [marketSearch, setMarketSearch] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [weeklyAmount, setWeeklyAmount] = useState(250);
   const [simPreset, setSimPreset] = useState<keyof typeof SIMULATOR_PRESETS>("balanced");
   const landingRef = useRef<HTMLDivElement>(null);
   useLandingMotion(landingRef, true);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 24);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const coinList = Object.values(COINS);
   const heroMarkets = useMemo(() => {
@@ -255,7 +265,9 @@ export function LandingPage({
         Skip to main content
       </a>
 
-      <header className="landing-header">
+      <header
+        className={`landing-header${isScrolled ? " is-scrolled" : ""}${mobileMenuOpen ? " is-menu-open" : ""}`}
+      >
         <div className="landing-header-inner">
           <a
             href="#top"

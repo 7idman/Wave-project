@@ -855,6 +855,26 @@ async function initSchema() {
       vip_interests        TEXT    NOT NULL DEFAULT '[]',
       updated_at           TEXT    NOT NULL DEFAULT (datetime('now'))
     )`,
+    `CREATE TABLE IF NOT EXISTS vip_memberships (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id            INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      tier               TEXT NOT NULL CHECK(tier IN ('monthly','lifetime')),
+      status             TEXT NOT NULL CHECK(status IN ('pending','active','revoked')) DEFAULT 'pending',
+      withdrawal_fee_pct REAL NOT NULL DEFAULT 0,
+      approved_by        INTEGER,
+      approved_at        TEXT,
+      created_at         TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at         TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE TABLE IF NOT EXISTS vip_digests (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      tier_scope   TEXT NOT NULL CHECK(tier_scope IN ('all','lifetime')) DEFAULT 'all',
+      subject      TEXT NOT NULL,
+      summary      TEXT NOT NULL,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      sent_count   INTEGER NOT NULL DEFAULT 0,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
   ];
 
   const columnMigrations = [
@@ -966,6 +986,8 @@ async function initSchema() {
     "CREATE INDEX IF NOT EXISTS idx_crypto_deposit_assignments_user ON crypto_deposit_assignments(user_id, id DESC)",
     "CREATE INDEX IF NOT EXISTS idx_investment_plans_user ON investment_plans(user_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_mfa_challenges_user_expires ON mfa_challenges(user_id, expires_at)",
+    "CREATE INDEX IF NOT EXISTS idx_vip_memberships_status ON vip_memberships(status, tier)",
+    "CREATE INDEX IF NOT EXISTS idx_vip_digests_scope_created ON vip_digests(tier_scope, created_at DESC)",
   ];
 
   // Fiat values are persisted as integer cents. The legacy REAL columns stay
@@ -1217,6 +1239,12 @@ async function initSchema() {
   }
 
   // ── Seed original Wave automated strategies (no fake trades/ROI) ──────────
+  const defaultStrategyAvatars = [
+    ["Wave Apex Momentum", "/assets/strategies/apex.png"],
+    ["Wave Core Blue-Chip", "/assets/strategies/bluechip.png"],
+    ["Wave Solstice Swing", "/assets/strategies/solstice.png"],
+    ["Wave Defensive Hedge", "/assets/strategies/defensive.png"],
+  ];
   const strategyCount = await queryOne("SELECT COUNT(*) as c FROM strategies");
   if (!strategyCount || Number(strategyCount.c) === 0) {
     const defaultStrategies = [
@@ -1228,6 +1256,7 @@ async function initSchema() {
         assetFocus: "Crypto Spot",
         handle: "@wave_apex",
         profile: "momentum",
+        avatarUrl: "/assets/strategies/apex.png",
       },
       {
         name: "Wave Core Blue-Chip",
@@ -1237,6 +1266,7 @@ async function initSchema() {
         assetFocus: "U.S. Equities",
         handle: "@wave_bluechip",
         profile: "balanced",
+        avatarUrl: "/assets/strategies/bluechip.png",
       },
       {
         name: "Wave Solstice Swing",
@@ -1246,6 +1276,7 @@ async function initSchema() {
         assetFocus: "Crypto & U.S. Equities",
         handle: "@wave_solstice",
         profile: "swing",
+        avatarUrl: "/assets/strategies/solstice.png",
       },
       {
         name: "Wave Defensive Hedge",
@@ -1255,6 +1286,7 @@ async function initSchema() {
         assetFocus: "Crypto & U.S. Equities",
         handle: "@wave_defensive",
         profile: "defensive",
+        avatarUrl: "/assets/strategies/defensive.png",
       },
     ];
     for (const s of defaultStrategies) {
@@ -1264,11 +1296,17 @@ async function initSchema() {
       );
       await execute(
         `INSERT INTO strategies
-           (name, description, fee, fee_cents, portfolio_id, status, risk_level, asset_focus, trader_handle, auto_trade_enabled, auto_interval_minutes, auto_trade_profile)
-         VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, 0, 15, ?)`,
-        [s.name, s.description, s.fee, feeCents, portfolio.lastInsertRowid, s.riskLevel, s.assetFocus, s.handle, s.profile]
+           (name, description, fee, fee_cents, portfolio_id, status, risk_level, asset_focus, avatar_url, trader_handle, auto_trade_enabled, auto_interval_minutes, auto_trade_profile)
+         VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 0, 15, ?)`,
+        [s.name, s.description, s.fee, feeCents, portfolio.lastInsertRowid, s.riskLevel, s.assetFocus, s.avatarUrl, s.handle, s.profile]
       );
     }
+  }
+  for (const [strategyName, avatarUrl] of defaultStrategyAvatars) {
+    await execute(
+      "UPDATE strategies SET avatar_url = ? WHERE name = ? AND avatar_url IS NULL",
+      [avatarUrl, strategyName]
+    );
   }
 
   // ── Seed site updates ──────────────────────────────────────────────────────

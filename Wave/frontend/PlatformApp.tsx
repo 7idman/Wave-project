@@ -21,6 +21,7 @@ import { AssetIcon, CoinIcon, WaveLogo, AppIcon, CT, Toggle, Modal } from "./com
 import { Turnstile, preloadTurnstileScript } from "./components/Turnstile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { WalletBalanceHistoryChart, StrategyEquitySparkline } from "./components/PlatformCharts";
+import { StrategyProfileView } from "./components/StrategyProfileView";
 import { BusyText, EmptyState, PanelLoading } from "./components/PlatformFeedback";
 import { ProductIcon } from "./components/ProductIcons";
 import { PortfolioPage } from "./pages/PortfolioPage";
@@ -152,15 +153,29 @@ export default function App(){
   const PAGE_PATHS:Record<string,string>={
     dashboard:"/dashboard",trade:"/trade",stocks:"/stocks",transactions:"/transactions",
     portfolio:"/portfolio",history:"/history",invest:"/invest",copy:"/copy",
-    managed:"/managed",referrals:"/referrals",admin:"/admin",settings:"/settings",
-    notifications:"/notifications",privacy:"/privacy",coin:"/coin",
+    strategy:"/copy",managed:"/managed",referrals:"/referrals",admin:"/admin",
+    settings:"/settings",notifications:"/notifications",privacy:"/privacy",coin:"/coin",
   };
   const pathToWorkspacePage=(pathname:string):string=>{
     const clean=(pathname||"/").toLowerCase().replace(/\/+$/,"")||"/";
     if(clean.startsWith("/coin")) return "coin";
-    const match=Object.entries(PAGE_PATHS).find(([,p])=>clean===p);
+    if(/^\/copy\/\d+$/.test(clean)) return "strategy";
+    const match=Object.entries(PAGE_PATHS).find(([k,p])=>k!=="strategy"&&clean===p);
     return match?match[0]:"dashboard";
   };
+  const[selectedStrategyId,setSelectedStrategyId]=useState<number|null>(()=>{
+    if(typeof window==="undefined") return null;
+    const m=(window.location.pathname||"").match(/^\/copy\/(\d+)/i);
+    return m?Number(m[1]):null;
+  });
+  const[selectedStrategyProfile,setSelectedStrategyProfile]=useState<Strategy|null>(null);
+  const[strategyProfileLoading,setStrategyProfileLoading]=useState(false);
+  const[vipState,setVipState]=useState<{
+    membership:{tier:"monthly"|"lifetime";status:string;withdrawal_fee_pct?:number;approved_at?:string|null}|null;
+    withdrawalFeePct:number;
+    standardWithdrawalFeePct:number;
+    digests:Array<{id:number;tier_scope:string;subject:string;summary:string;payload_json?:string;created_at:string}>;
+  }|null>(null);
   const[page,setPage]         =useState<string>(()=>{
     if(typeof window==="undefined") return "dashboard";
     return pathToWorkspacePage(window.location.pathname);
@@ -393,10 +408,23 @@ export default function App(){
   const[expandedStrategySignals,setExpandedStrategySignals]=useState<Record<number,boolean>>({});
   const[strategyFilter,setStrategyFilter]=useState<"all"|"following"|"Conservative"|"Balanced"|"Growth">("all");
   const[strategySearch,setStrategySearch]=useState("");
+  const openStrategyProfile=(strategyId:number)=>{
+    setSelectedStrategyId(strategyId);
+    const localMatch=strategies.find(s=>s.id===strategyId)||null;
+    setSelectedStrategyProfile(localMatch);
+    setPage("strategy");
+    setSbOpen(false);
+    if(typeof window!=="undefined"){
+      const nextPath=`/copy/${strategyId}`;
+      if(window.location.pathname!==nextPath) window.history.pushState({page:"strategy",strategyId},"",nextPath);
+      window.scrollTo({top:0});
+    }
+  };
   const toggleStrategyFollow=async(strategyId:number)=>{
     try{
       const res=await api.post(`/strategies/${strategyId}/follow`,{});
       setStrategies(prev=>prev.map(s=>s.id===strategyId?{...s,isFollowing:Boolean(res?.following),socialFollowerCount:Number(res?.socialFollowerCount??s.socialFollowerCount??0)}:s));
+      setSelectedStrategyProfile(prev=>prev&&prev.id===strategyId?{...prev,isFollowing:Boolean(res?.following),socialFollowerCount:Number(res?.socialFollowerCount??prev.socialFollowerCount??0)}:prev);
       toast2(res?.following?"Following strategy":"Unfollowed strategy");
     }catch(e:any){
       toast2(e.message||"Could not update follow status","⚠",false);
@@ -406,6 +434,7 @@ export default function App(){
     try{
       const res=await api.post(`/strategies/${strategyId}/like`,{});
       setStrategies(prev=>prev.map(s=>s.id===strategyId?{...s,isLiked:Boolean(res?.liked),likeCount:Number(res?.likeCount??s.likeCount??0)}:s));
+      setSelectedStrategyProfile(prev=>prev&&prev.id===strategyId?{...prev,isLiked:Boolean(res?.liked),likeCount:Number(res?.likeCount??prev.likeCount??0)}:prev);
     }catch(e:any){
       toast2(e.message||"Could not update like","⚠",false);
     }
@@ -748,6 +777,7 @@ export default function App(){
     loadData().finally(()=>setAccountLoading(false));
     loadKycStatus();
     api.get("/account/tier").then(setTierInfo).catch(e=>console.warn("tier:",e.message));
+    api.get("/account/vip").then((d:any)=>setVipState(d)).catch(()=>{});
     api.get("/account/preferences").then((prefs:any)=>{
       if(typeof prefs?.tradeAlerts==="boolean") setTradeAlerts(prefs.tradeAlerts);
       if(Array.isArray(prefs?.investmentInterests)) setInvestmentInterests(prefs.investmentInterests);
@@ -777,6 +807,18 @@ export default function App(){
       api.get("/notifications/activity").then(d=>setActivities(d.activities??[])).catch(e=>console.warn("activity:",e.message)),
     ]).finally(()=>setNotifLoading(false));
   },[page,userId]);
+  useEffect(()=>{
+    if(!userId||page!=="strategy"||!selectedStrategyId) return;
+    setStrategyProfileLoading(true);
+    api.get(`/strategies/${selectedStrategyId}`)
+      .then((d:any)=>setSelectedStrategyProfile(d?.strategy||d||null))
+      .catch(()=>setSelectedStrategyProfile(null))
+      .finally(()=>setStrategyProfileLoading(false));
+  },[userId,page,selectedStrategyId]);
+  useEffect(()=>{
+    if(!userId||page!=="managed") return;
+    api.get("/account/vip").then((d:any)=>setVipState(d)).catch(()=>{});
+  },[userId,page]);
 
   const loadCopiers=useCallback(async()=>{
     if(!userId) return;
@@ -2048,7 +2090,7 @@ export default function App(){
     {id:"referrals",icon:"gift" as const,label:"Referrals"},
   ];
   const FEATURED_PLAN_PRICES:Record<string,number>={Foundation:250,Momentum:1000,Legacy:10000};
-  const pageTitle:Record<string,string>={invest:"Investment Plans",copy:"Signal Copier",managed:"Account Management",referrals:"Referrals"};
+  const pageTitle:Record<string,string>={invest:"Investment Plans",copy:"Signal Copier",strategy:"Strategy Profile",managed:"Account Management",referrals:"Referrals"};
   const nav=(id:string)=>{
     if(id==="transactions") setTtype(prev=>prev==="withdraw"?"withdraw":"deposit");
     else if(id==="trade") setTtype(prev=>prev==="sell"?"sell":"buy");
@@ -3974,7 +4016,11 @@ export default function App(){
                         return (
                         <div key={s.id} className="strategy-card-liquid">
                           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10}}>
-                            <div style={{display:"flex",alignItems:"center",gap:10,minInlineSize:0}}>
+                            <button
+                              type="button"
+                              onClick={()=>openStrategyProfile(s.id)}
+                              style={{display:"flex",alignItems:"center",gap:10,minInlineSize:0,background:"transparent",border:0,padding:0,textAlign:"start",cursor:"pointer"}}
+                            >
                               <div className="strategy-avatar-chip" aria-hidden="true">
                                 {s.avatarUrl?<img src={s.avatarUrl} alt=""/>:initials}
                               </div>
@@ -3984,7 +4030,7 @@ export default function App(){
                                   {s.traderHandle?`@${s.traderHandle.replace(/^@/,"")}`:`${Number(s.tradeCount||0)} trade${Number(s.tradeCount||0)===1?"":"s"} logged`}
                                 </div>
                               </div>
-                            </div>
+                            </button>
                             <div style={{display:"flex",gap:6,flexWrap:"wrap",justifyContent:"flex-end"}}>
                               {s.riskLevel&&<span className="status-pill status-pill-info">{s.riskLevel}</span>}
                             </div>
@@ -4082,7 +4128,10 @@ export default function App(){
                               </div>
                             )}
                           </div>
-                          <button type="button" className="btn btn-primary btn-sm btn-full" onClick={()=>handleConnectStrategy(s.id,s.name)}>Connect - ${s.fee.toLocaleString()}</button>
+                          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                            <button type="button" className="btn btn-secondary btn-sm" style={{flex:"1 1 110px"}} onClick={()=>openStrategyProfile(s.id)}>View Profile</button>
+                            <button type="button" className="btn btn-primary btn-sm" style={{flex:"1 1 120px"}} onClick={()=>handleConnectStrategy(s.id,s.name)}>Connect - ${s.fee.toLocaleString()}</button>
+                          </div>
                         </div>
                         );
                       })}
@@ -4384,45 +4433,106 @@ export default function App(){
               ))}
 
               <div className="surface-panel">
-                <div className="panel-header"><h2 className="panel-title">VIP &amp; Inner Circle</h2></div>
+                <div className="panel-header" style={{flexWrap:"wrap",gap:8}}>
+                  <h2 className="panel-title">VIP &amp; Inner Circle</h2>
+                  {vipState?.membership?.status==="active"&&(
+                    <span className="status-pill status-pill-ok">
+                      Active: VIP {vipState.membership.tier==="lifetime"?"Lifetime":"Monthly"} ({vipState.withdrawalFeePct}% withdrawal fee)
+                    </span>
+                  )}
+                </div>
                 <div className="grid-3-col">
-                  {[["VIP Monthly","$149 / month"],["VIP Lifetime","$1,499 once"],["Inner Circle","By invitation"]].map((x,idx)=>{
-                    const tier=x[0];
-                    const registered=vipInterests.includes(tier);
-                    const busy=vipBusyTier===tier;
+                  {[
+                    {name:"VIP Monthly",tierKey:"monthly" as const,price:"$149 / month",desc:"Weekly AI & admin market briefings on trending crypto and active signal copiers, sent to your inbox and email."},
+                    {name:"VIP Lifetime",tierKey:"lifetime" as const,price:"$1,499 once",desc:"Everything in Monthly plus lowered 0% withdrawal fee perk and weekly U.S. stock & crypto capital-allocation briefings."},
+                    {name:"Inner Circle",tierKey:null,price:"By invitation",desc:"Direct portfolio consultations, private briefings, and priority desk support."},
+                  ].map((x,idx)=>{
+                    const isActiveTier=vipState?.membership?.status==="active"&&x.tierKey&&vipState.membership.tier===x.tierKey;
+                    const isPendingTier=vipState?.membership?.status==="pending"&&x.tierKey&&vipState.membership.tier===x.tierKey;
+                    const registered=Boolean(isActiveTier||isPendingTier||vipInterests.includes(x.name));
+                    const busy=vipBusyTier===x.name;
                     return (
-                    <div key={tier} style={{padding:16,border:"1px solid var(--border)",borderRadius:"var(--radius-md)",background:"var(--bg-subtle)",display:"flex",flexDirection:"column",gap:8}}>
+                    <div key={x.name} className="vip-tier-card" style={{padding:16,border:"1px solid var(--border)",borderRadius:"var(--radius-md)",background:"var(--bg-subtle)",display:"flex",flexDirection:"column",gap:8}}>
                       <span className="meta-tag" style={{alignSelf:"flex-start"}}>Tier 0{idx+1}</span>
-                      <b style={{color:"var(--ink)"}}>{tier}</b>
-                      <div className="mono" style={{fontSize:18,fontWeight:700,color:"var(--ink)"}}>{x[1]}</div>
-                      <p className="text-secondary" style={{fontSize:13,lineHeight:1.45,flex:1}}>Premium signals, market briefings and priority support.</p>
+                      <b style={{color:"var(--ink)"}}>{x.name}</b>
+                      <div className="mono" style={{fontSize:18,fontWeight:700,color:"var(--ink)"}}>{x.price}</div>
+                      <p className="text-secondary" style={{fontSize:13,lineHeight:1.45,flex:1}}>{x.desc}</p>
                       <button
                         type="button"
-                        className={`btn ${registered?"btn-primary":"btn-secondary"} btn-sm`}
+                        className={`btn ${isActiveTier?"btn-dark":registered?"btn-primary":"btn-secondary"} btn-sm`}
                         disabled={registered||busy}
                         style={{alignSelf:"flex-start",marginTop:4}}
                         onClick={async()=>{
-                          setVipBusyTier(tier);
+                          setVipBusyTier(x.name);
                           try{
-                            const [prefRes,reqRes]=await Promise.all([
-                              api.patch("/account/preferences",{vipInterest:tier}),
-                              api.post("/requests/vip-interest",{tier}),
-                            ]);
-                            if(Array.isArray(prefRes?.vipInterests)) setVipInterests(prefRes.vipInterests);
-                            else setVipInterests(prev=>prev.includes(tier)?prev:[...prev,tier]);
-                            toast2(reqRes?.message||`${tier} interest saved.`);
-                          }catch(e:any){toast2(e.message||"Could not save interest.","⚠",false);}
+                            if(x.tierKey){
+                              await api.post("/requests/vip-membership",{tier:x.tierKey});
+                              const fresh=await api.get("/account/vip").catch(()=>null);
+                              if(fresh) setVipState(fresh);
+                              toast2(`${x.name} request sent to admin for approval.`);
+                            }else{
+                              const [prefRes,reqRes]=await Promise.all([
+                                api.patch("/account/preferences",{vipInterest:x.name}),
+                                api.post("/requests/vip-interest",{tier:x.name}),
+                              ]);
+                              if(Array.isArray(prefRes?.vipInterests)) setVipInterests(prefRes.vipInterests);
+                              else setVipInterests(prev=>prev.includes(x.name)?prev:[...prev,x.name]);
+                              toast2(reqRes?.message||`${x.name} interest saved.`);
+                            }
+                          }catch(e:any){toast2(e.message||"Could not submit VIP request.","⚠",false);}
                           finally{setVipBusyTier(null);}
                         }}
                       >
-                        {registered?"Registered":busy?"Saving…":"Register interest"}
+                        {isActiveTier?"Active":isPendingTier?"Pending Approval":registered?"Registered":busy?"Submitting…":x.tierKey?`Request ${x.name}`:"Register interest"}
                       </button>
                     </div>
                   );})}
                 </div>
               </div>
+
+              {vipState?.membership?.status==="active"&&(
+                <div className="surface-panel">
+                  <div className="panel-header">
+                    <h2 className="panel-title">VIP Weekly Market Briefings</h2>
+                    <span className="meta-tag">{vipState.digests?.length||0} Briefings</span>
+                  </div>
+                  {!vipState.digests?.length?(
+                    <EmptyState compact title="No briefings yet" description="Weekly crypto, equity, and signal copier briefings posted by Wave admins appear here and in your email." />
+                  ):(
+                    <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                      {vipState.digests.map(d=>(
+                        <article key={d.id} className="vip-digest-item">
+                          <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",gap:8,alignItems:"center"}}>
+                            <b style={{color:"var(--ink)"}}>{d.subject}</b>
+                            <div style={{display:"flex",gap:6,alignItems:"center"}}>
+                              <span className="status-pill status-pill-ok">{d.tier_scope==="lifetime"?"Lifetime":"All VIP"}</span>
+                              <span className="text-secondary mono" style={{fontSize:11.5}}>{new Date(d.created_at).toLocaleDateString()}</span>
+                            </div>
+                          </div>
+                          <p className="text-secondary" style={{fontSize:13,lineHeight:1.55,whiteSpace:"pre-line",margin:0}}>{d.summary}</p>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </>}
           </div>
+        )}
+
+        {page==="strategy"&&(
+          <StrategyProfileView
+            strategy={selectedStrategyProfile}
+            loading={strategyProfileLoading}
+            connected={Boolean(selectedStrategyProfile&&myCopiers.some(c=>c.strategyId===selectedStrategyProfile.id))}
+            formatCurrency={cur}
+            compactCurrency={compactCur}
+            onBack={()=>nav("copy")}
+            onToggleFollow={(id)=>void toggleStrategyFollow(id)}
+            onToggleLike={(id)=>void toggleStrategyLike(id)}
+            onConnect={(id,name)=>handleConnectStrategy(id,name)}
+            onOpenCopier={()=>nav("copy")}
+          />
         )}
 
         {page==="portfolio"&&<PortfolioPage portfolio={port} mobile={mob} tablet={tab} compactStats={useCompactStats} currency={cur} compactCurrency={compactCur} onOpenCoin={openCoin}/>}
@@ -4638,6 +4748,9 @@ export default function App(){
           onToggleAdminPush={()=>pushSubscribed?disableAdminPush():enableAdminPush()}
           onSignOutDevice={signOutDevice}
           onRevokeDeviceTrust={revokeDeviceTrust}
+          onRefreshSessions={()=>{
+            api.get("/auth/sessions").then(d=>{setLoginHistory(d.sessions??[]);toast2("Sessions refreshed");}).catch(e=>toast2(e.message||"Could not refresh sessions","!",false));
+          }}
           onLogout={doLogout}
           onDeleteUpdate={async(id)=>{
             try{

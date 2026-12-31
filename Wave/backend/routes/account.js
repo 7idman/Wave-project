@@ -210,4 +210,62 @@ router.patch("/preferences", async (req, res) => {
   }
 });
 
+router.get("/vip", async (req, res) => {
+  try {
+    const standardWithdrawalFeePct = 1.5;
+    const row = await queryOne(
+      "SELECT id, user_id, tier, status, withdrawal_fee_pct, approved_by, approved_at, created_at, updated_at FROM vip_memberships WHERE user_id = ?",
+      [req.user.id]
+    );
+    const isActive = Boolean(row && row.status === "active");
+    const withdrawalFeePct = isActive ? Number(row.withdrawal_fee_pct) : standardWithdrawalFeePct;
+
+    let digestRows = [];
+    if (isActive && row.tier === "lifetime") {
+      digestRows = await queryAll(
+        "SELECT id, tier_scope, subject, summary, payload_json, sent_count, created_at FROM vip_digests WHERE tier_scope IN ('all','lifetime') ORDER BY created_at DESC, id DESC LIMIT 20"
+      );
+    } else if (isActive && row.tier === "monthly") {
+      digestRows = await queryAll(
+        "SELECT id, tier_scope, subject, summary, payload_json, sent_count, created_at FROM vip_digests WHERE tier_scope = 'all' ORDER BY created_at DESC, id DESC LIMIT 20"
+      );
+    }
+
+    const parsePayload = (raw) => {
+      try {
+        return JSON.parse(raw || "{}");
+      } catch {
+        return {};
+      }
+    };
+
+    res.json({
+      membership: row ? {
+        id: row.id,
+        userId: row.user_id,
+        tier: row.tier,
+        status: row.status,
+        withdrawalFeePct: Number(row.withdrawal_fee_pct),
+        approvedBy: row.approved_by || null,
+        approvedAt: row.approved_at || null,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      } : null,
+      withdrawalFeePct,
+      standardWithdrawalFeePct,
+      digests: digestRows.map((d) => ({
+        id: d.id,
+        tierScope: d.tier_scope,
+        subject: d.subject,
+        summary: d.summary,
+        payload: parsePayload(d.payload_json),
+        sentCount: Number(d.sent_count || 0),
+        createdAt: d.created_at,
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

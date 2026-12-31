@@ -128,13 +128,7 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
   const lastResetTriggerRef = useRef<number>(resetTrigger ?? 0);
   const [attempt, setAttempt] = useState(0);
   const [theme, setTheme] = useState<"dark" | "light">(getCurrentTheme);
-  const [missingKey, setMissingKey] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [loadFailReason, setLoadFailReason] = useState<"offline" | "script" | "render">("script");
-  const [challengeError, setChallengeError] = useState(false);
-  const [challengeErrorCode, setChallengeErrorCode] = useState<string>("");
-  const [timedOut, setTimedOut] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   callbacksRef.current = { onVerify, onError, onLoad };
 
@@ -157,10 +151,6 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
     if (resetTrigger <= lastResetTriggerRef.current) return;
     lastResetTriggerRef.current = resetTrigger;
 
-    setLoadFailed(false);
-    setChallengeError(false);
-    setChallengeErrorCode("");
-    setTimedOut(false);
     if (widgetIdRef.current && window.turnstile?.reset) {
       try {
         window.turnstile.reset(widgetIdRef.current);
@@ -177,27 +167,26 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
     let timeoutId: number | undefined;
     const siteKey = getSiteKey();
 
-    setReady(false);
-    setMissingKey(false);
-    setLoadFailed(false);
-    setChallengeError(false);
-    setChallengeErrorCode("");
-    setTimedOut(false);
-
     if (!siteKey) {
-      setMissingKey(true);
+      console.warn("[Turnstile] Missing VITE_TURNSTILE_SITE_KEY");
+      setLoading(false);
+      callbacksRef.current.onError?.();
       return;
     }
 
+    setLoading(true);
+
     timeoutId = window.setTimeout(() => {
-      if (!cancelled) setTimedOut(true);
+      if (!cancelled) {
+        console.warn("[Turnstile] Widget load timed out");
+        setLoading(false);
+        callbacksRef.current.onError?.();
+      }
     }, 10000);
 
     const mountWidget = async () => {
-      let scriptLoaded = false;
       try {
         await loadTurnstileScript();
-        scriptLoaded = true;
         if (cancelled) return;
 
         const container = containerRef.current;
@@ -216,18 +205,14 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
           size: widgetSize,
           callback: (token) => {
             if (cancelled) return;
-            setTimedOut(false);
-            setChallengeError(false);
-            setChallengeErrorCode("");
-            setLoadFailed(false);
+            setLoading(false);
             callbacksRef.current.onVerify(token);
           },
           "error-callback": (errorCode) => {
             if (cancelled) return;
             const code = typeof errorCode === "string" || typeof errorCode === "number" ? String(errorCode) : "";
             console.warn("[Turnstile] Challenge error-callback:", code || "unknown");
-            setChallengeErrorCode(code);
-            setChallengeError(true);
+            setLoading(false);
             callbacksRef.current.onError?.();
             return true;
           },
@@ -237,7 +222,8 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
           },
           "timeout-callback": () => {
             if (cancelled) return;
-            setTimedOut(true);
+            console.warn("[Turnstile] Challenge timeout-callback");
+            setLoading(false);
             callbacksRef.current.onError?.();
           },
         });
@@ -253,19 +239,13 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
 
         widgetIdRef.current = widgetId;
         if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-        setTimedOut(false);
-        setLoadFailed(false);
-        setChallengeError(false);
-        setChallengeErrorCode("");
-        setReady(true);
+        setLoading(false);
         callbacksRef.current.onLoad?.();
       } catch (error) {
-        console.error("[Turnstile] Widget initialization failed:", error);
+        console.warn("[Turnstile] Widget initialization failed:", error);
         if (!cancelled) {
           if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-          const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
-          setLoadFailReason(isOffline ? "offline" : scriptLoaded ? "render" : "script");
-          setLoadFailed(true);
+          setLoading(false);
           callbacksRef.current.onError?.();
         }
       }
@@ -287,61 +267,15 @@ export function Turnstile({ onVerify, onError, onLoad, resetTrigger }: Turnstile
     };
   }, [attempt, theme]);
 
-  const retry = () => {
-    setLoadFailed(false);
-    setChallengeError(false);
-    setChallengeErrorCode("");
-    setTimedOut(false);
-    callbacksRef.current.onError?.();
-    if (widgetIdRef.current && window.turnstile?.reset) {
-      try {
-        window.turnstile.reset(widgetIdRef.current);
-        setReady(true);
-        return;
-      } catch {
-        // Fall through to re-mount widget if in-place reset throws.
-      }
-    }
-    setAttempt((value) => value + 1);
-  };
-
-  const showAlert = missingKey || loadFailed || challengeError || timedOut;
-
   return (
     <div className="turnstile-frame" aria-live="polite">
-      {!ready && !showAlert && (
+      {loading && (
         <div className="turnstile-skeleton">
           <span className="btn-spinner" aria-hidden="true" />
           <span>Loading security check…</span>
         </div>
       )}
-      {showAlert && (
-        <div className="turnstile-retry" role="alert">
-          <span>
-            {missingKey
-              ? "Security verification is not configured on this environment yet (VITE_TURNSTILE_SITE_KEY)."
-              : loadFailed
-                ? loadFailReason === "offline"
-                  ? "You appear to be offline. Reconnect and retry the security check."
-                  : loadFailReason === "render"
-                    ? "Security check failed to initialize. Please retry."
-                    : "Security check script could not load. An ad blocker, firewall, or browser extension may be blocking Cloudflare Turnstile."
-                : challengeError
-                  ? `Security check encountered an error${challengeErrorCode ? ` (code ${challengeErrorCode})` : ""}. Please retry verification.`
-                  : "Security check is taking longer than expected."}
-          </span>
-          {!missingKey && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={retry}>
-              Try again
-            </button>
-          )}
-        </div>
-      )}
-      <div
-        ref={containerRef}
-        className="turnstile-mount"
-        hidden={missingKey || loadFailed}
-      />
+      <div ref={containerRef} className="turnstile-mount" />
     </div>
   );
 }

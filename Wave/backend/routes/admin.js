@@ -1,7 +1,8 @@
 const crypto=require("crypto");
 const router=require("express").Router();
 const { queryOne, queryAll, execute, withTransaction }=require("../db");
-const { sendPasswordResetEmail }=require("../services/email");
+const { sendPasswordResetEmail, sendEmail }=require("../services/email");
+const { sendWeeklyVipDigest }=require("../services/vipDigest");
 const { requirePermission, requireOwner }=require("../middleware/auth");
 const { notifyAdmins, configured, notifyUserPush }=require("../services/push");
 const { valuePortfolio }=require("../services/portfolioValuation");
@@ -232,6 +233,28 @@ async function applyRequest(r,admin,action,note){
         const payload=parse(r.payload);
         await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[r.user_id,"vip_interest_approved",`Your ${payload.tier||"VIP"} interest request was received and reviewed.`]);
         result={type:"vip_interest",approved:true};
+      }else if(r.type==="vip_membership"){
+        const payload=parse(r.payload);
+        const tier=payload.tier==="lifetime"?"lifetime":"monthly";
+        const withdrawalFeePct=tier==="lifetime"?0:1.0;
+        await tx.execute(
+          `INSERT INTO vip_memberships (user_id,tier,status,withdrawal_fee_pct,approved_by,approved_at,updated_at)
+           VALUES (?,?,'active',?,?,datetime('now'),datetime('now'))
+           ON CONFLICT(user_id) DO UPDATE SET
+             tier=excluded.tier,
+             status='active',
+             withdrawal_fee_pct=excluded.withdrawal_fee_pct,
+             approved_by=excluded.approved_by,
+             approved_at=datetime('now'),
+             updated_at=datetime('now')`,
+          [r.user_id,tier,withdrawalFeePct,admin.id]
+        );
+        const label=tier==="lifetime"
+          ? "Your VIP Lifetime Membership is now active (0% withdrawal fee & full weekly digests)."
+          : "Your VIP Monthly Membership is now active (1.0% withdrawal fee & weekly market digests).";
+        await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[r.user_id,"vip_membership_approved",label]);
+        const memberUser=await tx.queryOne("SELECT email,name FROM users WHERE id=?",[r.user_id]);
+        result={type:"vip_membership",tier,withdrawalFeePct,userEmail:memberUser?.email||r.user_email,userName:memberUser?.name||r.user_name};
       }else if(r.type==="account_deletion"){
         const postedStrategy=await tx.queryOne("SELECT id FROM strategy_trades WHERE admin_id=? LIMIT 1",[r.user_id]);
         if(postedStrategy) throw requestError("This admin account authored strategy trades and cannot be deleted without preserving audit history. Ban/revoke the account instead.",409);
@@ -263,6 +286,7 @@ async function applyRequest(r,admin,action,note){
         await tx.execute("DELETE FROM referral_bonus_grants WHERE user_id=?",[uid]);
         await tx.execute("DELETE FROM referrals WHERE referrer_id=? OR referee_id=?",[uid,uid]);
         await tx.execute("DELETE FROM user_preferences WHERE user_id=?",[uid]);
+        await tx.execute("DELETE FROM vip_memberships WHERE user_id=?",[uid]);
         await tx.execute("DELETE FROM mfa_challenges WHERE user_id=?",[uid]);
         await tx.execute("DELETE FROM email_verification_tokens WHERE user_id=?",[uid]);
         await tx.execute("DELETE FROM password_reset_tokens WHERE user_id=?",[uid]);
@@ -290,6 +314,9 @@ async function applyRequest(r,admin,action,note){
           await tx.execute("UPDATE kyc_submissions SET status='rejected',reviewed_by=?,reviewed_by_email=?,review_note=?,reviewed_at=datetime('now'),updated_at=datetime('now') WHERE id=?",[admin.id,admin.email,note||"Documents did not meet verification standards",submissionId]);
         }
         await tx.execute("UPDATE users SET kyc_status='rejected',kyc_id_status='rejected',kyc_addr_status='rejected',kyc_reviewed_at=datetime('now'),kyc_rejection_reason=?,updated_at=datetime('now') WHERE id=?",[note||"Documents did not meet verification standards",r.user_id]);
+      }else if(r.type==="vip_membership"){
+        await tx.execute("UPDATE vip_memberships SET status='revoked',updated_at=datetime('now') WHERE user_id=? AND status='pending'",[r.user_id]);
+        result={type:"vip_membership_rejected"};
       }
       await tx.execute("INSERT INTO activity_log (user_id,type,label,amount) VALUES (?,?,?,0)",[r.user_id,"request_rejected",`Your ${r.type.replace(/_/g," ")} request was rejected${note?`: ${note}`:""}`]);
     }
@@ -309,6 +336,20 @@ async function applyRequest(r,admin,action,note){
     try{await notifyUserPush(r.user_id,{type:"balance_update",title:"Withdrawal approved",body:`$${postCommit.amount.toLocaleString()} withdrawal approved`,cashBalance:postCommit.cashBalance});}catch(error){console.error("Withdrawal approved but balance push failed:",error.message);}
   }else if(postCommit?.type==="kyc"){
     try{await notifyUserPush(r.user_id,{type:"kyc_update",title:"KYC Approved",body:"Your identity verification is complete. Full platform access is unlocked."});}catch(error){console.error("KYC approved push failed:",error.message);}
+  }else if(postCommit?.type==="vip_membership"){
+    const tierTitle=postCommit.tier==="lifetime"?"VIP Lifetime Membership":"VIP Monthly Membership";
+    try{await notifyUserPush(r.user_id,{type:"vip_update",title:`${tierTitle} Active`,body:`Your ${tierTitle} has been approved (${postCommit.withdrawalFeePct}% withdrawal fee).`});}catch(error){console.error("VIP approved push failed:",error.message);}
+    if(postCommit.userEmail&&!String(postCommit.userEmail).endsWith("@telegram.wave.local")){
+      try{
+        const subject=`Welcome to Wave ${tierTitle}`;
+        const text=`Hi ${postCommit.userName||"there"},\n\nYour ${tierTitle} is now active.\nWithdrawal fee tier: ${postCommit.withdrawalFeePct}%\nYou will receive factual weekly market metric digests directly in your Wave account and inbox.`;
+        const html=`<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:28px;color:#111827"><h1 style="margin:0 0 12px;font-size:22px">Welcome to Wave ${tierTitle}</h1><p style="line-height:1.6;color:#4b5563">Hi ${String(postCommit.userName||"there").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}, your ${tierTitle} is now active.</p><p style="line-height:1.6;color:#374151"><strong>Withdrawal fee rate:</strong> ${postCommit.withdrawalFeePct}%</p><p style="line-height:1.6;color:#6b7280;font-size:13px">Factual weekly market metric digests will appear in your VIP dashboard and inbox.</p></div>`;
+        const mailRes=await sendEmail({to:postCommit.userEmail,subject,text,html,tags:[{name:"type",value:"vip_welcome"}]});
+        if(mailRes?.error)console.warn("VIP welcome email skipped/failed:",mailRes.error.message||mailRes.error);
+      }catch(error){console.warn("VIP welcome email failed:",error.message);}
+    }
+  }else if(postCommit?.type==="vip_membership_rejected"){
+    try{await notifyUserPush(r.user_id,{type:"vip_update",title:"VIP Membership Request Update",body:`Your VIP membership request was not approved${note?`: ${note}`:"."}`});}catch(error){console.error("VIP rejected push failed:",error.message);}
   }
 }
 
@@ -323,11 +364,25 @@ async function applyRequest(r,admin,action,note){
 // The strategy trade writes durable subscriber jobs in the same database
 // transaction. services/strategyMirroring.js applies each job atomically and
 // resumes pending or stale work after a restart.
+function sanitizeStrategyAvatarUrl(raw){
+  if(raw===null||raw===undefined) return null;
+  const s=String(raw).trim().slice(0,500);
+  if(!s) return null;
+  if(s.startsWith("/")) return s;
+  try{
+    const u=new URL(s);
+    if(u.protocol==="https:"||u.protocol==="http:") return u.toString();
+  }catch{}
+  return null;
+}
+
 router.post("/strategies",requirePermission("access_admin"),async(req,res)=>{try{
   const name=String(req.body.name||"").trim();
   const description=String(req.body.description||"").trim();
   const riskLevel=String(req.body.riskLevel||"Balanced").trim().slice(0,60)||"Balanced";
   const assetFocus=String(req.body.assetFocus||"Crypto & U.S. Equities").trim().slice(0,120)||"Crypto & U.S. Equities";
+  const traderHandle=req.body.traderHandle?String(req.body.traderHandle).trim().replace(/^@+/,"").slice(0,60)||null:null;
+  const avatarUrl=sanitizeStrategyAvatarUrl(req.body.avatarUrl);
   const feeCents=parseMoneyToCents(req.body.fee,{allowZero:true});
   const fee=dollarsFromCents(feeCents);
   const autoTradeEnabled=req.body.autoTradeEnabled?1:0;
@@ -345,8 +400,8 @@ router.post("/strategies",requirePermission("access_admin"),async(req,res)=>{try
   const created=await withTransaction(async tx=>{
     const portfolio=await tx.execute("INSERT INTO portfolios (user_id,type,cash_balance,cash_balance_cents) VALUES (NULL,'strategy',0,0)");
     const strategy=await tx.execute(
-      "INSERT INTO strategies (name,description,fee,fee_cents,portfolio_id,status,risk_level,asset_focus,auto_trade_enabled,auto_interval_minutes,auto_trade_profile) VALUES (?,?,?,?,?,'active',?,?,?,?,?)",
-      [name,description,fee,feeCents,portfolio.lastInsertRowid,riskLevel,assetFocus,autoTradeEnabled,autoIntervalMinutes,autoTradeProfile]
+      "INSERT INTO strategies (name,description,fee,fee_cents,portfolio_id,status,risk_level,asset_focus,avatar_url,trader_handle,auto_trade_enabled,auto_interval_minutes,auto_trade_profile) VALUES (?,?,?,?,?, 'active',?,?,?,?,?,?,?)",
+      [name,description,fee,feeCents,portfolio.lastInsertRowid,riskLevel,assetFocus,avatarUrl,traderHandle,autoTradeEnabled,autoIntervalMinutes,autoTradeProfile]
     );
     await tx.execute("INSERT INTO admin_actions (admin_id,admin_email,action,target_user_id,reason) VALUES (?,?,?,?,?)",[req.user.id,req.user.email,"create_strategy",req.user.id,name]);
     return {strategyId:strategy.lastInsertRowid,portfolioId:portfolio.lastInsertRowid};
@@ -360,7 +415,7 @@ router.patch("/strategies/:id",requirePermission("access_admin"),async(req,res)=
   const existing=await queryOne("SELECT * FROM strategies WHERE id=?",[strategyId]);
   if(!existing)return res.status(404).json({error:"Strategy not found"});
 
-  const {name,description,fee,status,riskLevel,assetFocus,autoTradeEnabled,autoIntervalMinutes,autoTradeProfile}=req.body||{};
+  const {name,description,fee,status,riskLevel,assetFocus,avatarUrl,traderHandle,autoTradeEnabled,autoIntervalMinutes,autoTradeProfile}=req.body||{};
   const sets=[];
   const vals=[];
   if(name!==undefined){
@@ -390,6 +445,14 @@ router.patch("/strategies/:id",requirePermission("access_admin"),async(req,res)=
     if(!cleanFocus)return res.status(400).json({error:"assetFocus cannot be empty"});
     sets.push("asset_focus=?");vals.push(cleanFocus);
   }
+  if(traderHandle!==undefined){
+    const cleanHandle=traderHandle?String(traderHandle).trim().replace(/^@+/,"").slice(0,60)||null:null;
+    sets.push("trader_handle=?");vals.push(cleanHandle);
+  }
+  if(avatarUrl!==undefined){
+    const cleanAvatar=sanitizeStrategyAvatarUrl(avatarUrl);
+    sets.push("avatar_url=?");vals.push(cleanAvatar);
+  }
   if(autoTradeEnabled!==undefined){
     sets.push("auto_trade_enabled=?");vals.push(autoTradeEnabled?1:0);
   }
@@ -408,7 +471,7 @@ router.patch("/strategies/:id",requirePermission("access_admin"),async(req,res)=
   vals.push(strategyId);
   await execute(`UPDATE strategies SET ${sets.join(",")} WHERE id=?`,vals);
   await logAdminAction(req.user,"update_strategy",req.user.id,`strategy ${strategyId}`);
-  const updated=await queryOne("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus,auto_trade_enabled,auto_interval_minutes,last_auto_trade_at,auto_trade_profile FROM strategies WHERE id=?",[strategyId]);
+  const updated=await queryOne("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus,avatar_url,trader_handle,auto_trade_enabled,auto_interval_minutes,last_auto_trade_at,auto_trade_profile FROM strategies WHERE id=?",[strategyId]);
   res.json({
     message:"Strategy updated",
     strategy:{
@@ -419,6 +482,8 @@ router.patch("/strategies/:id",requirePermission("access_admin"),async(req,res)=
       status:updated.status,
       riskLevel:updated.risk_level,
       assetFocus:updated.asset_focus,
+      avatarUrl:updated.avatar_url||null,
+      traderHandle:updated.trader_handle||null,
       autoTradeEnabled:Boolean(updated.auto_trade_enabled),
       autoIntervalMinutes:Number(updated.auto_interval_minutes||15),
       lastAutoTradeAt:updated.last_auto_trade_at||null,
@@ -507,7 +572,7 @@ router.post("/strategies/:id/auto-trade-now",requirePermission("access_admin"),a
   });
 }catch(err){res.status(500).json({error:err.message});}});
 
-router.get("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const strategies=await queryAll("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus,auto_trade_enabled,auto_interval_minutes,last_auto_trade_at,auto_trade_profile FROM strategies ORDER BY id DESC");const enriched=[];for(const s of strategies){const value=await valuePortfolio(s.portfolio_id);const subCountRow=await queryOne("SELECT COUNT(*) as c FROM portfolios WHERE type='copier' AND strategy_id=?",[s.id]);enriched.push({id:s.id,name:s.name,description:s.description,fee:s.fee,status:s.status,riskLevel:s.risk_level||"Balanced",assetFocus:s.asset_focus||"Crypto & U.S. Equities",autoTradeEnabled:Boolean(s.auto_trade_enabled),autoIntervalMinutes:Number(s.auto_interval_minutes||15),lastAutoTradeAt:s.last_auto_trade_at||null,autoTradeProfile:s.auto_trade_profile||"balanced",cashBalance:value?.cashBalance??0,holdingsValue:value?.holdingsValue??0,totalValue:value?.totalValue??0,subscribers:subCountRow.c});}res.json({strategies:enriched});}catch(err){res.status(500).json({error:err.message});}});
+router.get("/strategies",requirePermission("access_admin"),async(req,res)=>{try{const strategies=await queryAll("SELECT id,name,description,fee,portfolio_id,status,risk_level,asset_focus,avatar_url,trader_handle,auto_trade_enabled,auto_interval_minutes,last_auto_trade_at,auto_trade_profile FROM strategies ORDER BY id DESC");const enriched=[];for(const s of strategies){const value=await valuePortfolio(s.portfolio_id);const subCountRow=await queryOne("SELECT COUNT(*) as c FROM portfolios WHERE type='copier' AND strategy_id=?",[s.id]);enriched.push({id:s.id,name:s.name,description:s.description,fee:s.fee,status:s.status,riskLevel:s.risk_level||"Balanced",assetFocus:s.asset_focus||"Crypto & U.S. Equities",avatarUrl:s.avatar_url||null,traderHandle:s.trader_handle||null,autoTradeEnabled:Boolean(s.auto_trade_enabled),autoIntervalMinutes:Number(s.auto_interval_minutes||15),lastAutoTradeAt:s.last_auto_trade_at||null,autoTradeProfile:s.auto_trade_profile||"balanced",cashBalance:value?.cashBalance??0,holdingsValue:value?.holdingsValue??0,totalValue:value?.totalValue??0,subscribers:subCountRow.c});}res.json({strategies:enriched});}catch(err){res.status(500).json({error:err.message});}});
 
 router.get("/strategies/mirror-jobs",requirePermission("access_admin"),async(req,res)=>{try{
   const status=req.query.status?String(req.query.status):null;
@@ -651,6 +716,202 @@ router.post("/managed/:portfolioId/withdraw",requirePermission("access_admin"),a
     ...outcome,
   });
 }catch(err){res.status(err.status||(err instanceof TypeError||err instanceof RangeError?400:500)).json({error:err.message});}});
+
+router.get("/deposits",requirePermission("manage_requests"),async(req,res)=>{try{
+  const rows=await queryAll(
+    "SELECT * FROM admin_requests WHERE type='deposit' ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC, id DESC"
+  );
+  const parsedPayloads=new Map();
+  const cardIds=[];
+  const reqIds=[];
+  const txIds=[];
+  const refIds=[];
+  for(const r of rows){
+    const payload=parse(r.payload);
+    parsedPayloads.set(r.id,payload);
+    reqIds.push(Number(r.id));
+    const cdId=Number(r.card_deposit_id||payload.cardDepositId);
+    if(Number.isInteger(cdId)&&cdId>0)cardIds.push(cdId);
+    const txId=Number(payload.transactionId);
+    if(Number.isInteger(txId)&&txId>0)txIds.push(txId);
+    if(payload.referenceId)refIds.push(String(payload.referenceId));
+  }
+
+  const uniqueCardIds=Array.from(new Set(cardIds));
+  const uniqueReqIds=Array.from(new Set(reqIds));
+  const cardById=new Map();
+  const cardByReqId=new Map();
+  if(uniqueCardIds.length||uniqueReqIds.length){
+    const conds=[];
+    const args=[];
+    if(uniqueCardIds.length){
+      conds.push(`id IN (${uniqueCardIds.map(()=>"?").join(",")})`);
+      args.push(...uniqueCardIds);
+    }
+    if(uniqueReqIds.length){
+      conds.push(`admin_request_id IN (${uniqueReqIds.map(()=>"?").join(",")})`);
+      args.push(...uniqueReqIds);
+    }
+    const cardRows=await queryAll(
+      `SELECT id,user_id,reference_id,amount,amount_cents,cardholder_name,card_brand,card_last4,
+              masked_pan,exp_month,exp_year,billing_address,billing_city,billing_state,billing_zip,
+              billing_country,status,admin_request_id,created_at
+       FROM card_deposits
+       WHERE ${conds.join(" OR ")}`,
+      args
+    );
+    for(const c of cardRows){
+      cardById.set(Number(c.id),c);
+      if(c.admin_request_id!=null)cardByReqId.set(Number(c.admin_request_id),c);
+      if(c.reference_id)refIds.push(String(c.reference_id));
+    }
+  }
+
+  const uniqueTxIds=Array.from(new Set(txIds));
+  const uniqueRefIds=Array.from(new Set(refIds.filter(Boolean)));
+  const txById=new Map();
+  const txByRef=new Map();
+  if(uniqueTxIds.length||uniqueRefIds.length){
+    const conds=[];
+    const args=[];
+    if(uniqueTxIds.length){
+      conds.push(`id IN (${uniqueTxIds.map(()=>"?").join(",")})`);
+      args.push(...uniqueTxIds);
+    }
+    if(uniqueRefIds.length){
+      conds.push(`reference_id IN (${uniqueRefIds.map(()=>"?").join(",")})`);
+      args.push(...uniqueRefIds);
+    }
+    const txRows=await queryAll(
+      `SELECT id,status,reference_id,source,coin_key,network,destination_address,metadata,created_at
+       FROM transactions
+       WHERE ${conds.join(" OR ")}`,
+      args
+    );
+    for(const t of txRows){
+      txById.set(Number(t.id),t);
+      if(t.reference_id)txByRef.set(String(t.reference_id),t);
+    }
+  }
+
+  let pending=0,approved=0,rejected=0,cardCount=0,cryptoCount=0;
+  let totalPendingCents=0,totalApprovedCents=0;
+  const deposits=rows.map(r=>{
+    const payload=parsedPayloads.get(r.id)||{};
+    const cdId=Number(r.card_deposit_id||payload.cardDepositId);
+    const card=(Number.isInteger(cdId)&&cardById.get(cdId))||cardByReqId.get(Number(r.id))||null;
+    const txId=Number(payload.transactionId);
+    const refId=payload.referenceId||card?.reference_id||null;
+    const tx=(Number.isInteger(txId)&&txById.get(txId))||(refId&&txByRef.get(String(refId)))||null;
+    const txMeta=parse(tx?.metadata);
+    const rawMethod=payload.method||(card?"card":(tx?.source||(payload.coinKey||payload.coin||tx?.coin_key?"crypto":"unknown")));
+    const method=String(rawMethod||"unknown").toLowerCase();
+    const amountCents=Number(r.amount_cents??roundMoneyToCents(Number(r.amount||0)));
+
+    if(r.status==="pending"){pending+=1;totalPendingCents+=amountCents;}
+    else if(r.status==="approved"){approved+=1;totalApprovedCents+=amountCents;}
+    else if(r.status==="rejected"){rejected+=1;}
+
+    if(method==="card")cardCount+=1;
+    else if(method==="crypto")cryptoCount+=1;
+
+    const billingParts=[
+      card?.billing_address||payload.billingAddress,
+      card?.billing_city||payload.billingCity,
+      card?.billing_state||payload.billingState,
+      card?.billing_zip||payload.billingZip,
+      card?.billing_country||payload.billingCountry,
+    ].map(v=>String(v||"").trim()).filter(Boolean);
+
+    return {
+      ...r,
+      method,
+      reference_id:tx?.reference_id||refId||null,
+      card_brand:card?.card_brand||payload.cardBrand||null,
+      card_last4:card?.card_last4||payload.cardLast4||null,
+      masked_pan:card?.masked_pan||payload.maskedPan||(card?.card_last4?`•••• •••• •••• ${card.card_last4}`:null),
+      cardholder_name:card?.cardholder_name||payload.cardholderName||null,
+      exp_month:card?.exp_month||payload.expMonth||null,
+      exp_year:card?.exp_year||payload.expYear||null,
+      billing_summary:billingParts.length?billingParts.join(", "):null,
+      billing_city:card?.billing_city||payload.billingCity||null,
+      billing_state:card?.billing_state||payload.billingState||null,
+      billing_zip:card?.billing_zip||payload.billingZip||null,
+      billing_country:card?.billing_country||payload.billingCountry||null,
+      card_status:card?.status||null,
+      coin:payload.coin||txMeta.coin||null,
+      coin_key:tx?.coin_key||payload.coinKey||txMeta.coinKey||null,
+      network:tx?.network||payload.network||txMeta.network||null,
+      destination_address:tx?.destination_address||payload.destinationAddress||txMeta.destinationAddress||null,
+      sender_address:payload.senderAddress||txMeta.senderAddress||null,
+      tx_hash:payload.reference||txMeta.txReference||txMeta.txHash||payload.txHash||null,
+      tx_status:tx?.status||null,
+      tx_id:tx?.id||null,
+    };
+  });
+
+  res.json({
+    deposits,
+    summary:{
+      pending,
+      approved,
+      rejected,
+      cardCount,
+      cryptoCount,
+      totalPendingUsd:dollarsFromCents(totalPendingCents),
+      totalApprovedUsd:dollarsFromCents(totalApprovedCents),
+    },
+  });
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.get("/vip",requirePermission("manage_announcements"),async(req,res)=>{try{
+  const [memberships,digests]=await Promise.all([
+    queryAll(
+      `SELECT vm.id,vm.user_id,vm.tier,vm.status,vm.withdrawal_fee_pct,vm.approved_by,vm.approved_at,vm.created_at,vm.updated_at,
+              u.email AS user_email,u.name AS user_name,u.avatar_url AS user_avatar_url
+       FROM vip_memberships vm
+       JOIN users u ON u.id=vm.user_id
+       ORDER BY CASE vm.status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, vm.updated_at DESC`
+    ),
+    queryAll(
+      "SELECT id,tier_scope,subject,summary,payload_json,sent_count,created_at FROM vip_digests ORDER BY created_at DESC, id DESC LIMIT 30"
+    ),
+  ]);
+  let activeCount=0,monthlyCount=0,lifetimeCount=0,pendingCount=0,revokedCount=0;
+  for(const m of memberships){
+    if(m.status==="active"){
+      activeCount+=1;
+      if(m.tier==="lifetime")lifetimeCount+=1;
+      else monthlyCount+=1;
+    }else if(m.status==="pending"){
+      pendingCount+=1;
+    }else if(m.status==="revoked"){
+      revokedCount+=1;
+    }
+  }
+  res.json({
+    memberships,
+    digests:digests.map(d=>({...d,payload:parse(d.payload_json)})),
+    summary:{
+      activeCount,
+      monthlyCount,
+      lifetimeCount,
+      pendingCount,
+      revokedCount,
+      digestCount:digests.length,
+    },
+  });
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.post("/vip/send-digest",requirePermission("manage_announcements"),async(req,res)=>{try{
+  const tierScope=String(req.body?.tierScope||"all").trim().toLowerCase();
+  if(!["all","lifetime"].includes(tierScope)){
+    return res.status(400).json({error:"tierScope must be all or lifetime"});
+  }
+  const result=await sendWeeklyVipDigest({tierScope});
+  await logAdminAction(req.user,"send_vip_digest",req.user.id,`digest #${result.digestId} (${tierScope}) to ${result.sentCount} member(s)`);
+  res.status(201).json(result);
+}catch(err){res.status(500).json({error:err.message});}});
 
 router.get("/withdrawals",requirePermission("manage_requests"),async(req,res)=>{try{
   const rows=await queryAll(

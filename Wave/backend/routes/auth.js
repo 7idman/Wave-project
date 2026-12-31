@@ -20,7 +20,7 @@ const jwt      = require("jsonwebtoken");
 const crypto   = require("crypto");
 const { authenticator } = require("otplib");
 const QRCode   = require("qrcode");
-const { queryOne, queryAll, execute } = require("../db");
+const { queryOne, queryAll, execute, withTransaction } = require("../db");
 const { signAccessToken, signRefreshToken, JWT_SECRET, authenticate, TERMINATED_MESSAGE } = require("../middleware/auth");
 const { generateReferralCode, linkReferral } = require("../services/referrals");
 const { checkAndRecord: recordRate, peek: peekRate } = require("../services/rateLimit");
@@ -132,28 +132,47 @@ const safeUser = async (u) => {
 };
 
 /**
- * Turns a User-Agent header into something readable like "Desktop · Chrome on macOS".
- * Best-effort only — unrecognized UAs fall back to "Unknown browser"/"Unknown OS"
- * rather than throwing, since this is display-only and must never block login.
+ * Turns a User-Agent header into a clean readable label like "Chrome on Windows"
+ * or "Safari on iPhone". Best-effort only — unrecognized UAs fall back to
+ * "Unknown device" rather than throwing, since this is display-only.
  */
 function parseDevice(ua = "") {
-  ua = ua || "";
-  const isMobile = /Mobile|Android|iPhone|iPad/i.test(ua);
+  ua = String(ua || "").trim();
+  if (!ua) return "Unknown device";
 
   let os = "Unknown OS";
-  if (/Windows/i.test(ua))            os = "Windows";
-  else if (/Mac OS X/i.test(ua))      os = "macOS";
-  else if (/Android/i.test(ua))       os = "Android";
-  else if (/iPhone|iPad|iOS/i.test(ua)) os = "iOS";
-  else if (/Linux/i.test(ua))         os = "Linux";
+  if (/iPhone/i.test(ua))                  os = "iPhone";
+  else if (/iPad/i.test(ua))               os = "iPad";
+  else if (/Android/i.test(ua))            os = "Android";
+  else if (/CrOS/i.test(ua))               os = "ChromeOS";
+  else if (/Windows/i.test(ua))            os = "Windows";
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = "macOS";
+  else if (/Linux/i.test(ua))              os = "Linux";
 
   let browser = "Unknown browser";
-  if (/Edg\//i.test(ua))                                   browser = "Edge";
-  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua))      browser = "Chrome";
-  else if (/Firefox\//i.test(ua))                           browser = "Firefox";
-  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua))   browser = "Safari";
+  if (/Edg(?:A|iOS)?\//i.test(ua))                             browser = "Edge";
+  else if (/OPR\/|Opera\//i.test(ua))                          browser = "Opera";
+  else if (/SamsungBrowser\//i.test(ua))                       browser = "Samsung Internet";
+  else if (/CriOS\//i.test(ua))                                browser = "Chrome";
+  else if (/FxiOS\//i.test(ua))                                browser = "Firefox";
+  else if (/Chrome\//i.test(ua))                               browser = "Chrome";
+  else if (/Firefox\//i.test(ua))                              browser = "Firefox";
+  else if (/Safari\//i.test(ua))                               browser = "Safari";
+  else if (/curl\//i.test(ua))                                 browser = "curl";
+  else if (/PostmanRuntime/i.test(ua))                         browser = "Postman";
+  else if (/\bnode\b|undici/i.test(ua))                        browser = "Node client";
 
-  return `${isMobile ? "Mobile" : "Desktop"} · ${browser} on ${os}`;
+  if (browser === "Unknown browser" && os === "Unknown OS") return "Unknown device";
+  if (browser === "Unknown browser") return os;
+  if (os === "Unknown OS") return browser;
+  return `${browser} on ${os}`;
+}
+
+function formatStoredDevice(raw = "") {
+  const value = String(raw || "").trim();
+  if (!value) return "Unknown device";
+  const looksLikeRawUa = /Mozilla\/|AppleWebKit\/|Gecko\/|Trident\/|Chrome\/|Safari\/|Firefox\/|Edg(?:A|iOS)?\/|CriOS\/|FxiOS\/|OPR\/|curl\/|PostmanRuntime|\(/i.test(value) || value.length > 60;
+  return looksLikeRawUa ? parseDevice(value) : value;
 }
 
 /** Creates a session row for this login and returns its id */
@@ -753,22 +772,46 @@ router.post("/login", async (req, res) => {
 
 // ── Refresh token ─────────────────────────────────────────────────────────────
 router.post("/refresh", async (req, res) => {
-  const { refreshToken } = req.body;
+  const { refreshToken } = req.body || {};
   if (!refreshToken) return res.status(400).json({ error: "Refresh token required" });
   try {
     const payload = jwt.verify(refreshToken, JWT_SECRET);
-    const stored  = await queryOne("SELECT * FROM refresh_tokens WHERE token = ?", [refreshToken]);
-    if (!stored) return res.status(401).json({ error: "Token revoked" });
-    if (stored.session_id != null) {
-      const activeSession = await queryOne("SELECT id FROM sessions WHERE id = ? AND user_id = ? AND logout_at IS NULL", [stored.session_id, payload.sub]);
-      if (!activeSession) return res.status(401).json({ error: "Session has ended" });
+    if (payload.type !== undefined && payload.type !== "refresh") {
+      return res.status(401).json({ error: "Invalid refresh token" });
     }
-    // Bug fix: this used to mint a new access token with no session id, so
-    // ~15 minutes after any login (the access token's lifetime), the "current
-    // device" match on GET /sessions would silently go stale. Carrying
-    // stored.session_id forward keeps every reissued access token tied to
-    // the same login for as long as the refresh token is valid.
-    const accessToken = signAccessToken(payload.sub, stored.session_id ?? null);
+    const stored = await queryOne(
+      "SELECT id, user_id, session_id, expires_at FROM refresh_tokens WHERE token = ?",
+      [refreshToken]
+    );
+    if (!stored) return res.status(401).json({ error: "Token revoked" });
+    if (Number(stored.user_id) !== Number(payload.sub)) {
+      await execute("DELETE FROM refresh_tokens WHERE token = ?", [refreshToken]);
+      return res.status(401).json({ error: "Invalid refresh token" });
+    }
+    const notExpired = await queryOne(
+      "SELECT id FROM refresh_tokens WHERE id = ? AND expires_at > datetime('now')",
+      [stored.id]
+    );
+    if (!notExpired) {
+      await execute("DELETE FROM refresh_tokens WHERE id = ?", [stored.id]);
+      return res.status(401).json({ error: "Refresh token expired" });
+    }
+    const user = await queryOne("SELECT id, account_status, ban_reason FROM users WHERE id = ?", [stored.user_id]);
+    if (!user || user.account_status === "banned") {
+      await execute("DELETE FROM refresh_tokens WHERE user_id = ?", [stored.user_id]);
+      return res.status(user ? 403 : 401).json({ error: user?.ban_reason || "Invalid refresh token" });
+    }
+    if (stored.session_id != null) {
+      const activeSession = await queryOne(
+        "SELECT id FROM sessions WHERE id = ? AND user_id = ? AND logout_at IS NULL",
+        [stored.session_id, stored.user_id]
+      );
+      if (!activeSession) {
+        await execute("DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?", [stored.session_id, stored.user_id]);
+        return res.status(401).json({ error: "Session has ended" });
+      }
+    }
+    const accessToken = signAccessToken(stored.user_id, stored.session_id ?? null);
     res.json({ accessToken });
   } catch {
     res.status(401).json({ error: "Invalid refresh token" });
@@ -779,19 +822,51 @@ router.post("/refresh", async (req, res) => {
 router.post("/logout", async (req, res) => {
   try {
     const { refreshToken } = req.body || {};
-    if (refreshToken) {
-      const stored = await queryOne("SELECT session_id, user_id FROM refresh_tokens WHERE token = ?", [refreshToken]);
-      if (stored?.session_id != null) {
-        await execute(
-          "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
-          [stored.session_id, stored.user_id]
-        );
-        await execute(
-          "DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?",
-          [stored.session_id, stored.user_id]
-        );
+    let bearerSub = null;
+    let bearerSid = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const decoded = jwt.verify(authHeader.slice(7), JWT_SECRET);
+        if (decoded?.type === undefined || decoded?.type === "access") {
+          bearerSub = decoded.sub ?? null;
+          bearerSid = decoded.sid ?? null;
+        }
+      } catch {
+        // Ignore invalid/expired bearer token on logout; refreshToken path still runs.
       }
-      await execute("DELETE FROM refresh_tokens WHERE token = ?", [refreshToken]);
+    }
+
+    if (refreshToken || (bearerSub != null && bearerSid != null)) {
+      await withTransaction(async tx => {
+        if (refreshToken) {
+          const stored = await tx.queryOne(
+            "SELECT session_id, user_id FROM refresh_tokens WHERE token = ?",
+            [refreshToken]
+          );
+          if (stored?.session_id != null) {
+            await tx.execute(
+              "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
+              [stored.session_id, stored.user_id]
+            );
+            await tx.execute(
+              "DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?",
+              [stored.session_id, stored.user_id]
+            );
+          }
+          await tx.execute("DELETE FROM refresh_tokens WHERE token = ?", [refreshToken]);
+        }
+        if (bearerSub != null && bearerSid != null) {
+          await tx.execute(
+            "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
+            [bearerSid, bearerSub]
+          );
+          await tx.execute(
+            "DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?",
+            [bearerSid, bearerSub]
+          );
+        }
+      });
     }
     res.json({ message: "Logged out" });
   } catch (err) {
@@ -1082,21 +1157,41 @@ router.get("/me", authenticate, async (req, res) => {
 // ── Sessions (login/device history) ─────────────────────────────────────────
 router.get("/sessions", authenticate, async (req, res) => {
   try {
+    const currentSid =
+      req.sessionId !== null && req.sessionId !== undefined && Number.isInteger(Number(req.sessionId))
+        ? Number(req.sessionId)
+        : null;
     const rows = await queryAll(
-      "SELECT id, device, ip, login_at, device_id FROM sessions WHERE user_id = ? AND logout_at IS NULL ORDER BY login_at DESC LIMIT 20",
-      [req.user.id]
+      `SELECT s.id, s.device, s.ip, s.login_at, s.device_id
+       FROM sessions s
+       WHERE s.user_id = ?
+         AND s.logout_at IS NULL
+         AND (
+           s.id = ?
+           OR NOT EXISTS (
+             SELECT 1 FROM refresh_tokens rt
+             WHERE rt.session_id = s.id AND rt.user_id = s.user_id
+           )
+           OR EXISTS (
+             SELECT 1 FROM refresh_tokens rt
+             WHERE rt.session_id = s.id AND rt.user_id = s.user_id AND rt.expires_at > datetime('now')
+           )
+         )
+       ORDER BY CASE WHEN s.id = ? THEN 0 ELSE 1 END, s.login_at DESC, s.id DESC
+       LIMIT 20`,
+      [req.user.id, currentSid, currentSid]
     );
     const trustedRows = await queryAll(
       "SELECT device_id, expires_at FROM trusted_devices WHERE user_id = ? AND expires_at > datetime('now')",
       [req.user.id]
     );
-    const trustedSet = new Set(trustedRows.map(t => t.device_id));
+    const trustedSet = new Set(trustedRows.map(t => String(t.device_id)));
     const sessions = rows.map(s => ({
-      id:        s.id,
-      device:    s.device,
-      login_at:  s.login_at,
-      current:   req.sessionId != null && Number(req.sessionId) === Number(s.id),
-      trusted:   Boolean(s.device_id && trustedSet.has(s.device_id)),
+      id:       s.id,
+      device:   formatStoredDevice(s.device),
+      login_at: s.login_at,
+      current:  currentSid !== null && currentSid === Number(s.id),
+      trusted:  Boolean(s.device_id && trustedSet.has(String(s.device_id))),
     }));
     res.json({ sessions });
   } catch (err) {
@@ -1130,12 +1225,20 @@ async function endUserSession(req, res) {
     if (!Number.isInteger(sessionId) || sessionId < 1)
       return res.status(400).json({ error: "Invalid session id" });
 
-    const result = await execute(
-      "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
-      [sessionId, req.user.id]
-    );
-    if (!result.rowsAffected) return res.status(404).json({ error: "Active device not found" });
-    await execute("DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?", [sessionId, req.user.id]);
+    const outcome = await withTransaction(async tx => {
+      const result = await tx.execute(
+        "UPDATE sessions SET logout_at = datetime('now') WHERE id = ? AND user_id = ? AND logout_at IS NULL",
+        [sessionId, req.user.id]
+      );
+      const ownsSession = result.rowsAffected > 0
+        ? true
+        : Boolean(await tx.queryOne("SELECT id FROM sessions WHERE id = ? AND user_id = ?", [sessionId, req.user.id]));
+      if (ownsSession) {
+        await tx.execute("DELETE FROM refresh_tokens WHERE session_id = ? AND user_id = ?", [sessionId, req.user.id]);
+      }
+      return { ended: result.rowsAffected > 0 };
+    });
+    if (!outcome.ended) return res.status(404).json({ error: "Active device not found" });
     res.json({ message: "Device signed out" });
   } catch (err) {
     res.status(500).json({ error: err.message });

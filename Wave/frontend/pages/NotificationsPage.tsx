@@ -28,6 +28,7 @@ type NotificationsPageProps = {
   onDeleteUpdate?: (id: number | string) => void;
   onClearAllUpdates?: () => void;
   onDeleteActivity?: (id: number | string) => void;
+  onRefreshSessions?: () => void;
 };
 
 export function NotificationsPage({
@@ -53,6 +54,7 @@ export function NotificationsPage({
   onDeleteUpdate,
   onClearAllUpdates,
   onDeleteActivity,
+  onRefreshSessions,
 }: NotificationsPageProps) {
   const [localTradeAlertsOn, setLocalTradeAlertsOn] = useState<boolean>(() => {
     try {
@@ -280,11 +282,21 @@ export function NotificationsPage({
 
       {/* Active Sessions */}
       <div className="surface-panel-flush">
-        <div className="panel-header">
-          <h2 className="panel-title">Active Devices &amp; Sessions</h2>
-          <button type="button" className="btn btn-danger-ghost btn-sm" onClick={onLogout}>
-            Sign Out This Device
-          </button>
+        <div className="panel-header" style={{ flexWrap: "wrap", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <h2 className="panel-title">Active Devices &amp; Sessions</h2>
+            <span className="meta-tag">{loginHistory.length} Active</span>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {onRefreshSessions && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onRefreshSessions}>
+                Refresh
+              </button>
+            )}
+            <button type="button" className="btn btn-danger-ghost btn-sm" onClick={onLogout}>
+              Sign Out This Device
+            </button>
+          </div>
         </div>
         {loginHistory.length === 0 ? (
           <div style={{ padding: 20 }}>
@@ -297,6 +309,7 @@ export function NotificationsPage({
               <thead>
                 <tr>
                   <th scope="col">Device</th>
+                  <th scope="col">IP Address</th>
                   <th scope="col">Signed In</th>
                   <th scope="col">Status</th>
                   <th scope="col">Actions</th>
@@ -306,11 +319,14 @@ export function NotificationsPage({
                 {loginHistory.map((s) => (
                   <tr key={s.id}>
                     <th scope="row" data-label="Device">
-                      <span style={{ fontWeight: 600 }}>{s.device}</span>{" "}
+                      <span style={{ fontWeight: 600 }}>{s.device || "Web Browser"}</span>{" "}
                       {s.current && <span className="status-pill status-pill-ok">Current</span>}
                     </th>
+                    <td data-label="IP Address" className="text-secondary mono" style={{ fontSize: 12 }}>
+                      {s.ip || "Unknown"}
+                    </td>
                     <td data-label="Signed In" className="text-secondary mono" style={{ fontSize: 12 }}>
-                      {new Date(s.login_at).toLocaleString()}
+                      {s.login_at ? new Date(String(s.login_at).replace(" ", "T") + (String(s.login_at).includes("Z") ? "" : "Z")).toLocaleString() : "--"}
                     </td>
                     <td data-label="Status">
                       {s.trusted ? (

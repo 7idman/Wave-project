@@ -536,6 +536,12 @@ router.post("/", requireKycVerified, async (req, res) => {
 
       const { tier } = await getUserTier(userId);
       const isVip = tier === "platinum";
+      const vipRow = await queryOne(
+        "SELECT tier, status, withdrawal_fee_pct FROM vip_memberships WHERE user_id = ? AND status = 'active'",
+        [userId]
+      );
+      const vipTier = vipRow?.tier || null;
+      const vipWithdrawalFeePct = vipRow ? Number(vipRow.withdrawal_fee_pct) : 1.5;
       const feeCents = isVip ? 0 : centsFromRate(moneyCents, WITHDRAW_FEE);
       const totalCents = moneyCents + feeCents;
       const fee = dollarsFromCents(feeCents);
@@ -607,6 +613,8 @@ router.post("/", requireKycVerified, async (req, res) => {
         message: "Verification required — check your phone and email for a code.",
         transactionId: pending.lastInsertRowid,
         referenceId,
+        vipTier,
+        vipWithdrawalFeePct,
       });
     }
 
@@ -783,11 +791,17 @@ router.post("/withdraw/:id/confirm", requireKycVerified, async (req, res) => {
       metadata: { transactionId, amount: pending.amount, releaseEligibleAt },
     });
 
+    const vipRow = await queryOne(
+      "SELECT tier, withdrawal_fee_pct FROM vip_memberships WHERE user_id = ? AND status = 'active'",
+      [userId]
+    );
     res.status(202).json({
       message: `Withdrawal verified — $${pending.amount.toLocaleString()} entered the mandatory 24-hour security hold before admin release.`,
       requestId: createdRequest.id,
       referenceId: pending.reference_id,
       releaseEligibleAt,
+      vipTier: vipRow?.tier || null,
+      vipWithdrawalFeePct: vipRow ? Number(vipRow.withdrawal_fee_pct) : 1.5,
     });
   } catch (err) {
     try {

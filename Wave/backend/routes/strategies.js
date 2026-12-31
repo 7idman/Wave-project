@@ -424,6 +424,105 @@ router.get("/my", async (req, res) => {
   }
 });
 
+router.get("/:id", async (req, res) => {
+  try {
+    if (!/^\d+$/.test(String(req.params.id || ""))) {
+      return res.status(400).json({ error: "Invalid strategy id" });
+    }
+    const strategyId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(strategyId) || strategyId <= 0) {
+      return res.status(400).json({ error: "Invalid strategy id" });
+    }
+
+    const s = await queryOne(
+      "SELECT id, name, description, fee, status, risk_level, asset_focus, avatar_url, trader_handle, auto_trade_enabled, auto_interval_minutes, last_auto_trade_at, auto_trade_profile FROM strategies WHERE id = ?",
+      [strategyId]
+    );
+    if (!s) return res.status(404).json({ error: "Strategy not found" });
+
+    const userId = req.user?.id || null;
+    const [followerRow, holdingsRow, tradeRows, priceRows, socialRow, likeRow, myFollow, myLike] = await Promise.all([
+      queryOne(
+        `SELECT COUNT(*) AS follower_count,
+                COALESCE(SUM(cash_balance_cents), 0) AS cash_cents
+         FROM portfolios
+         WHERE type = 'copier' AND strategy_id = ?`,
+        [strategyId]
+      ),
+      queryOne(
+        `SELECT COALESCE(SUM(ph.amount * COALESCE(pc.price, 0)), 0) AS holdings_usd
+         FROM portfolios p
+         JOIN portfolio_holdings ph ON ph.portfolio_id = p.id
+         LEFT JOIN price_cache pc ON pc.symbol = ph.symbol
+         WHERE p.type = 'copier' AND p.strategy_id = ? AND ph.amount > 0`,
+        [strategyId]
+      ),
+      queryAll(
+        `SELECT id, strategy_id, symbol, side, amount, price, created_at
+         FROM strategy_trades
+         WHERE strategy_id = ?
+         ORDER BY created_at ASC, id ASC`,
+        [strategyId]
+      ),
+      queryAll("SELECT symbol, price FROM price_cache"),
+      queryOne("SELECT COUNT(*) AS cnt FROM strategy_follows WHERE strategy_id = ?", [strategyId]),
+      queryOne("SELECT COUNT(*) AS cnt FROM strategy_likes WHERE strategy_id = ?", [strategyId]),
+      userId
+        ? queryOne("SELECT strategy_id FROM strategy_follows WHERE user_id = ? AND strategy_id = ?", [userId, strategyId])
+        : Promise.resolve(null),
+      userId
+        ? queryOne("SELECT strategy_id FROM strategy_likes WHERE user_id = ? AND strategy_id = ?", [userId, strategyId])
+        : Promise.resolve(null),
+    ]);
+
+    const priceMap = {};
+    for (const p of priceRows) priceMap[p.symbol] = Number(p.price || 0);
+
+    const copierCashUsd = dollarsFromCents(Number(followerRow?.cash_cents || 0));
+    const copierHoldingsUsd = Number(holdingsRow?.holdings_usd || 0);
+    const totalAumUsd = Number((copierCashUsd + copierHoldingsUsd).toFixed(2));
+    const { winRate, roi30d, maxDrawdownPct, equityCurve } = computeStrategyMetrics(tradeRows, priceMap);
+    const recentTrades = tradeRows.slice(-50).reverse().map(t => ({
+      id: t.id,
+      symbol: t.symbol,
+      side: t.side,
+      amount: t.amount,
+      price: t.price,
+      createdAt: t.created_at,
+    }));
+
+    res.json({
+      id: s.id,
+      name: s.name,
+      description: s.description,
+      fee: s.fee,
+      status: s.status,
+      riskLevel: s.risk_level || "Balanced",
+      assetFocus: s.asset_focus || "Crypto & U.S. Equities",
+      avatarUrl: s.avatar_url || null,
+      traderHandle: s.trader_handle || null,
+      autoTradeEnabled: Boolean(s.auto_trade_enabled),
+      autoIntervalMinutes: Number(s.auto_interval_minutes || 15),
+      lastAutoTradeAt: s.last_auto_trade_at || null,
+      autoTradeProfile: s.auto_trade_profile || "balanced",
+      followerCount: Number(followerRow?.follower_count || 0),
+      socialFollowerCount: Number(socialRow?.cnt || 0),
+      likeCount: Number(likeRow?.cnt || 0),
+      isFollowing: Boolean(myFollow),
+      isLiked: Boolean(myLike),
+      tradeCount: tradeRows.length,
+      winRate,
+      roi30d,
+      maxDrawdownPct,
+      totalAumUsd,
+      equityCurve,
+      recentTrades,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.patch("/copiers/:portfolioId", async (req, res) => {
   try {
     const portfolioId = parseInt(req.params.portfolioId, 10);
