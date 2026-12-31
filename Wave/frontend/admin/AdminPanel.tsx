@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import { Modal } from "../components/PlatformPrimitives";
 import { PanelLoading } from "../components/PlatformFeedback";
 import { AdminCopilot } from "../components/AdminCopilot";
+import { VipBriefingAssistant, VipBriefingVisualCard } from "../components/VipBriefingVisuals";
 import { SupportMediaAttachment, type SupportAttachmentMeta } from "../components/SupportMediaAttachment";
 import type { CryptoWalletChannel, PoolAddressSlot, User } from "../types";
 
@@ -30,7 +31,7 @@ type VipDigest={
   sent_count?:number;sentCount?:number;recipient_count?:number;recipientCount?:number;
   emailed_count?:number;emailedCount?:number;notified_count?:number;notifiedCount?:number;
   sent_by_email?:string|null;sentByEmail?:string|null;created_at?:string|null;sent_at?:string|null;createdAt?:string|null;
-  summary?:string|null;body?:string|null;
+  summary?:string|null;body?:string|null;payload?:any;payload_json?:string|null;
 };
 type VipMoverAsset={
   symbol:string;name?:string|null;price?:number|null;change24h?:number|null;change_24h?:number|null;changePct?:number|null;
@@ -1896,6 +1897,13 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
           )}
         </div>
 
+        <VipBriefingAssistant
+          endpoint="/admin/vip/ask"
+          tierScope="all"
+          title="AI Briefing Studio"
+          subtitle="Run live market, history, and strategy tools to preview simplified briefings and charts before emailing VIP members."
+        />
+
         <div className="admin-grid">
           <div className="surface-panel" style={{minWidth:0}}>
             <div className="panel-header">
@@ -1945,17 +1953,19 @@ export default function AdminPanel({currentUser,notify}:{currentUser:User|null;n
                 const emailedCount=dg.emailedCount??dg.emailed_count;
                 const sentAt=dg.sent_at||dg.created_at||dg.createdAt||null;
                 const sender=dg.sentByEmail||dg.sent_by_email||null;
-                const summary=dg.summary||dg.body||null;
+                const summary=dg.summary||dg.body||undefined;
+                const payload=dg.payload||(dg.payload_json?(()=>{try{return JSON.parse(dg.payload_json);}catch{return null;}})():null);
                 return (
-                  <div key={dg.id} className="admin-banner" style={{flexDirection:"column",alignItems:"stretch",gap:6}}>
-                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-                      <b style={{color:"var(--ink)"}}>{dg.title||dg.subject||`VIP Briefing #${dg.id}`}</b>
-                      <span className={`status-pill ${String(scope).toLowerCase()==="lifetime"?"status-pill-ok":"status-pill-info"}`}>
-                        {formatVipScopeLabel(scope)}
-                      </span>
-                    </div>
-                    {summary&&<div className="admin-note">{summary}</div>}
-                    <div className="admin-note mono">
+                  <div key={dg.id} style={{display:"flex",flexDirection:"column",gap:6}}>
+                    <VipBriefingVisualCard
+                      subject={dg.title||dg.subject||`VIP Briefing #${dg.id}`}
+                      tierScope={scope}
+                      createdAt={sentAt}
+                      summary={summary}
+                      payload={payload}
+                      compact
+                    />
+                    <div className="admin-note mono" style={{paddingInline:4}}>
                       Sent to {sentCount} recipient{sentCount===1?"":"s"}
                       {typeof emailedCount==="number"?` (${emailedCount} emailed)`:""}
                       {sender?` · by ${sender}`:""}

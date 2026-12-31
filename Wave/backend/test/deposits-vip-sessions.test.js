@@ -12,6 +12,8 @@ process.env.OWNER_EMAIL = "";
 process.env.JWT_SECRET = "test-jwt-secret-minimum-32-characters-123";
 process.env.SESSION_SECRET = "test-session-secret-minimum-32-chars-456";
 delete process.env.RESEND_API_KEY;
+delete process.env.GEMINI_API_KEY;
+delete process.env.GOOGLE_API_KEY;
 
 // Stub external Turnstile/Twilio providers before loading server routes
 const turnstilePath = require.resolve("../services/turnstile");
@@ -37,7 +39,8 @@ require.cache[twilioPath] = {
 const db = require("../db");
 const { app } = require("../server");
 const { signAccessToken, signRefreshToken } = require("../middleware/auth");
-const { computeWeeklyMarketMetrics, sendWeeklyVipDigest } = require("../services/vipDigest");
+const { computeWeeklyMarketMetrics, buildDigestContent, sendWeeklyVipDigest } = require("../services/vipDigest");
+const { BRIEFING_TOOLS, executeBriefingTool } = require("../services/briefingAi");
 
 let server;
 let baseUrl;
@@ -601,4 +604,176 @@ test("6. batched valuation & parallelized endpoints preserve response contracts"
   const analyticsJson = await analytics.json();
   assert.equal(typeof analyticsJson.netFlow, "number");
   assert.equal(typeof analyticsJson.depositCount, "number");
+});
+
+test("7. AI-Simplified Market Briefings Engine: 4 live tools, digest payload & HTML, VIP & admin ask endpoints", async () => {
+  // Verify tool registry exports all 4 tools
+  const toolNames = BRIEFING_TOOLS.map((t) => t.name).sort();
+  assert.deepEqual(toolNames, [
+    "get_active_strategies",
+    "get_asset_history",
+    "get_market_summary_stats",
+    "get_top_market_movers",
+  ]);
+  await assert.rejects(() => executeBriefingTool("nonexistent_tool", {}), /Unknown briefing tool/);
+
+  // Seed 28 BTC price_history points within the last 24h + 1 old point beyond 1M
+  for (let i = 0; i < 28; i += 1) {
+    const minsAgo = (28 - i) * 15;
+    await db.execute(
+      "INSERT INTO price_history (symbol, price, change_24h, recorded_at) VALUES ('BTC', ?, 2.5, datetime('now', ?))",
+      [66000 + i * 100, `-${minsAgo} minutes`]
+    );
+  }
+  await db.execute(
+    "INSERT INTO price_history (symbol, price, change_24h, recorded_at) VALUES ('BTC', 12000, -1.0, datetime('now', '-45 days'))"
+  );
+
+  // Tool 1: get_top_market_movers (crypto & stock, excludes ZERO)
+  const cryptoMovers = await executeBriefingTool("get_top_market_movers", { assetType: "crypto", limit: 3 });
+  assert.equal(cryptoMovers.length, 3);
+  assert.equal(cryptoMovers[0].symbol, "SOL");
+  assert.equal(cryptoMovers[0].assetType, "crypto");
+  assert.ok(!cryptoMovers.some((m) => m.symbol === "ZERO"));
+  const stockMovers = await executeBriefingTool("get_top_market_movers", { assetType: "stock", limit: 4 });
+  assert.equal(stockMovers.length, 4);
+  assert.equal(stockMovers[0].symbol, "NVDA");
+  assert.equal(stockMovers[0].assetType, "stock");
+
+  // Tool 2: get_asset_history (downsamples to <= 20, excludes 45d-old row, falls back to spot for <2 points)
+  const btcHist = await executeBriefingTool("get_asset_history", { symbol: "btc", range: "1W" });
+  assert.equal(btcHist.symbol, "BTC");
+  assert.equal(btcHist.source, "price_history");
+  assert.equal(btcHist.points.length, 20);
+  assert.equal(btcHist.points[0].price, 66000);
+  assert.equal(btcHist.points[19].price, 68700);
+  const solSpot = await executeBriefingTool("get_asset_history", { symbol: "SOL", range: "1D" });
+  assert.equal(solSpot.source, "price_cache_spot");
+  assert.equal(solSpot.points.length, 1);
+  assert.equal(solSpot.points[0].price, 180);
+
+  // Tool 3: get_active_strategies
+  const activeStrats = await executeBriefingTool("get_active_strategies", { limit: 5 });
+  assert.ok(activeStrats.length >= 1);
+  assert.equal(typeof activeStrats[0].followerCount, "number");
+  assert.equal(typeof activeStrats[0].tradeCount, "number");
+  assert.ok("riskLevel" in activeStrats[0]);
+  assert.ok("assetFocus" in activeStrats[0]);
+  assert.ok("traderHandle" in activeStrats[0]);
+  assert.ok("avatarUrl" in activeStrats[0]);
+  assert.ok("lastTradeAt" in activeStrats[0]);
+
+  // Tool 4: get_market_summary_stats
+  const stats = await executeBriefingTool("get_market_summary_stats");
+  assert.equal(stats.trackedCount, 12); // ZERO excluded
+  assert.equal(stats.cryptoCount, 6);
+  assert.equal(stats.stockCount, 6);
+  assert.equal(stats.greenCount, 9);
+  assert.equal(stats.redCount, 3);
+  assert.equal(stats.flatCount, 0);
+  assert.equal(stats.greenPct, 75);
+  assert.equal(stats.redPct, 25);
+  assert.equal(stats.tone, "bullish");
+  assert.equal(stats.label, "Mostly Up");
+
+  // Send digest via admin endpoint and verify payload.aiBriefing + backward compatibility + zero em dashes
+  const digestRes = await api("/api/admin/vip/send-digest", ownerToken, {
+    method: "POST",
+    body: JSON.stringify({ tierScope: "all" }),
+  });
+  assert.equal(digestRes.status, 201);
+  const digestJson = await digestRes.json();
+  assert.ok(digestJson.digestId);
+  assert.ok(digestJson.aiBriefing);
+  assert.ok(!digestJson.subject.includes("\u2014"));
+  assert.ok(!digestJson.summary.includes("\u2014"));
+
+  const stored = await db.queryOne("SELECT payload_json, subject, summary FROM vip_digests WHERE id = ?", [digestJson.digestId]);
+  const storedPayload = JSON.parse(stored.payload_json);
+  assert.ok(Array.isArray(storedPayload.topCrypto) && storedPayload.topCrypto.length === 5);
+  assert.ok(Array.isArray(storedPayload.topStocks) && storedPayload.topStocks.length === 5);
+  assert.ok(Array.isArray(storedPayload.topStrategies));
+  assert.ok(storedPayload.aiBriefing);
+  assert.equal(storedPayload.aiBriefing.provider, "tool-engine");
+  assert.ok(storedPayload.aiBriefing.headline);
+  assert.ok(storedPayload.aiBriefing.eli5Summary);
+  assert.equal(storedPayload.aiBriefing.mood.tone, "bullish");
+  assert.ok(Array.isArray(storedPayload.aiBriefing.charts.cryptoBarData));
+  assert.ok(Array.isArray(storedPayload.aiBriefing.charts.stockBarData));
+  assert.equal(storedPayload.aiBriefing.charts.breadthData.length, 3);
+  assert.ok(Array.isArray(storedPayload.aiBriefing.charts.strategyActivity));
+  assert.ok(storedPayload.aiBriefing.charts.sparklines.BTC.length === 20);
+  assert.ok(Array.isArray(storedPayload.aiBriefing.toolsUsed) && storedPayload.aiBriefing.toolsUsed.length >= 4);
+
+  // Verify Wave-branded email HTML has dark header + #39FF14 accent + crisp white body + zero em dashes
+  const rendered = buildDigestContent(digestJson.metrics, "all", storedPayload.aiBriefing);
+  assert.ok(rendered.html.includes("#0b0e0c"));
+  assert.ok(rendered.html.includes("#39FF14"));
+  assert.ok(rendered.html.includes("#ffffff"));
+  assert.ok(rendered.html.includes("Mostly Up"));
+  assert.ok(!rendered.html.includes("\u2014"));
+  assert.ok(!rendered.subject.includes("\u2014"));
+  assert.ok(!rendered.summary.includes("\u2014"));
+
+  // Non-VIP and pending-VIP users rejected with 403 on POST /api/account/vip/ask
+  const nonVipInsert = await db.execute(
+    "INSERT INTO users (email,password_hash,name,email_verified,role) VALUES ('nonvip@wave.test','x','Non Vip',1,'user')"
+  );
+  const nonVipToken = signAccessToken(Number(nonVipInsert.lastInsertRowid));
+  assert.equal(
+    (await api("/api/account/vip/ask", nonVipToken, { method: "POST", body: JSON.stringify({ question: "Summary?" }) })).status,
+    403
+  );
+
+  const pendingVipInsert = await db.execute(
+    "INSERT INTO users (email,password_hash,name,email_verified,role) VALUES ('pendvip@wave.test','x','Pend Vip',1,'user')"
+  );
+  const pendingVipId = Number(pendingVipInsert.lastInsertRowid);
+  await db.execute("INSERT INTO vip_memberships (user_id, tier, status) VALUES (?, 'monthly', 'pending')", [pendingVipId]);
+  assert.equal(
+    (await api("/api/account/vip/ask", signAccessToken(pendingVipId), { method: "POST", body: JSON.stringify({ question: "Summary?" }) })).status,
+    403
+  );
+
+  // Active VIP works with custom question mentioning BTC + mode variations
+  const vipAskRes = await api("/api/account/vip/ask", userMonthlyToken, {
+    method: "POST",
+    body: JSON.stringify({ question: "How is BTC doing today?", mode: "movers" }),
+  });
+  assert.equal(vipAskRes.status, 200);
+  const vipAsk = await vipAskRes.json();
+  assert.equal(vipAsk.answer, vipAsk.eli5Summary);
+  assert.ok(vipAsk.headline.includes("BTC"));
+  assert.ok(vipAsk.charts.sparklines.BTC.length === 20);
+  assert.ok(vipAsk.toolsUsed.some((t) => t.name === "get_asset_history" && t.summary.includes("BTC")));
+  assert.ok(!vipAsk.eli5Summary.includes("\u2014"));
+
+  const copiersAsk = await (await api("/api/account/vip/ask", userLifetimeToken, {
+    method: "POST",
+    body: JSON.stringify({ mode: "copiers" }),
+  })).json();
+  assert.equal(copiersAsk.tierScope, "lifetime");
+  assert.ok(copiersAsk.toolsUsed.some((t) => t.name === "get_active_strategies"));
+  assert.ok(copiersAsk.charts.strategyActivity.length >= 1);
+
+  // Admin ask rejects non-admin, rejects invalid tierScope, succeeds for owner
+  assert.equal(
+    (await api("/api/admin/vip/ask", userMonthlyToken, { method: "POST", body: JSON.stringify({ mode: "overview" }) })).status,
+    403
+  );
+  assert.equal(
+    (await api("/api/admin/vip/ask", ownerToken, { method: "POST", body: JSON.stringify({ tierScope: "platinum" }) })).status,
+    400
+  );
+  const adminAskRes = await api("/api/admin/vip/ask", ownerToken, {
+    method: "POST",
+    body: JSON.stringify({ question: "Explain risk simply", mode: "risk", tierScope: "lifetime" }),
+  });
+  assert.equal(adminAskRes.status, 200);
+  const adminAsk = await adminAskRes.json();
+  assert.equal(adminAsk.tierScope, "lifetime");
+  assert.equal(adminAsk.answer, adminAsk.eli5Summary);
+  assert.ok(Array.isArray(adminAsk.keyTakeaways) && adminAsk.keyTakeaways.length > 0);
+  assert.ok(Array.isArray(adminAsk.toolsUsed) && adminAsk.toolsUsed.length >= 4);
+  assert.ok(adminAsk.disclaimer.includes("Past market movement does not guarantee future results."));
 });

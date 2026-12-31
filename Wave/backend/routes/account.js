@@ -10,6 +10,7 @@ const { queryAll, queryOne, execute } = require("../db");
 const { uploadAvatar } = require("../services/cloudinaryUpload");
 const { checkAndRecord } = require("../services/rateLimit");
 const { dollarsFromCents } = require("../utils/money");
+const { generateAiMarketBriefing } = require("../services/briefingAi");
 
 router.get("/tier", async (req, res) => {
   try {
@@ -264,6 +265,28 @@ router.get("/vip", async (req, res) => {
         createdAt: d.created_at,
       })),
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post("/vip/ask", async (req, res) => {
+  try {
+    const membership = await queryOne(
+      "SELECT tier, status FROM vip_memberships WHERE user_id = ?",
+      [req.user.id]
+    );
+    if (!membership || membership.status !== "active") {
+      return res.status(403).json({
+        error: "Active VIP membership is required to access Market Briefings AI.",
+      });
+    }
+
+    const question = typeof req.body?.question === "string" ? req.body.question : "";
+    const mode = typeof req.body?.mode === "string" ? req.body.mode : "overview";
+    const tierScope = membership.tier === "lifetime" ? "lifetime" : "all";
+    const briefing = await generateAiMarketBriefing({ tierScope, question, mode });
+    res.json({ ...briefing, answer: briefing.eli5Summary });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

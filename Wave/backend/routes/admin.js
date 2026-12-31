@@ -3,6 +3,7 @@ const router=require("express").Router();
 const { queryOne, queryAll, execute, withTransaction }=require("../db");
 const { sendPasswordResetEmail, sendEmail }=require("../services/email");
 const { sendWeeklyVipDigest }=require("../services/vipDigest");
+const { generateAiMarketBriefing }=require("../services/briefingAi");
 const { requirePermission, requireOwner }=require("../middleware/auth");
 const { notifyAdmins, configured, notifyUserPush }=require("../services/push");
 const { valuePortfolio, valuePortfolios }=require("../services/portfolioValuation");
@@ -947,6 +948,17 @@ router.post("/vip/send-digest",requirePermission("manage_announcements"),async(r
   const result=await sendWeeklyVipDigest({tierScope});
   await logAdminAction(req.user,"send_vip_digest",req.user.id,`digest #${result.digestId} (${tierScope}) to ${result.sentCount} member(s)`);
   res.status(201).json(result);
+}catch(err){res.status(500).json({error:err.message});}});
+
+router.post("/vip/ask",requirePermission("manage_announcements"),async(req,res)=>{try{
+  const tierScope=String(req.body?.tierScope||"all").trim().toLowerCase();
+  if(!["all","lifetime"].includes(tierScope)){
+    return res.status(400).json({error:"tierScope must be all or lifetime"});
+  }
+  const question=typeof req.body?.question==="string"?req.body.question:"";
+  const mode=typeof req.body?.mode==="string"?req.body.mode:"overview";
+  const briefing=await generateAiMarketBriefing({tierScope,question,mode});
+  res.json({...briefing,answer:briefing.eli5Summary});
 }catch(err){res.status(500).json({error:err.message});}});
 
 router.get("/withdrawals",requirePermission("manage_requests"),async(req,res)=>{try{

@@ -1,5 +1,6 @@
 const { queryAll, execute } = require("../db");
 const { sendEmail } = require("./email");
+const { generateAiMarketBriefing } = require("./briefingAi");
 
 function escapeHtml(value) {
   return String(value || "")
@@ -8,6 +9,14 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function stripEmDash(value) {
+  return String(value ?? "")
+    .replace(/\s*\u2014\s*/g, " - ")
+    .replace(/\s*\u2013\s*/g, " - ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function formatPrice(val) {
@@ -28,7 +37,7 @@ function formatPct(val) {
 /**
  * Reads strictly live records from price_cache, strategies, portfolios, and
  * strategy_trades. Contains only observed market snapshots and recorded
- * activity counts — never synthetic returns or forward-looking guarantees.
+ * activity counts, never synthetic returns or forward-looking guarantees.
  */
 async function computeWeeklyMarketMetrics() {
   const [cryptoRows, stockRows, strategyRows] = await Promise.all([
@@ -86,11 +95,90 @@ async function computeWeeklyMarketMetrics() {
   };
 }
 
-function buildDigestContent(metrics, tierScope) {
-  const dateLabel = metrics.generatedAt.slice(0, 10);
-  const subject = tierScope === "lifetime"
-    ? `Wave VIP Lifetime Weekly Market Snapshot — ${dateLabel}`
-    : `Wave VIP Weekly Market Snapshot — ${dateLabel}`;
+function renderMoodPill(mood) {
+  if (!mood) return "";
+  const tone = mood.tone || "mixed";
+  const styles = tone === "bullish"
+    ? { bg: "#ecfdf3", border: "#a7f3d0", text: "#065f46", dot: "#16a34a" }
+    : tone === "cautious"
+      ? { bg: "#fef2f2", border: "#fecaca", text: "#991b1b", dot: "#dc2626" }
+      : { bg: "#f3f4f6", border: "#e5e7eb", text: "#374151", dot: "#6b7280" };
+  return `
+    <div style="display:inline-block;background:${styles.bg};border:1px solid ${styles.border};color:${styles.text};border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;margin:0 0 18px">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:${styles.dot};margin-right:6px;vertical-align:middle"></span>
+      ${escapeHtml(stripEmDash(mood.label))} &middot; ${Number(mood.greenPct || 0)}% up, ${Number(mood.redPct || 0)}% down (${Number(mood.trackedCount || 0)} tracked)
+    </div>`;
+}
+
+function renderMoverBars(rows, emptyText) {
+  if (!rows || rows.length === 0) {
+    return `<p style="margin:6px 0 0;color:#6b7280;font-size:13px">${escapeHtml(emptyText)}</p>`;
+  }
+  const maxAbs = Math.max(
+    ...rows.map((r) => Math.abs(Number(r.change24h || 0))),
+    0.01
+  );
+  return `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:6px">
+      ${rows.map((item) => {
+        const ch = Number(item.change24h || 0);
+        const isUp = ch > 0;
+        const isDown = ch < 0;
+        const barColor = isUp ? "#16a34a" : isDown ? "#dc2626" : "#9ca3af";
+        const pctTextColor = isUp ? "#15803d" : isDown ? "#b91c1c" : "#4b5563";
+        const rawWidth = Math.round((Math.abs(ch) / maxAbs) * 100);
+        const widthPct = ch === 0 ? 4 : Math.max(8, Math.min(100, rawWidth));
+        return `
+          <tr>
+            <td style="padding:8px 8px 8px 0;font-size:13px;font-weight:700;color:#0b0e0c;width:72px;border-bottom:1px solid #f3f4f6">${escapeHtml(item.symbol)}</td>
+            <td style="padding:8px 10px 8px 0;width:44%;border-bottom:1px solid #f3f4f6">
+              <div style="width:100%;height:8px;background:#f3f4f6;border-radius:999px;overflow:hidden">
+                <div style="width:${widthPct}%;height:8px;background:${barColor};border-radius:999px"></div>
+              </div>
+            </td>
+            <td style="padding:8px 10px 8px 0;font-size:13px;color:#374151;text-align:right;white-space:nowrap;border-bottom:1px solid #f3f4f6">${escapeHtml(formatPrice(item.price))}</td>
+            <td style="padding:8px 0;font-size:13px;font-weight:700;color:${pctTextColor};text-align:right;white-space:nowrap;width:78px;border-bottom:1px solid #f3f4f6">${escapeHtml(formatPct(ch))}</td>
+          </tr>`;
+      }).join("")}
+    </table>`;
+}
+
+function renderStrategyRows(rows) {
+  if (!rows || rows.length === 0) {
+    return `<p style="margin:6px 0 0;color:#6b7280;font-size:13px">No active Signal Copiers recorded right now.</p>`;
+  }
+  return `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:6px">
+      ${rows.map((st) => `
+        <tr>
+          <td style="padding:10px 12px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px">
+            <div style="font-size:13px;font-weight:700;color:#0b0e0c">${escapeHtml(stripEmDash(st.name))}</div>
+            <div style="font-size:12px;color:#4b5563;margin-top:3px">
+              ${escapeHtml(stripEmDash(st.riskLevel || "Balanced"))} risk &middot; ${Number(st.followerCount || 0)} active copier(s) &middot; ${Number(st.tradeCount || 0)} recorded trade(s)
+            </div>
+          </td>
+        </tr>
+        <tr><td style="height:6px;line-height:6px;font-size:0">&nbsp;</td></tr>`).join("")}
+    </table>`;
+}
+
+function buildDigestContent(metrics, tierScope, aiBriefing = null) {
+  const dateLabel = String(metrics.generatedAt || new Date().toISOString()).slice(0, 10);
+  const scopeLabel = tierScope === "lifetime" ? "VIP Lifetime" : "VIP";
+  const subject = stripEmDash(
+    tierScope === "lifetime"
+      ? `Wave VIP Lifetime Weekly Market Snapshot - ${dateLabel}`
+      : `Wave VIP Weekly Market Snapshot - ${dateLabel}`
+  );
+
+  const headline = stripEmDash(
+    aiBriefing?.headline || "Weekly Wave Market Snapshot"
+  );
+  const eli5Summary = stripEmDash(
+    aiBriefing?.eli5Summary || "Here is a plain-English summary of recorded live market prices and Signal Copier activity."
+  );
+  const mood = aiBriefing?.mood || null;
+  const takeaways = Array.isArray(aiBriefing?.keyTakeaways) ? aiBriefing.keyTakeaways : [];
 
   const cryptoLines = metrics.topCrypto.length
     ? metrics.topCrypto.map((c) => `${c.symbol}: ${formatPrice(c.price)} (${formatPct(c.change24h)} 24h)`)
@@ -101,40 +189,88 @@ function buildDigestContent(metrics, tierScope) {
     : ["No live U.S. stock prices recorded."];
 
   const strategyLines = metrics.topStrategies.length
-    ? metrics.topStrategies.map((st) => `${st.name} (${st.riskLevel}) — ${st.followerCount} active copier(s), ${st.tradeCount} recorded trade(s)`)
+    ? metrics.topStrategies.map((st) => `${stripEmDash(st.name)} (${stripEmDash(st.riskLevel)}) - ${st.followerCount} active copier(s), ${st.tradeCount} recorded trade(s)`)
     : ["No active signal copiers recorded."];
 
-  const disclaimer = "Data reflects recorded platform price snapshots and activity counts only. Past market movement does not guarantee future results.";
+  const disclaimer = stripEmDash(
+    aiBriefing?.disclaimer ||
+    "Data reflects live Wave price snapshots and recorded activity counts only. Past market movement does not guarantee future results."
+  );
 
-  const summary = [
-    `Observed Crypto Movers (24h): ${cryptoLines.join(" · ")}`,
-    `Observed U.S. Stock Movers (24h): ${stockLines.join(" · ")}`,
-    `Most Active Signal Copiers: ${strategyLines.join(" · ")}`,
+  const summary = stripEmDash([
+    headline,
+    eli5Summary,
+    `Observed Crypto Movers (24h): ${cryptoLines.join(" | ")}`,
+    `Observed U.S. Stock Movers (24h): ${stockLines.join(" | ")}`,
+    `Most Active Signal Copiers: ${strategyLines.join(" | ")}`,
     disclaimer,
-  ].join("\n\n");
+  ].join("\n\n"));
 
-  const renderList = (items) => items.map((item) => `<li style="margin:4px 0">${escapeHtml(item)}</li>`).join("");
-  const html = `
-    <div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;padding:28px;color:#111827">
-      <h1 style="margin:0 0 8px;font-size:22px">${escapeHtml(subject)}</h1>
-      <p style="margin:0 0 18px;color:#6b7280;font-size:13px">Factual weekly snapshot from live Wave market feeds and active Signal Copier records.</p>
-      <h2 style="font-size:15px;margin:18px 0 6px">Crypto Movers (24h)</h2>
-      <ul style="margin:0;padding-left:18px;color:#374151;font-size:14px">${renderList(cryptoLines)}</ul>
-      <h2 style="font-size:15px;margin:18px 0 6px">U.S. Stock Movers (24h)</h2>
-      <ul style="margin:0;padding-left:18px;color:#374151;font-size:14px">${renderList(stockLines)}</ul>
-      <h2 style="font-size:15px;margin:18px 0 6px">Active Signal Copiers</h2>
-      <ul style="margin:0;padding-left:18px;color:#374151;font-size:14px">${renderList(strategyLines)}</ul>
-      <p style="margin-top:22px;color:#6b7280;font-size:12px;line-height:1.5">${escapeHtml(disclaimer)}</p>
-    </div>
-  `;
+  const takeawayHtml = takeaways.length
+    ? `
+      <div style="margin-top:22px">
+        <h2 style="font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin:0 0 10px">Plain-English Takeaways</h2>
+        ${takeaways.map((t) => `
+          <div style="border-left:3px solid #39FF14;background:#f9fafb;padding:10px 12px;margin:0 0 8px;border-radius:0 6px 6px 0">
+            <div style="font-size:13px;font-weight:700;color:#0b0e0c;margin-bottom:2px">${escapeHtml(stripEmDash(t.title))}</div>
+            <div style="font-size:13px;color:#374151;line-height:1.5">${escapeHtml(stripEmDash(t.plainText))}</div>
+          </div>`).join("")}
+      </div>`
+    : "";
+
+  const html = `<!doctype html>
+<html>
+  <body style="margin:0;padding:0;background:#f4f6f5;font-family:Inter,Arial,Helvetica,sans-serif;color:#111827">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f6f5;padding:24px 12px">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden">
+            <tr>
+              <td style="background:#0b0e0c;border-bottom:3px solid #39FF14;padding:22px 28px">
+                <div style="font-size:12px;font-weight:800;letter-spacing:0.16em;color:#39FF14;text-transform:uppercase">WAVE &middot; ${escapeHtml(scopeLabel)}</div>
+                <h1 style="margin:8px 0 4px;font-size:21px;line-height:1.3;color:#ffffff;font-weight:700">${escapeHtml(headline)}</h1>
+                <div style="font-size:12px;color:#9ca3af">Live Market Snapshot &middot; ${escapeHtml(dateLabel)}</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:26px 28px;background:#ffffff">
+                ${renderMoodPill(mood)}
+                <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#1f2937">${escapeHtml(eli5Summary)}</p>
+
+                <h2 style="font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin:0 0 4px">Top Crypto Movers (24h)</h2>
+                ${renderMoverBars(metrics.topCrypto, "No live crypto prices recorded.")}
+
+                <h2 style="font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin:22px 0 4px">Top U.S. Stock Movers (24h)</h2>
+                ${renderMoverBars(metrics.topStocks, "No live U.S. stock prices recorded.")}
+
+                <h2 style="font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin:22px 0 6px">Active Signal Copiers</h2>
+                ${renderStrategyRows(metrics.topStrategies)}
+
+                ${takeawayHtml}
+
+                <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.55">
+                  ${escapeHtml(disclaimer)}
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
 
   return { subject, summary, html };
 }
 
 async function sendWeeklyVipDigest({ tierScope = "all" } = {}) {
   const scope = tierScope === "lifetime" ? "lifetime" : "all";
-  const metrics = await computeWeeklyMarketMetrics();
-  const { subject, summary, html } = buildDigestContent(metrics, scope);
+  const [metrics, aiBriefing] = await Promise.all([
+    computeWeeklyMarketMetrics(),
+    generateAiMarketBriefing({ tierScope: scope, mode: "overview" }),
+  ]);
+  const { subject, summary, html } = buildDigestContent(metrics, scope, aiBriefing);
+  const payload = { ...metrics, aiBriefing };
 
   const recipients = await queryAll(
     `SELECT vm.user_id, vm.tier, u.email, u.name
@@ -148,7 +284,7 @@ async function sendWeeklyVipDigest({ tierScope = "all" } = {}) {
   const inserted = await execute(
     `INSERT INTO vip_digests (tier_scope, subject, summary, payload_json, sent_count)
      VALUES (?, ?, ?, ?, 0)`,
-    [scope, subject, summary, JSON.stringify(metrics)]
+    [scope, subject, summary, JSON.stringify(payload)]
   );
   const digestId = inserted.lastInsertRowid;
 
@@ -179,7 +315,7 @@ async function sendWeeklyVipDigest({ tierScope = "all" } = {}) {
   }
 
   await execute("UPDATE vip_digests SET sent_count = ? WHERE id = ?", [sentCount, digestId]);
-  return { digestId, sentCount, tierScope: scope, metrics, subject, summary };
+  return { digestId, sentCount, tierScope: scope, metrics, aiBriefing, subject, summary };
 }
 
-module.exports = { computeWeeklyMarketMetrics, sendWeeklyVipDigest };
+module.exports = { computeWeeklyMarketMetrics, buildDigestContent, sendWeeklyVipDigest };

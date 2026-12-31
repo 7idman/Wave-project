@@ -34,6 +34,7 @@ import { LiveTickerStrip, type TickerItemConfig } from "./components/LiveTickerS
 import { useWorkspaceMotion } from "./components/MotionPrimitives";
 import { KycVerificationModal, type KycStatusSummary } from "./components/KycVerificationModal";
 import { SupportChatWidget } from "./components/SupportChatWidget";
+import { VipBriefingAssistant, VipBriefingVisualCard } from "./components/VipBriefingVisuals";
 
 const AdminPanel=lazy(()=>import("./admin/AdminPanel"));
 
@@ -248,10 +249,10 @@ export default function App(){
   const[selectedStrategyProfile,setSelectedStrategyProfile]=useState<Strategy|null>(null);
   const[strategyProfileLoading,setStrategyProfileLoading]=useState(false);
   const[vipState,setVipState]=useState<{
-    membership:{tier:"monthly"|"lifetime";status:string;withdrawal_fee_pct?:number;approved_at?:string|null}|null;
+    membership:{tier:"monthly"|"lifetime";status:string;withdrawal_fee_pct?:number;withdrawalFeePct?:number;approved_at?:string|null;approvedAt?:string|null}|null;
     withdrawalFeePct:number;
     standardWithdrawalFeePct:number;
-    digests:Array<{id:number;tier_scope:string;subject:string;summary:string;payload_json?:string;created_at:string}>;
+    digests:Array<{id:number;tier_scope?:string;tierScope?:string;subject:string;summary:string;payload_json?:string;payload?:any;created_at?:string;createdAt?:string}>;
   }|null>(null);
   const[page,setPage]         =useState<string>(()=>{
     if(typeof window==="undefined") return "dashboard";
@@ -4591,18 +4592,17 @@ export default function App(){
                   {!vipState.digests?.length?(
                     <EmptyState compact title="No briefings yet" description="Weekly crypto, equity, and signal copier briefings posted by Wave admins appear here and in your email." />
                   ):(
-                    <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                    <div style={{display:"flex",flexDirection:"column",gap:12}}>
                       {vipState.digests.map(d=>(
-                        <article key={d.id} className="vip-digest-item">
-                          <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",gap:8,alignItems:"center"}}>
-                            <b style={{color:"var(--ink)"}}>{d.subject}</b>
-                            <div style={{display:"flex",gap:6,alignItems:"center"}}>
-                              <span className="status-pill status-pill-ok">{d.tier_scope==="lifetime"?"Lifetime":"All VIP"}</span>
-                              <span className="text-secondary mono" style={{fontSize:11.5}}>{new Date(d.created_at).toLocaleDateString()}</span>
-                            </div>
-                          </div>
-                          <p className="text-secondary" style={{fontSize:13,lineHeight:1.55,whiteSpace:"pre-line",margin:0}}>{d.summary}</p>
-                        </article>
+                        <VipBriefingVisualCard
+                          key={d.id}
+                          subject={d.subject}
+                          tierScope={d.tierScope||d.tier_scope||"all"}
+                          createdAt={d.createdAt||d.created_at}
+                          summary={d.summary}
+                          payload={d.payload||(d.payload_json?(()=>{try{return JSON.parse(d.payload_json);}catch{return null;}})():null)}
+                          compact
+                        />
                       ))}
                     </div>
                   )}
@@ -4691,7 +4691,7 @@ export default function App(){
                   <div className="kpi-cell">
                     <span className="kpi-label">Member Since</span>
                     <span className="kpi-value mono" style={{fontSize:"1.05rem"}}>
-                      {vipState.membership.approved_at?new Date(vipState.membership.approved_at).toLocaleDateString():"Active"}
+                      {(vipState.membership.approvedAt||vipState.membership.approved_at)?new Date(vipState.membership.approvedAt||vipState.membership.approved_at!).toLocaleDateString():"Active"}
                     </span>
                   </div>
                 </div>
@@ -4699,30 +4699,36 @@ export default function App(){
             </div>
 
             {vipState?.membership?.status==="active"&&(
-              <div className="surface-panel">
-                <div className="panel-header">
-                  <h2 className="panel-title">VIP Weekly Market Briefings</h2>
-                  <span className="meta-tag">{vipState.digests?.length||0} Briefings</span>
-                </div>
-                {!vipState.digests?.length?(
-                  <EmptyState compact title="No briefings posted yet" description="Weekly briefings covering trending crypto coins, U.S. stocks, and active signal copiers appear here and in your email."/>
-                ):(
-                  <div style={{display:"flex",flexDirection:"column",gap:10}}>
-                    {vipState.digests.map(d=>(
-                      <article key={d.id} className="vip-digest-item">
-                        <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",gap:8,alignItems:"center"}}>
-                          <b style={{color:"var(--ink)"}}>{d.subject}</b>
-                          <div style={{display:"flex",gap:6,alignItems:"center"}}>
-                            <span className="status-pill status-pill-ok">{d.tier_scope==="lifetime"?"Lifetime":"All VIP"}</span>
-                            <span className="text-secondary mono" style={{fontSize:11.5}}>{new Date(d.created_at).toLocaleDateString()}</span>
-                          </div>
-                        </div>
-                        <p className="text-secondary" style={{fontSize:13,lineHeight:1.55,whiteSpace:"pre-line",margin:0}}>{d.summary}</p>
-                      </article>
-                    ))}
+              <>
+                <VipBriefingAssistant
+                  endpoint="/account/vip/ask"
+                  tierScope={vipState.membership.tier==="lifetime"?"lifetime":"all"}
+                  title="Ask Briefing AI"
+                  subtitle="Get plain-English market breakdowns with live graphs, sparklines, and tool readouts."
+                />
+                <div className="surface-panel">
+                  <div className="panel-header">
+                    <h2 className="panel-title">VIP Weekly Market Briefings</h2>
+                    <span className="meta-tag">{vipState.digests?.length||0} Briefings</span>
                   </div>
-                )}
-              </div>
+                  {!vipState.digests?.length?(
+                    <EmptyState compact title="No briefings posted yet" description="Weekly briefings covering trending crypto coins, U.S. stocks, and active signal copiers appear here and in your email."/>
+                  ):(
+                    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+                      {vipState.digests.map(d=>(
+                        <VipBriefingVisualCard
+                          key={d.id}
+                          subject={d.subject}
+                          tierScope={d.tierScope||d.tier_scope||"all"}
+                          createdAt={d.createdAt||d.created_at}
+                          summary={d.summary}
+                          payload={d.payload||(d.payload_json?(()=>{try{return JSON.parse(d.payload_json);}catch{return null;}})():null)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
         )}
