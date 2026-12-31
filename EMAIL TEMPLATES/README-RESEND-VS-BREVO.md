@@ -1,6 +1,6 @@
 # Wave Email Templates: Resend vs Brevo Recommendation Guide
 
-This folder contains the complete, production-ready HTML email suite for **Wave** (`https://waveenergies.site`): 40 minimalist editorial templates styled with Wave's exact fonts (`Syne`, `Urbanist`, `Poppins`) and Light-theme palette, crisp brand logo assets (`assets/wave-logo-light.png` for light email headers, `assets/wave-logo.png` for dark surfaces, and `assets/wave-logo.svg`), and an offline interactive gallery preview (`index.html`).
+This folder contains the complete, production-ready HTML email suite for **Wave** (`https://waveenergies.site`): 56 minimalist editorial templates styled with Wave's exact fonts (`Syne`, `Urbanist`, `Poppins`) and Light-theme palette, crisp brand logo assets (`assets/wave-logo-light.png` for light email headers, `assets/wave-logo.png` for dark surfaces, and `assets/wave-logo.svg`), and an offline interactive gallery preview (`index.html`).
 
 ---
 
@@ -179,6 +179,29 @@ Use an `escapeHtml` helper (already defined in `Wave/backend/services/email.js`)
 
 ---
 
+## Additional Templates (41 to 56: Customer Support Lifecycle & More)
+
+| File | Trigger | Key Variables |
+| --- | --- | --- |
+| `41-support-ticket-opened.html` | Support ticket opened / received | `{{FIRST_NAME}}`, `{{TICKET_ID}}`, `{{TICKET_SUBJECT}}`, `{{CATEGORY}}`, `{{RESPONSE_WINDOW}}`, `{{SUPPORT_URL}}` |
+| `42-support-ticket-escalated.html` | Ticket escalated to human specialist | `{{FIRST_NAME}}`, `{{TICKET_ID}}`, `{{QUEUE_PRIORITY}}`, `{{ESCALATION_REASON}}`, `{{SUPPORT_URL}}` |
+| `43-support-ticket-awaiting-user.html` | Support waiting on customer reply | `{{FIRST_NAME}}`, `{{TICKET_ID}}`, `{{REQUESTED_INFO}}`, `{{AUTO_CLOSE_DAYS}}`, `{{SUPPORT_URL}}` |
+| `44-support-ticket-resolved.html` | Support ticket resolved / closed | `{{FIRST_NAME}}`, `{{TICKET_ID}}`, `{{RESOLUTION_SUMMARY}}`, `{{REOPEN_URL}}`, `{{SUPPORT_URL}}` |
+| `45-support-feedback-survey.html` | Post-resolution 1 to 5 rating | `{{FIRST_NAME}}`, `{{TICKET_ID}}`, `{{AGENT_NAME}}`, `{{SURVEY_URL}}` |
+| `46-dispute-or-appeal-received.html` | Appeal / dispute case logged | `{{FIRST_NAME}}`, `{{CASE_ID}}`, `{{CASE_TYPE}}`, `{{REVIEW_WINDOW}}`, `{{SUPPORT_URL}}` |
+| `47-kyc-submission-received.html` | KYC documents received (under review) | `{{FIRST_NAME}}`, `{{REFERENCE_ID}}`, `{{DOCUMENT_TYPE}}`, `{{REVIEW_WINDOW}}`, `{{DASHBOARD_URL}}` |
+| `48-email-change-verification.html` | Email address change confirmation | `{{FIRST_NAME}}`, `{{OLD_EMAIL}}`, `{{NEW_EMAIL}}`, `{{VERIFY_URL}}` |
+| `49-suspicious-activity-lock.html` | Urgent temporary protection hold | `{{FIRST_NAME}}`, `{{ACTION_TAKEN}}`, `{{TRIGGER_REASON}}`, `{{RECOVERY_URL}}` |
+| `50-backup-codes-regenerated.html` | 2FA backup codes regenerated | `{{FIRST_NAME}}`, `{{DEVICE_NAME}}`, `{{EVENT_TIME}}`, `{{SETTINGS_URL}}` |
+| `51-price-alert-created.html` | Price alert configured | `{{FIRST_NAME}}`, `{{ASSET_SYMBOL}}`, `{{CONDITION}}`, `{{TARGET_PRICE}}`, `{{CURRENT_PRICE}}`, `{{ALERTS_URL}}` |
+| `52-copier-paused-or-disconnected.html` | Signal Copier paused / disconnected | `{{FIRST_NAME}}`, `{{STRATEGY_NAME}}`, `{{COPIER_STATUS}}`, `{{RETURNED_CASH}}`, `{{COPIER_URL}}` |
+| `53-deposit-bonus-credited.html` | Deposit bonus credited | `{{FIRST_NAME}}`, `{{TIER_NAME}}`, `{{BONUS_AMOUNT}}`, `{{UNLOCK_DATE}}`, `{{SETTINGS_URL}}` |
+| `54-tier-level-upgraded.html` | Loyalty tier upgraded | `{{FIRST_NAME}}`, `{{NEW_TIER}}`, `{{LIFETIME_DEPOSITS}}`, `{{TIER_PERKS}}`, `{{SETTINGS_URL}}` |
+| `55-data-export-ready.html` | Statement / CSV export ready | `{{FIRST_NAME}}`, `{{EXPORT_RANGE}}`, `{{EXPIRES_HOURS}}`, `{{DOWNLOAD_URL}}` |
+| `56-terms-privacy-policy-update.html` | Terms / Privacy policy update | `{{FIRST_NAME}}`, `{{EFFECTIVE_DATE}}`, `{{SUMMARY_POINTS}}`, `{{POLICY_URL}}` |
+
+---
+
 ## Interactive Offline Preview
 
-Open `index.html` directly in Chrome, Edge, or Safari to browse all 40 templates with realistic sample data, switch between **Desktop (640px)** and **Mobile (375px)** viewports, inspect the required placeholders, and copy raw template HTML in one click.
+Open `index.html` directly in Chrome, Edge, or Safari to browse all 56 templates with realistic sample data, switch between **Desktop (640px)** and **Mobile (375px)** viewports, inspect the required placeholders, and copy raw template HTML in one click.
